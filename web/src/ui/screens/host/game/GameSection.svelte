@@ -2,9 +2,11 @@
   import { m } from '../../../../paraglide/messages';
   import { isDrumEmpty, TOTAL_BALLS } from '../../../../domain/host-controls';
   import ActionButton from '../../../components/ActionButton.svelte';
-  import Ball from '../../../components/Ball.svelte';
+  import BallEntrance from '../../../components/BallEntrance.svelte';
   import Button from '../../../components/Button.svelte';
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';
+  import Drum from '../../../components/Drum.svelte';
+  import HudCounter from '../../../components/HudCounter.svelte';
   import NumberBoard from '../../../components/NumberBoard.svelte';
   import Panel from '../../../components/Panel.svelte';
   import { formatMoney } from '../../../i18n/format';
@@ -24,31 +26,36 @@
     view.public.players.filter((player) => !player.resting).reduce((total, player) => total + player.cards, 0),
   );
   let confirmingClose = $state(false);
+  let drawing = $state(false);
 </script>
 
-<Panel title={m.game_title({ number: game.number })}>
-  <div class="status">
-    <p class="phase">{view.public.closed ? m.session_closed() : phaseName(game.phase)}</p>
+<Panel title={m.game_title({ number: game.number })} tone="green">
+  <p class="phase">{view.public.closed ? m.session_closed() : phaseName(game.phase)}</p>
+  <div class="counters">
     {#if game.phase === 'cardSelection'}
-      <p>{m.cards_in_play({ count: playingCards })}</p>
+      <HudCounter icon="sym_ticket" label={m.hud_cards()} value={playingCards} />
     {:else}
-      <p>{m.prize_pool({ amount: formatMoney(game.prizePoolCents, locale.current) })}</p>
+      <HudCounter icon="sym_money_bag" tone="green" label={m.hud_pool()} value={formatMoney(game.prizePoolCents, locale.current)} />
+      <HudCounter icon="sym_ball_blank" label={m.hud_balls()} value={`${game.drawn.length}/${TOTAL_BALLS}`} />
     {/if}
   </div>
 
   {#if game.phase === 'drawing' || game.phase === 'paused'}
     <div class="draw">
-      {#if last !== undefined}
-        <Ball number={last} size="xl" />
-      {/if}
+      <div class="drum">
+        <span class="small-drum"><Drum size="small" spinning={drawing} /></span>
+        <span class="large-drum"><Drum /></span>
+        {#if last !== undefined}
+          <BallEntrance number={last} />
+        {/if}
+      </div>
       <div class="draw-info">
-        <p class="count">{m.balls_drawn({ count: game.drawn.length, total: TOTAL_BALLS })}</p>
         {#if isDrumEmpty(view)}
           <p class="notice">{m.drum_empty_notice()}</p>
         {/if}
         <div class="buttons">
           {#if context.can('drawBall')}
-            <ActionButton icon="ball_blank" action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
+            <ActionButton icon="sym_ball_blank" bind:busy={drawing} action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
           {/if}
           {#if context.can('pause')}
             <ActionButton variant="secondary" action={() => context.commands.pause()}>{m.pause_button()}</ActionButton>
@@ -62,7 +69,7 @@
   {/if}
 
   {#if context.can('startDrawing')}
-    <ActionButton icon="ticket" wide action={() => context.commands.startDrawing()}>{m.start_drawing_button()}</ActionButton>
+    <ActionButton icon="sym_ticket" wide action={() => context.commands.startDrawing()}>{m.start_drawing_button()}</ActionButton>
   {/if}
 
   {#if game.phase === 'finished' && !view.public.closed}
@@ -96,7 +103,7 @@
 {/if}
 
 {#if game.drawn.length > 0}
-  <Panel title={m.board_title()}>
+  <Panel title={m.board_title()} tone="green">
     <NumberBoard drawn={game.drawn} />
   </Panel>
 {/if}
@@ -106,7 +113,7 @@
 {/if}
 
 {#if context.can('closeSession')}
-  <Panel title={m.close_session_title()}>
+  <Panel title={m.close_session_title()} tone="red">
     <p class="hint">{m.close_session_hint()}</p>
     <Button variant="danger" onclick={() => (confirmingClose = true)}>{m.close_session_button()}</Button>
   </Panel>
@@ -120,17 +127,38 @@
 {/if}
 
 <style>
-  .status {
+  .phase {
+    color: var(--accent);
+    font-family: var(--font-pixel);
+    font-size: var(--text-l);
+    font-weight: 700;
+  }
+
+  .counters {
+    order: 1;
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
     gap: var(--space-2);
   }
 
-  .phase {
-    color: var(--accent);
-    font-size: var(--text-l);
-    font-weight: 700;
+  .drum {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .large-drum {
+    display: none;
+  }
+
+  @media (min-width: 48rem) and (min-height: 40rem) {
+    .small-drum {
+      display: none;
+    }
+
+    .large-drum {
+      display: contents;
+    }
   }
 
   .draw {
@@ -145,11 +173,6 @@
     flex: 1;
     gap: var(--space-3);
     min-width: 12rem;
-  }
-
-  .count {
-    color: var(--text-strong);
-    font-weight: 700;
   }
 
   .notice {

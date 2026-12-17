@@ -12,6 +12,8 @@ import { LocalStorageAccessStore } from './adapters/local-storage-access-store';
 import { getLocale } from './paraglide/runtime';
 import App from './ui/App.svelte';
 import { servicesContext } from './ui/services';
+import '@fontsource/pixelify-sans/latin-400.css';
+import '@fontsource/pixelify-sans/latin-700.css';
 import './ui/styles/global.css';
 
 const endpoints = serverEndpoints(import.meta.env.VITE_SERVER_URL);

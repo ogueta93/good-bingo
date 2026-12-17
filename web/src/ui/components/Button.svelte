@@ -1,13 +1,27 @@
+<script lang="ts" module>
+  import type { ButtonPiece, IconPiece } from '../../adapters/asset-kit';
+  import type { Tone } from './KitFrame.svelte';
+
+  export type ButtonVariant = 'primary' | 'claim' | 'secondary' | 'danger' | 'info';
+
+  const LOOKS: Record<ButtonVariant, { piece: ButtonPiece; tone: Tone }> = {
+    primary: { piece: 'btn_draw', tone: 'green' },
+    claim: { piece: 'btn_claim', tone: 'orange' },
+    secondary: { piece: 'btn_buy', tone: 'gray' },
+    danger: { piece: 'btn_play', tone: 'pink' },
+    info: { piece: 'btn_quick', tone: 'blue' },
+  };
+</script>
+
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
+  import KitFrame from './KitFrame.svelte';
   import KitIcon from './KitIcon.svelte';
 
-  type Variant = 'primary' | 'secondary' | 'danger';
-
   interface Props extends HTMLButtonAttributes {
-    variant?: Variant;
-    icon?: string;
+    variant?: ButtonVariant;
+    icon?: IconPiece;
     busy?: boolean;
     children: Snippet;
   }
@@ -18,63 +32,62 @@
     busy = false,
     type = 'button',
     disabled = false,
+    class: className,
     children,
     ...rest
   }: Props = $props();
+
+  const look = $derived(LOOKS[variant]);
 </script>
 
-<button {...rest} {type} class={['button', variant]} disabled={disabled || busy} aria-busy={busy}>
+<KitFrame
+  {...rest}
+  as="button"
+  piece={look.piece}
+  tone={look.tone}
+  states={{ hover: `${look.piece}_hover`, pressed: `${look.piece}_pressed`, disabled: `${look.piece}_disabled` }}
+  class={['button', 'plate-text', className]}
+  {type}
+  disabled={disabled || busy}
+  aria-busy={busy}
+>
   {#if icon}
     <KitIcon name={icon} />
   {/if}
-  {@render children()}
-</button>
+  <span class="label">{@render children()}</span>
+</KitFrame>
 
 <style>
-  .button {
+  :global(.button) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
+    min-height: max(var(--touch-target), calc(20 * var(--px)));
     min-width: var(--touch-target);
-    min-height: var(--touch-target);
-    padding: var(--space-2) var(--space-4);
-    border: var(--border-width) solid transparent;
-    border-radius: var(--radius-m);
-    font: inherit;
-    font-weight: 700;
+    font-size: var(--text-m);
+    line-height: 1.25;
+    text-align: center;
     cursor: pointer;
-    transition:
-      transform 80ms ease,
-      filter 80ms ease;
   }
 
-  .button:hover:not(:disabled) {
-    filter: brightness(1.1);
+  :global(.button.frame-css) {
+    padding-inline: var(--space-4);
   }
 
-  .button:active:not(:disabled) {
-    transform: translateY(1px);
+  :global(.button.frame-kit) {
+    padding-inline: calc(13 * var(--px) + var(--space-1)) calc(4 * var(--px) + var(--space-2));
   }
 
-  .button:disabled {
+  :global(.button:disabled) {
     cursor: not-allowed;
-    opacity: 0.6;
   }
 
-  .primary {
-    background: var(--accent);
-    color: var(--on-accent);
+  :global(.button.frame-css:active:not(:disabled)) .label {
+    transform: translateY(var(--px));
   }
 
-  .secondary {
-    background: transparent;
-    border-color: var(--border-strong);
-    color: var(--text-strong);
-  }
-
-  .danger {
-    background: var(--danger);
-    color: var(--on-danger);
+  :global(.button[aria-busy='true']) .label {
+    opacity: 0.7;
   }
 </style>

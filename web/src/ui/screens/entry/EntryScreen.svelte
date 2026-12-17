@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { m } from '../../../paraglide/messages';
   import type { Role } from '../../../domain/access';
+  import Drum from '../../components/Drum.svelte';
   import ErrorMessage from '../../components/ErrorMessage.svelte';
   import LanguageSelector from '../../components/LanguageSelector.svelte';
   import Panel from '../../components/Panel.svelte';
@@ -33,6 +34,7 @@
 </script>
 
 <main class="entry">
+  <div class="drum"><Drum /></div>
   <header class="top">
     <div>
       <h1>{m.app_title()}</h1>
@@ -76,6 +78,7 @@
 <style>
   .entry {
     display: grid;
+    align-content: start;
     gap: var(--space-5);
     width: min(40rem, 100%);
     margin: 0 auto;
@@ -88,6 +91,27 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
+  }
+
+  .drum {
+    --drum-px: round(down, calc(var(--px) / 2), 1px);
+    display: flex;
+    justify-content: center;
+  }
+
+  @media (min-width: 64rem) {
+    .entry {
+      width: min(64rem, 100%);
+      grid-template-columns: auto minmax(0, 40rem);
+      justify-content: center;
+      column-gap: var(--space-7);
+    }
+
+    .drum {
+      grid-row: 1 / span 4;
+      align-self: start;
+      --drum-px: var(--px);
+    }
   }
 
   h1 {

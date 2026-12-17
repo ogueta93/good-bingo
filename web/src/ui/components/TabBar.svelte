@@ -9,6 +9,8 @@
 </script>
 
 <script lang="ts" generics="T extends string">
+  import KitFrame from './KitFrame.svelte';
+
   interface Tab {
     value: T;
     label: string;
@@ -50,61 +52,61 @@
 
 <div class="tabs" role="tablist" aria-label={label} bind:this={list} tabindex="-1" {onkeydown}>
   {#each tabs as tab (tab.value)}
-    <button
+    <KitFrame
+      as="button"
+      tone={tab.value === value ? 'blue' : 'gray'}
+      hollow={tab.value !== value}
+      class={['tab', 'plate-text', { selected: tab.value === value }]}
       type="button"
       role="tab"
       id={tabId(id, tab.value)}
       aria-controls={panelId(id, tab.value)}
       aria-selected={tab.value === value}
       tabindex={tab.value === value ? 0 : -1}
-      class={{ selected: tab.value === value }}
       onclick={() => select(tab.value, false)}
     >
       {tab.label}
       {#if tab.alert}
         <span class="alert" aria-hidden="true"></span>
       {/if}
-    </button>
+    </KitFrame>
   {/each}
 </div>
 
 <style>
   .tabs {
     display: grid;
-    grid-auto-columns: 1fr;
+    grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
     gap: var(--space-1);
     padding: var(--space-1);
-    background: var(--surface-panel);
+    background: var(--surface-page);
     outline: none;
   }
 
-  button {
-    position: relative;
+  .tabs :global(.tab) {
     min-height: var(--touch-target);
-    padding: var(--space-2);
-    border: var(--border-width) solid transparent;
-    border-radius: var(--radius-m);
-    background: transparent;
-    color: var(--text-normal);
-    font: inherit;
+    min-width: 0;
+    padding: var(--space-2) var(--px);
     font-size: var(--text-s);
-    font-weight: 700;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
     cursor: pointer;
   }
 
-  button.selected {
-    border-color: var(--accent);
-    color: var(--text-strong);
+  .tabs :global(.tab:not(.selected)) {
+    color: var(--text-normal);
+    text-shadow: none;
   }
 
   .alert {
     position: absolute;
-    top: var(--space-1);
-    right: var(--space-1);
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: 50%;
+    top: calc(2 * var(--px));
+    right: calc(2 * var(--px));
+    width: calc(3 * var(--px));
+    height: calc(3 * var(--px));
     background: var(--red-500);
+    box-shadow: 0 0 0 var(--px) var(--ink-900);
   }
 </style>
