@@ -35,6 +35,7 @@ pub struct JoinRequest {
     pub role: JoinRole,
     pub nickname: Option<String>,
     pub host_code: Option<String>,
+    pub link_code: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

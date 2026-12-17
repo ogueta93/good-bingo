@@ -420,3 +420,44 @@ fn probabilities_after_line_resolution_report_only_bingo() {
         .unwrap();
     assert!(probabilities.line.is_none());
 }
+
+fn paper_held_pool_table(seed: u64) -> (Session, SeededRandom, CardId) {
+    let mut random = SeededRandom::new(seed);
+    let mut session = new_session(1, &mut random);
+    let player = join(&mut session, "Paper");
+    let pool_card = session.available_cards()[0];
+    let layout = session.card(pool_card).unwrap().layout();
+    session.register_physical(player, layout).unwrap();
+    session.start_drawing().unwrap();
+    (session, random, pool_card)
+}
+
+#[test]
+fn paper_held_pool_cards_cannot_be_marked_in_the_app() {
+    let (mut session, mut random, card) = paper_held_pool_table(40);
+    let holder = holder_of(&session, card);
+    draw_until(&mut session, &mut random, |s| {
+        drawn_number_on(s, card).is_some()
+    });
+    let number = drawn_number_on(&session, card).unwrap();
+    assert_eq!(
+        session.mark(holder, card, number),
+        Err(SessionError::PhysicalCardNotMarkable)
+    );
+}
+
+#[test]
+fn only_the_host_claims_for_a_paper_held_pool_card() {
+    let (mut session, mut random, card) = paper_held_pool_table(41);
+    let holder = holder_of(&session, card);
+    assert_eq!(
+        session.claim(holder, card, Figure::Line),
+        Err(SessionError::HostOnlyClaim)
+    );
+    draw_until(&mut session, &mut random, |s| {
+        s.card_progress(card).unwrap().line == 100
+    });
+    let claim = session.claim_as_host(card, Figure::Line).unwrap().value;
+    assert_eq!(claim.status, ClaimStatus::Pending);
+    assert!(claim.is_valid());
+}

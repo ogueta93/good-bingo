@@ -26,12 +26,12 @@ pub enum CardError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CardOrigin {
     Pool { series: SeriesId },
-    Physical,
+    Paper,
 }
 
 impl CardOrigin {
-    pub fn is_physical(self) -> bool {
-        matches!(self, CardOrigin::Physical)
+    pub fn is_paper(self) -> bool {
+        matches!(self, CardOrigin::Paper)
     }
 }
 

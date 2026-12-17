@@ -1,7 +1,9 @@
 mod support;
 
+use std::collections::BTreeSet;
+
 use bingo_application::{
-    AppError, ExpiryPolicy, JournalRecord, RecordedCommand, SessionService, TokenHash,
+    AppError, ExpiryPolicy, JournalRecord, RecordedCommand, RecordedRole, SessionService, TokenHash,
 };
 use bingo_domain::RandomSource;
 use bingo_protocol::{AutoDrawView, Command, Figure, JoinRole, SessionView};
@@ -57,8 +59,13 @@ impl Chaos {
     }
 
     fn step(&mut self, table: &mut Table) {
-        let players: Vec<TokenHash> = table.players.values().cloned().collect();
-        match self.below(20) {
+        let players: Vec<TokenHash> = table
+            .players
+            .values()
+            .filter(|token| table.service.view_for(token).is_ok())
+            .cloned()
+            .collect();
+        match self.below(23) {
             0 => {
                 table.advance(self.below(15) as u32);
                 let _ = table
@@ -122,7 +129,7 @@ impl Chaos {
                         player: self.below(4) as u32 + 1,
                         layout: physical_layout(),
                     },
-                    1 => Command::ReleasePhysicalCard { card },
+                    1 => Command::ReleasePaperCard { card },
                     _ => Command::Claim {
                         card,
                         figure: self.pick(&[Figure::Line, Figure::Bingo]).unwrap(),
@@ -188,6 +195,85 @@ impl Chaos {
                     },
                 );
             }
+            20 => {
+                let player = self.below(6) as u32 + 1;
+                let command = match self.below(7) {
+                    0 => Command::AddPlayer {
+                        nickname: format!("Paper {}", self.below(8)),
+                    },
+                    1 => Command::RenamePlayer {
+                        player,
+                        nickname: format!("Renamed {}", self.below(8)),
+                    },
+                    2 => Command::SetResting {
+                        player,
+                        resting: self.below(2) == 0,
+                    },
+                    3 => Command::RemovePlayer { player },
+                    4 => {
+                        let resting: Vec<u32> = table
+                            .view(&table.host)
+                            .public
+                            .players
+                            .iter()
+                            .filter(|player| player.resting)
+                            .map(|player| player.id)
+                            .collect();
+                        let Some(player) = self.pick(&resting) else {
+                            return;
+                        };
+                        Command::ReleaseRestingCards { player }
+                    }
+                    5 => Command::GenerateLinkCode { player },
+                    _ => {
+                        let complete = |figure| {
+                            table
+                                .first_card_with(figure)
+                                .map(|card| card.value())
+                                .into_iter()
+                                .collect::<Vec<u32>>()
+                        };
+                        Command::CorrectWinners {
+                            line: complete(bingo_domain::Figure::Line),
+                            bingo: complete(bingo_domain::Figure::Bingo),
+                        }
+                    }
+                };
+                self.host(table, command);
+            }
+            21 => {
+                let Some(token) = self.pick(&players) else {
+                    return;
+                };
+                let Some(player) = table.view(&token).me else {
+                    return;
+                };
+                let command = match self.below(3) {
+                    0 => Command::RenamePlayer {
+                        player,
+                        nickname: format!("Self {}", self.below(8)),
+                    },
+                    1 => Command::SetResting {
+                        player,
+                        resting: self.below(2) == 0,
+                    },
+                    _ => Command::RemovePlayer { player },
+                };
+                let _ = table.run(&token, command);
+            }
+            22 => {
+                let Some(host) = table.view(&table.host).host else {
+                    return;
+                };
+                let codes: Vec<String> =
+                    host.link_codes.into_iter().map(|link| link.code).collect();
+                let Some(code) = self.pick(&codes) else {
+                    return;
+                };
+                if let Ok((token, applied)) = table.link(&code) {
+                    table.players.insert(applied.value.player.unwrap(), token);
+                }
+            }
             _ => {
                 let nickname = format!("Player {}", self.below(8));
                 if let Ok((token, applied)) = table.join(JoinRole::Player, Some(&nickname), None) {
@@ -205,6 +291,7 @@ impl Chaos {
 
 #[test]
 fn replay_reproduces_the_exact_state_after_random_command_sequences() {
+    let mut management = BTreeSet::new();
     for seed in 0..24 {
         let mut table = Table::seeded(seed);
         table.player("Diego");
@@ -221,7 +308,81 @@ fn replay_reproduces_the_exact_state_after_random_command_sequences() {
             }
         }
         assert!(table.records.len() > 50, "seed {seed} barely moved");
+        management.extend(table.records.iter().filter_map(management_kind));
     }
+    assert_eq!(
+        management.into_iter().collect::<Vec<_>>(),
+        vec![
+            "add",
+            "leave",
+            "link",
+            "link code",
+            "release resting",
+            "rename",
+            "rest"
+        ]
+    );
+}
+
+fn management_kind(record: &JournalRecord) -> Option<&'static str> {
+    match &record.command {
+        RecordedCommand::GenerateLinkCode { .. } => Some("link code"),
+        RecordedCommand::Join {
+            role: RecordedRole::Linked { .. },
+            ..
+        } => Some("link"),
+        RecordedCommand::Device { command, .. } => match command {
+            Command::AddPlayer { .. } => Some("add"),
+            Command::RenamePlayer { .. } => Some("rename"),
+            Command::SetResting { .. } => Some("rest"),
+            Command::RemovePlayer { .. } => Some("leave"),
+            Command::ReleaseRestingCards { .. } => Some("release resting"),
+            Command::CorrectWinners { .. } => Some("correct"),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+#[test]
+fn replay_reproduces_late_cards_corrections_links_and_departures() {
+    let mut table = Table::seeded(13);
+    let (_, diego) = table.player("Diego");
+    table.quick_pick(diego, 3);
+    table.host(Command::AddPlayer {
+        nickname: "Carmen".into(),
+    });
+    let carmen = table
+        .view(&table.host.clone())
+        .public
+        .players
+        .iter()
+        .find(|player| player.nickname == "Carmen")
+        .unwrap()
+        .id;
+    table.host(Command::StartDrawing);
+    table.host(Command::DrawBall);
+    table.host(Command::Pause);
+    table.host(Command::RegisterPhysicalCard {
+        player: carmen,
+        layout: physical_layout(),
+    });
+    table.host(Command::Resume);
+    let winner = table.win(Figure::Bingo);
+    table.host(Command::CorrectWinners {
+        line: vec![],
+        bingo: vec![winner.value()],
+    });
+    table.host(Command::GenerateLinkCode { player: carmen });
+    let code = table.view(&table.host.clone()).host.unwrap().link_codes[0]
+        .code
+        .clone();
+    table.link(&code).unwrap();
+    table.host(Command::OpenNextGame);
+    table.host(Command::RemovePlayer {
+        player: diego.value(),
+    });
+    assert_replay_matches(&table);
 }
 
 #[test]

@@ -80,6 +80,8 @@ pub struct PlayerSummary {
     pub nickname: String,
     pub cards: u32,
     pub connected: bool,
+    pub resting: bool,
+    pub linked: bool,
     pub progress: ProgressView,
 }
 
@@ -109,7 +111,7 @@ pub struct CardView {
 #[serde(rename_all = "camelCase")]
 pub enum CardOrigin {
     Pool,
-    Physical,
+    Paper,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -117,6 +119,7 @@ pub enum CardOrigin {
 pub struct OwnCardView {
     pub id: u32,
     pub origin: CardOrigin,
+    pub on_paper: bool,
     pub series: Option<u32>,
     pub layout: Layout,
     pub marks: Vec<u8>,
@@ -136,6 +139,14 @@ pub struct HostView {
     pub held_cards: Vec<HeldCardView>,
     pub suggested_line: Vec<u32>,
     pub suggested_bingo: Vec<u32>,
+    pub link_codes: Vec<LinkCodeView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkCodeView {
+    pub player: u32,
+    pub code: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -199,10 +210,12 @@ pub struct CardStatsView {
     pub total_won_cents: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerStatsView {
     pub player: u32,
+    pub nickname: String,
+    pub left: bool,
     pub games_played: u32,
     pub cards_played: u32,
     pub total_spent_cents: u32,

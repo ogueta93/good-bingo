@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::access::{DeviceToken, GameCode, HostCode};
+use crate::access::{DeviceToken, GameCode, HostCode, LinkCode};
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
@@ -33,6 +33,7 @@ pub trait Clock {
 pub trait CodeGenerator {
     fn game_code(&mut self) -> GameCode;
     fn host_code(&mut self) -> HostCode;
+    fn link_code(&mut self) -> LinkCode;
 }
 
 pub trait TokenGenerator {

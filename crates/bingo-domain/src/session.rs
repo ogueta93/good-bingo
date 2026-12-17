@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use crate::card::{Card, CardLayout, CardOrigin};
 use crate::claims::{Claim, ClaimId, Figure};
 use crate::drum::{DrawnBall, Drum};
@@ -7,6 +5,7 @@ use crate::errors::SessionError;
 use crate::events::SessionEvent;
 use crate::game::{Claimant, Game, GamePhase, PlayedCard};
 use crate::number_set::NumberSet;
+use crate::players::{Player, PlayerStatus, Roster};
 use crate::pool::{CardPool, CardState};
 use crate::prizes::{PrizeDistribution, Settlement};
 use crate::probability::{WinProbabilities, WinProbabilityEstimator};
@@ -49,12 +48,6 @@ impl SessionConfig {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Player {
-    pub id: PlayerId,
-    pub name: String,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct CommandOutcome<T> {
     pub value: T,
@@ -76,7 +69,7 @@ impl CommandOutcome<()> {
 #[derive(Debug, Clone)]
 pub struct Session {
     config: SessionConfig,
-    players: BTreeMap<PlayerId, Player>,
+    players: Roster,
     pool: CardPool,
     game: Game,
     ledger: SessionLedger,
@@ -96,7 +89,7 @@ impl Session {
         let cards = pool.add_series(series, random)?;
         let session = Self {
             config,
-            players: BTreeMap::new(),
+            players: Roster::default(),
             pool,
             game: Game::new(GameNumber::FIRST),
             ledger: SessionLedger::default(),
@@ -111,23 +104,72 @@ impl Session {
         ))
     }
 
-    pub fn join(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<CommandOutcome<PlayerId>, SessionError> {
+    pub fn join(&mut self, name: &str) -> Result<CommandOutcome<PlayerId>, SessionError> {
         self.ensure_open()?;
-        let id = PlayerId::new(self.players.len() as u32 + 1);
-        self.players.insert(
-            id,
-            Player {
-                id,
-                name: name.into(),
-            },
-        );
+        let id = self.players.add(name)?;
         Ok(CommandOutcome::new(
             id,
             vec![SessionEvent::PlayerJoined { player: id }],
         ))
+    }
+
+    pub fn rename(
+        &mut self,
+        player: PlayerId,
+        name: &str,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_open()?;
+        self.players.rename(player, name)?;
+        Ok(CommandOutcome::event(SessionEvent::PlayerRenamed {
+            player,
+        }))
+    }
+
+    pub fn set_resting(
+        &mut self,
+        player: PlayerId,
+        resting: bool,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_open()?;
+        if self.game.phase() != GamePhase::CardSelection {
+            return Err(SessionError::InvalidSessionState);
+        }
+        let status = if resting {
+            PlayerStatus::Resting
+        } else {
+            PlayerStatus::Active
+        };
+        self.players.set_status(player, status)?;
+        Ok(CommandOutcome::event(SessionEvent::PlayerRestingChanged {
+            player,
+            resting,
+        }))
+    }
+
+    pub fn release_resting_cards(
+        &mut self,
+        player: PlayerId,
+    ) -> Result<CommandOutcome<Vec<CardId>>, SessionError> {
+        self.ensure_selection_open()?;
+        if !self.players.present(player)?.is_resting() {
+            return Err(SessionError::PlayerNotResting(player));
+        }
+        let cards = self.pool.release_all(player);
+        let events = released_events(player, &cards);
+        Ok(CommandOutcome::new(cards, events))
+    }
+
+    pub fn leave(&mut self, player: PlayerId) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_open()?;
+        if self.game.is_in_play() {
+            return Err(SessionError::InvalidSessionState);
+        }
+        self.players.present(player)?;
+        let cards = self.pool.release_all(player);
+        self.players.set_status(player, PlayerStatus::Left)?;
+        let mut events = released_events(player, &cards);
+        events.push(SessionEvent::PlayerLeft { player });
+        Ok(CommandOutcome::new((), events))
     }
 
     pub fn change_configuration(
@@ -207,13 +249,32 @@ impl Session {
         player: PlayerId,
         layout: CardLayout,
     ) -> Result<CommandOutcome<CardId>, SessionError> {
-        self.ensure_selection_open()?;
+        self.ensure_open()?;
         self.ensure_player(player)?;
-        let card = self.pool.register_physical(player, Card::new(layout)?)?;
-        Ok(CommandOutcome::new(
-            card,
-            vec![SessionEvent::PhysicalCardRegistered { player, card }],
-        ))
+        let joins_game = match self.game.phase() {
+            GamePhase::CardSelection => false,
+            GamePhase::Paused | GamePhase::Finished => true,
+            GamePhase::Drawing => return Err(SessionError::GameNotPaused),
+        };
+        let card = self.pool.register_paper(player, Card::new(layout)?)?;
+        let mut events = vec![SessionEvent::PhysicalCardRegistered { player, card }];
+        if joins_game {
+            let pool = self.game.add_card(self.played_card(card, player)?)?;
+            events.push(SessionEvent::CardJoinedGame { card, pool });
+            events.extend(self.record_correction());
+        }
+        Ok(CommandOutcome::new(card, events))
+    }
+
+    pub fn correct_winners(
+        &mut self,
+        line: &[CardId],
+        bingo: &[CardId],
+    ) -> Result<CommandOutcome<Settlement>, SessionError> {
+        self.ensure_open()?;
+        let settlement = self.game.correct_winners(line, bingo)?.clone();
+        let events = self.record_correction();
+        Ok(CommandOutcome::new(settlement, events))
     }
 
     pub fn start_drawing(&mut self) -> Result<CommandOutcome<Money>, SessionError> {
@@ -353,7 +414,11 @@ impl Session {
     }
 
     pub fn players(&self) -> impl Iterator<Item = &Player> {
-        self.players.values()
+        self.players.all_present()
+    }
+
+    pub fn player(&self, player: PlayerId) -> Option<&Player> {
+        self.players.any(player)
     }
 
     pub fn card(&self, card: CardId) -> Result<&Card, SessionError> {
@@ -362,6 +427,10 @@ impl Session {
 
     pub fn card_origin(&self, card: CardId) -> Result<CardOrigin, SessionError> {
         self.pool.origin(card)
+    }
+
+    pub fn is_on_paper(&self, card: CardId) -> Result<bool, SessionError> {
+        self.pool.is_on_paper(card)
     }
 
     pub fn card_state(&self, card: CardId) -> Result<CardState, SessionError> {
@@ -490,15 +559,38 @@ impl Session {
         self.pool
             .holdings()
             .into_iter()
-            .map(|(id, holder)| {
-                Ok(PlayedCard {
-                    id,
-                    holder,
-                    card: self.pool.card(id)?.clone(),
-                    origin: self.pool.origin(id)?,
-                })
+            .filter(|(_, holder)| {
+                self.players
+                    .present(*holder)
+                    .is_ok_and(|player| !player.is_resting())
             })
+            .map(|(id, holder)| self.played_card(id, holder))
             .collect()
+    }
+
+    fn played_card(&self, id: CardId, holder: PlayerId) -> Result<PlayedCard, SessionError> {
+        Ok(PlayedCard {
+            id,
+            holder,
+            card: self.pool.card(id)?.clone(),
+            origin: self.pool.origin(id)?,
+            on_paper: self.pool.is_on_paper(id)?,
+        })
+    }
+
+    fn record_correction(&mut self) -> Vec<SessionEvent> {
+        if self.game.phase() != GamePhase::Finished {
+            return Vec::new();
+        }
+        let (Some(record), Some(settlement)) = (
+            GameRecord::of_finished(&self.game),
+            self.game.settlement().cloned(),
+        ) else {
+            return Vec::new();
+        };
+        let game = record.number;
+        self.ledger.replace_last(record);
+        vec![SessionEvent::GameCorrected { game, settlement }]
     }
 
     fn ensure_open(&self) -> Result<(), SessionError> {
@@ -518,10 +610,13 @@ impl Session {
     }
 
     fn ensure_player(&self, player: PlayerId) -> Result<(), SessionError> {
-        if self.players.contains_key(&player) {
-            Ok(())
-        } else {
-            Err(SessionError::UnknownPlayer(player))
-        }
+        self.players.present(player).map(|_| ())
     }
+}
+
+fn released_events(player: PlayerId, cards: &[CardId]) -> Vec<SessionEvent> {
+    cards
+        .iter()
+        .map(|&card| SessionEvent::CardReleased { player, card })
+        .collect()
 }

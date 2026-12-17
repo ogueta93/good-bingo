@@ -10,7 +10,7 @@ mod registry;
 mod service;
 mod views;
 
-pub use access::{CODE_ALPHABET, DeviceToken, GameCode, HostCode, Nickname, Role, TokenHash};
+pub use access::{CODE_ALPHABET, DeviceToken, GameCode, HostCode, LinkCode, Role, TokenHash};
 pub use errors::AppError;
 pub use journal::{JOURNAL_VERSION, JournalRecord, RecordedCommand, RecordedRole};
 pub use notices::{Audience, Notice};

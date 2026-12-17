@@ -143,6 +143,31 @@ impl SessionService {
                 vec![Notice::all(Event::NextGameOpened { game: game.value() })]
             }
             SessionEvent::SessionClosed => vec![Notice::all(Event::SessionClosed)],
+            SessionEvent::PlayerRenamed { player } => vec![Notice::all(Event::PlayerRenamed {
+                player: player.value(),
+                nickname: self.player_summary(*player).nickname,
+            })],
+            SessionEvent::PlayerRestingChanged { player, resting } => {
+                vec![Notice::all(Event::PlayerRestingChanged {
+                    player: player.value(),
+                    resting: *resting,
+                })]
+            }
+            SessionEvent::PlayerLeft { player } => vec![Notice::all(Event::PlayerLeft {
+                player: player.value(),
+            })],
+            SessionEvent::CardJoinedGame { card, pool } => {
+                vec![Notice::all(Event::LateCardAdded {
+                    card: card.value(),
+                    prize_pool_cents: crate::views::cents(*pool),
+                })]
+            }
+            SessionEvent::GameCorrected { settlement, .. } => {
+                vec![Notice::all(Event::GameCorrected {
+                    settlement: settlement_view(settlement),
+                    stats: self.stats_view(),
+                })]
+            }
         }
     }
 

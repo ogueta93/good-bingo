@@ -29,8 +29,32 @@ pub enum Command {
         player: u32,
         layout: Layout,
     },
-    ReleasePhysicalCard {
+    ReleasePaperCard {
         card: u32,
+    },
+    AddPlayer {
+        nickname: String,
+    },
+    RenamePlayer {
+        player: u32,
+        nickname: String,
+    },
+    SetResting {
+        player: u32,
+        resting: bool,
+    },
+    RemovePlayer {
+        player: u32,
+    },
+    ReleaseRestingCards {
+        player: u32,
+    },
+    GenerateLinkCode {
+        player: u32,
+    },
+    CorrectWinners {
+        line: Vec<u32>,
+        bingo: Vec<u32>,
     },
     StartDrawing,
     DrawBall,
