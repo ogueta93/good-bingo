@@ -201,6 +201,40 @@ describe('SessionConnection', () => {
     expect(signals.listening).toBe(false);
   });
 
+  it('leaves the session after the acknowledgement', async () => {
+    const { transport, accesses, connection, other } = connected();
+    const leaving = connection.leaveSession({ type: 'removePlayer', player: 3 });
+    expect(transport.latest.sent.at(-1)).toEqual({
+      type: 'command',
+      requestId: 1,
+      command: { type: 'removePlayer', player: 3 },
+    });
+    transport.latest.receive({ type: 'accepted', requestId: 1 });
+    await leaving;
+    expect(connection.status.current).toEqual({ kind: 'ended', reason: 'left' });
+    expect(accesses.all()).toEqual([other]);
+  });
+
+  it('ends as left when the revocation arrives before the acknowledgement', async () => {
+    const { transport, accesses, connection, other } = connected();
+    const leaving = connection.leaveSession({ type: 'removePlayer', player: 3 });
+    transport.latest.receive({ type: 'rejected', requestId: null, code: 'token_revoked', message: '' });
+    await expect(leaving).resolves.toBeUndefined();
+    expect(connection.status.current).toEqual({ kind: 'ended', reason: 'left' });
+    expect(accesses.all()).toEqual([other]);
+  });
+
+  it('stays connected when leaving the session is refused', async () => {
+    const { transport, accesses, connection } = connected();
+    const leaving = connection.leaveSession({ type: 'removePlayer', player: 3 });
+    transport.latest.receive({ type: 'rejected', requestId: 1, code: 'forbidden', message: '' });
+    await expect(leaving).rejects.toBeDefined();
+    expect(connection.status.current.kind).toBe('connected');
+    expect(accesses.all()).toHaveLength(2);
+    transport.latest.receive({ type: 'rejected', requestId: null, code: 'token_revoked', message: '' });
+    expect(connection.status.current).toEqual({ kind: 'ended', reason: 'lostAccess' });
+  });
+
   it('ignores a socket it already replaced', () => {
     const { transport, timer, connection } = connected();
     const old = transport.latest;

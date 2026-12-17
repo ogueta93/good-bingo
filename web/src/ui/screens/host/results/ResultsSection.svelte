@@ -1,17 +1,22 @@
 <script lang="ts">
   import { m } from '../../../../paraglide/messages';
   import Panel from '../../../components/Panel.svelte';
+  import { nicknameOf } from '../../../../domain/nickname';
+  import SettlementPanel from '../../shared/SettlementPanel.svelte';
   import { host } from '../host-context';
   import Correction from './Correction.svelte';
   import SessionTotals from './SessionTotals.svelte';
-  import Settlement from './Settlement.svelte';
 
   const context = host();
   const settlement = $derived(context.view.public.game.settlement);
 </script>
 
 {#if settlement}
-  <Settlement {settlement} gameNumber={context.view.public.game.number} />
+  <SettlementPanel
+    {settlement}
+    gameNumber={context.view.public.game.number}
+    nicknameOf={(player) => nicknameOf(context.view, player)}
+  />
 {/if}
 {#if context.can('correctWinners') && settlement}
   <Correction {settlement} />

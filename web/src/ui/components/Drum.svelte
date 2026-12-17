@@ -14,8 +14,11 @@
 </script>
 
 {#if size === 'large' && drum}
-  <span class="drum large" aria-hidden="true">
-    <img src={drum} alt="" />
+  <span class={['drum', 'large', { spinning: spinning && spin }]} aria-hidden="true">
+    {#if spin}
+      <span class="spin" style:background-image={`url(${spin})`}></span>
+    {/if}
+    <img class="still" src={drum} alt="" />
     {#if lights}
       <img class="lights" src={lights} alt="" />
     {/if}
@@ -61,6 +64,25 @@
     text-shadow: var(--drum-px, var(--px)) var(--drum-px, var(--px)) 0 var(--ink-900);
   }
 
+  .spin {
+    display: none;
+    grid-area: 1 / 1;
+    place-self: center;
+    width: calc(96 * var(--drum-px, var(--px)));
+    height: calc(96 * var(--drum-px, var(--px)));
+    background-size: 500% 100%;
+    image-rendering: pixelated;
+    animation: spin 0.5s steps(5, jump-none) infinite;
+  }
+
+  .large.spinning .spin {
+    display: block;
+  }
+
+  .large.spinning :is(img, .sign) {
+    visibility: hidden;
+  }
+
   .lights {
     animation: blink 1.2s steps(1, end) infinite;
   }
@@ -93,6 +115,14 @@
     .lights,
     .spinning {
       animation: none;
+    }
+
+    .large.spinning .spin {
+      display: none;
+    }
+
+    .large.spinning :is(img, .sign) {
+      visibility: visible;
     }
   }
 </style>
