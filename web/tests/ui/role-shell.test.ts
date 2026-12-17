@@ -9,9 +9,9 @@ const PLAY = { name: 'role', role: 'player', gameCode: 'ABC123' } as const;
 const DIEGO = access({ gameCode: 'ABC123', role: 'player', token: 'diego-token', player: 1 });
 const OTHER = access({ gameCode: 'ZZZ999', role: 'display', player: null });
 
-function connectedApp() {
+async function connectedApp() {
   const app = renderApp(PLAY, [DIEGO, OTHER]);
-  act(() => {
+  await act(() => {
     app.transport.latest.open();
     app.transport.latest.receive({ type: 'snapshot', view: startingView('diego') });
   });
@@ -29,15 +29,24 @@ describe('role screens', () => {
     await act(() => app.transport.latest.receive({ type: 'snapshot', view: startingView('diego') }));
     expect(screen.getByText(m.status_connected())).toBeInTheDocument();
     expect(screen.getByText(m.shell_game_code({ code: 'ABC123' }))).toBeInTheDocument();
-    expect(screen.getByText(m.summary_me({ nickname: 'Diego' }))).toBeInTheDocument();
-    expect(screen.getByText(m.placeholder_player())).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: m.player_tab_game() })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keep the placeholder for the display', async () => {
+    const display = access({ gameCode: 'ABC123', role: 'display', token: 'display-token', player: null });
+    const app = renderApp({ name: 'role', role: 'display', gameCode: 'ABC123' }, [display]);
+    await act(() => {
+      app.transport.latest.open();
+      app.transport.latest.receive({ type: 'snapshot', view: startingView('diego') });
+    });
+    expect(screen.getByText(m.placeholder_display())).toBeInTheDocument();
   });
 
   it('show reconnection while the connection is down', async () => {
-    const app = connectedApp();
+    const app = await connectedApp();
     await act(() => app.transport.latest.drop());
     expect(screen.getByText(m.status_reconnecting())).toBeInTheDocument();
-    expect(screen.getByText(m.summary_me({ nickname: 'Diego' }))).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: m.player_tab_game() })).toBeInTheDocument();
   });
 
   it('send a device without access to the join form for that game', async () => {
@@ -70,19 +79,19 @@ describe('role screens', () => {
 
   it('keep the access when leaving is cancelled', async () => {
     const user = userEvent.setup();
-    const app = connectedApp();
+    const app = await connectedApp();
     await user.click(screen.getByRole('button', { name: m.leave_device_button() }));
     const dialog = screen.getByRole('dialog', { name: m.leave_device_title() });
     expect(dialog).toBeVisible();
     await user.click(screen.getByRole('button', { name: m.cancel_button() }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(app.accesses.all()).toEqual([DIEGO, OTHER]);
-    expect(window.location.hash).toBe('#/play/ABC123');
+    expect(window.location.hash).toBe('#/play/ABC123?tab=game');
   });
 
   it('forget only this access when leaving is confirmed with the keyboard', async () => {
     const user = userEvent.setup();
-    const app = connectedApp();
+    const app = await connectedApp();
     screen.getByRole('button', { name: m.leave_device_button() }).focus();
     await user.keyboard('{Enter}');
     screen.getByRole('button', { name: m.leave_device_confirm() }).focus();
@@ -94,16 +103,16 @@ describe('role screens', () => {
 
   it('change language without reconnecting', async () => {
     const user = userEvent.setup();
-    const app = connectedApp();
+    const app = await connectedApp();
     await user.selectOptions(screen.getByLabelText(m.language_label()), 'en');
     expect(screen.getByText(m.status_connected({}, { locale: 'en' }))).toBeInTheDocument();
-    expect(screen.getByText(m.summary_me({ nickname: 'Diego' }, { locale: 'en' }))).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: m.player_tab_game({}, { locale: 'en' }) })).toBeInTheDocument();
     expect(app.transport.sockets).toHaveLength(1);
     expect(app.connections).toHaveLength(1);
   });
 
   it('close the connection when going back to the entry screen', async () => {
-    const app = connectedApp();
+    const app = await connectedApp();
     window.location.hash = '#/';
     await waitFor(() => expect(screen.getByRole('button', { name: m.join_button() })).toBeInTheDocument());
     expect(app.transport.latest.closed).toBe(true);

@@ -7,8 +7,9 @@
   import ErrorMessage from '../../../components/ErrorMessage.svelte';
   import Panel from '../../../components/Panel.svelte';
   import { Submission } from '../../../submission.svelte';
-  import { figureName } from '../figure-names';
-  import { host, nicknameOf } from '../host-context';
+  import { figureName } from '../../shared/figure-names';
+  import { host } from '../host-context';
+  import { nicknameOf } from '../../../../domain/nickname';
 
   interface Props {
     figure: Figure;

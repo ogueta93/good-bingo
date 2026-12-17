@@ -111,6 +111,14 @@ Creating a game or joining as host opens the host controller, with four sections
 
 Links that carry a secret, such as a player's link code or the host code, join directly and are then removed from the address bar and the browser history. Regenerating the host code disconnects every other host controller.
 
+### Player screen
+
+Joining as a player opens the player screen, with three sections:
+
+- **Game:** during card selection, the amount owed, random cards, a catalogue to choose cards (favourite numbers, even, odd or last-digit order, series), and releasing cards. During the drawing, the drum and the last ball, the player's cards and the line and bingo claim buttons. Marking is always manual: tapping a drawn number marks it on every card that has it, and tapping it again unmarks it.
+- **Results:** the settlement of the finished game with the player's prizes highlighted, and their session balance.
+- **Me:** renaming, resting the next game, leaving on this device, and leaving the session for good between games.
+
 ### Translations
 
 Texts live in `web/messages/es.json` and `web/messages/en.json` and are compiled by Paraglide JS. Every key must exist in both files.

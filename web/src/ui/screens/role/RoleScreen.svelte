@@ -10,6 +10,7 @@
   import ConnectionBadge from './ConnectionBadge.svelte';
   import SessionSummary from './SessionSummary.svelte';
   import HostScreen from '../host/HostScreen.svelte';
+  import PlayerScreen from '../player/PlayerScreen.svelte';
 
   interface Props {
     connection: SessionConnection;
@@ -51,6 +52,13 @@
       <Button onclick={() => window.location.reload()}>{m.reload_button()}</Button>
     {:else if session.current && connection.access.role === 'host'}
       <HostScreen sender={connection} session={session.current} />
+    {:else if session.current && connection.access.role === 'player'}
+      <PlayerScreen
+        sender={connection}
+        session={session.current}
+        onleft={() => router.go({ name: 'entry', notice: null })}
+        onleavedevice={() => (confirmingLeave = true)}
+      />
     {:else if session.current}
       <SessionSummary role={connection.access.role} state={session.current} />
     {:else}

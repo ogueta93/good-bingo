@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the shared look of the web interface: reusable base components that work on phones, tablets and TVs, the project's own visual style, and the optional use of a licensed asset kit that is never part of the repository.
+Defines the look of the web interface, built around the licensed pixel-art asset kit: kit pieces for buttons, HUD panels, the drum, balls and the payout panel at a whole-number pixel scale, with the same HUD style drawn in CSS when the kit is absent. It also defines the reusable base components shared by every screen, which work on phones, tablets and TVs. The kit is never part of the repository.
 
 ## Requirements
 
