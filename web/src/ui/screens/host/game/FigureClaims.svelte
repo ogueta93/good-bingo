@@ -40,7 +40,7 @@
   }
 </script>
 
-<Panel title={m.figure_claims_title({ figure: figureName(figure) })}>
+<Panel title={m.figure_claims_title({ figure: figureName(figure) })} tone="red">
   <ul class="claims">
     {#each claims as claim (claim.id)}
       {@const nickname = nicknameOf(context.view, claim.player)}
@@ -68,6 +68,7 @@
   </ul>
   <ErrorMessage failure={submission.failure} />
   <Button
+    variant="claim"
     disabled={selected.length === 0}
     busy={submission.busy}
     onclick={() => submission.run(resolve)}

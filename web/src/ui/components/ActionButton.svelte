@@ -1,23 +1,35 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { IconPiece } from '../../adapters/asset-kit';
   import { Submission } from '../submission.svelte';
-  import Button from './Button.svelte';
+  import Button, { type ButtonVariant } from './Button.svelte';
   import ErrorMessage from './ErrorMessage.svelte';
-
-  type Variant = 'primary' | 'secondary' | 'danger';
 
   interface Props {
     action: () => Promise<void>;
-    variant?: Variant;
-    icon?: string;
+    variant?: ButtonVariant;
+    icon?: IconPiece;
     disabled?: boolean;
     wide?: boolean;
+    busy?: boolean;
     children: Snippet;
   }
 
-  let { action, variant = 'primary', icon, disabled = false, wide = false, children }: Props = $props();
+  let {
+    action,
+    variant = 'primary',
+    icon,
+    disabled = false,
+    wide = false,
+    busy = $bindable(false),
+    children,
+  }: Props = $props();
 
   const submission = new Submission();
+
+  $effect(() => {
+    busy = submission.busy;
+  });
 </script>
 
 <div class={['action', { wide }]}>

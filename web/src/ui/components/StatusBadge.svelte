@@ -1,4 +1,6 @@
 <script lang="ts">
+  import KitFrame, { type Tone as FrameTone } from './KitFrame.svelte';
+
   type Tone = 'ok' | 'warning' | 'error' | 'neutral';
 
   interface Props {
@@ -7,42 +9,29 @@
   }
 
   let { tone, label }: Props = $props();
+
+  const FRAME_TONES: Record<Tone, FrameTone> = {
+    ok: 'green',
+    warning: 'orange',
+    error: 'red',
+    neutral: 'gray',
+  };
 </script>
 
-<span class={['badge', tone]} role="status">
-  <span class="dot" aria-hidden="true"></span>
-  {label}
-</span>
+<KitFrame as="span" tone={FRAME_TONES[tone]} hollow class="badge" role="status">{label}</KitFrame>
 
 <style>
-  .badge {
+  :global(.badge) {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-3);
-    border-radius: 999px;
-    background: var(--surface-page);
-    color: var(--text-strong);
+    color: var(--plate-light);
+    font-family: var(--font-pixel);
     font-size: var(--text-s);
-    font-weight: 600;
+    font-weight: 700;
+    line-height: 1.2;
   }
 
-  .dot {
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 50%;
-    background: var(--text-muted);
-  }
-
-  .ok .dot {
-    background: var(--success);
-  }
-
-  .warning .dot {
-    background: var(--warning);
-  }
-
-  .error .dot {
-    background: var(--danger-text);
+  :global(.badge.frame-css) {
+    padding: var(--px) calc(3 * var(--px)) calc(2 * var(--px));
   }
 </style>

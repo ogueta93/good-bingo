@@ -125,9 +125,23 @@ UPDATE_WEB_FIXTURES=1 cargo test -p bingo-application --test web_transcripts
 
 Without the variable, that test fails if the stored transcripts are out of date.
 
-### Optional asset kit
+### Asset kit
 
-The site has its own look and works without any licensed assets. If the `lottery-keno-kit-32-pro/` folder exists at the repository root, the build also uses its symbol sprites. The kit is ignored by git and must never be committed, since its license forbids redistributing it. Automated builds never use it.
+The look is built around the licensed `lottery-keno-kit-32-pro` pixel-art kit. Put the kit folder at the repository root to use it. Buttons, HUD panels, the drum, the payout panel, the board frame, balls, coins and tickets then come from the kit. They are drawn at a whole-number pixel scale: 2 on phones, 3 on tablets, 4 from 1440 px wide.
+
+Some kit pieces have English text drawn into them (button labels, MATCH, PICKS, PRIZE, LOTTO, PAYS, KENO). The Vite plugin in `web/build/kit-pieces.ts` makes copies of those pieces without the text, so the app can write translated text on top:
+- the rectangles to erase are listed in `web/build/kit-text-regions.json`;
+- the copies go to `web/.kit-pieces/`;
+- a copy is made again only when its source file or its regions change;
+- editing the regions file during `npm run dev` regenerates the copies and reloads the page.
+
+The kit and `web/.kit-pieces/` are ignored by git and must never be committed or uploaded. The license forbids redistributing the kit, even modified. Automated builds never download it.
+
+Without the kit, the app draws the same HUD style with CSS and the bundled Pixelify Sans font. The GitHub Pages build always looks like that. To preview that look locally while the kit is present, set `VITE_ASSET_KIT=off`:
+
+```sh
+VITE_ASSET_KIT=off npm run dev
+```
 
 ### Publishing to GitHub Pages
 

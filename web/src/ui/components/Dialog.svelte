@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Panel from './Panel.svelte';
 
   interface Props {
     open: boolean;
@@ -26,9 +27,10 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby={titleId} onclose={() => (open = false)}>
-  <h2 id={titleId}>{title}</h2>
-  <div class="body">{@render children()}</div>
-  <div class="actions">{@render actions()}</div>
+  <Panel {title} {titleId}>
+    <div class="body">{@render children()}</div>
+    <div class="actions">{@render actions()}</div>
+  </Panel>
 </dialog>
 
 <style>
@@ -36,10 +38,9 @@
     width: min(32rem, calc(100% - 2 * var(--space-4)));
     max-height: calc(100dvh - 2 * var(--space-4));
     overflow-y: auto;
-    padding: var(--space-5);
-    border: var(--border-width) solid var(--border-strong);
-    border-radius: var(--radius-m);
-    background: var(--surface-panel);
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--text-normal);
   }
 
@@ -47,16 +48,10 @@
     background: rgb(24 20 37 / 80%);
   }
 
-  h2 {
-    font-size: var(--text-l);
-    margin-bottom: var(--space-3);
-  }
-
   .actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-3);
-    margin-top: var(--space-5);
   }
 </style>

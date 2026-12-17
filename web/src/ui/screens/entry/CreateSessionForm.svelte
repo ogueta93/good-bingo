@@ -81,7 +81,7 @@
     hint={m.series_hint()}
   />
   <ErrorMessage failure={submission.failure} />
-  <Button type="submit" icon="ticket" busy={submission.busy}>{m.create_button()}</Button>
+  <Button type="submit" icon="sym_ticket" busy={submission.busy}>{m.create_button()}</Button>
 </form>
 
 <style>

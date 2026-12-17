@@ -1,6 +1,8 @@
 <script lang="ts">
   import { m } from '../../../../paraglide/messages';
   import { amountOwedCents, playerById } from '../../../../domain/host-selectors';
+  import KitFrame from '../../../components/KitFrame.svelte';
+  import MoneyIcon from '../../../components/MoneyIcon.svelte';
   import Panel from '../../../components/Panel.svelte';
   import StatusBadge from '../../../components/StatusBadge.svelte';
   import { formatMoney } from '../../../i18n/format';
@@ -33,9 +35,10 @@
       <ul class="players">
         {#each players as player (player.id)}
           <li>
-            <button type="button" class="row" onclick={() => (selected = player.id)}>
+            <KitFrame as="button" tone="gray" hollow type="button" class="row" onclick={() => (selected = player.id)}>
               <span class="name">{player.nickname}</span>
               <span class="cards">
+                <MoneyIcon />
                 {m.player_cards_owed({
                   count: player.cards,
                   amount: formatMoney(amountOwedCents(context.view, player), locale.current),
@@ -54,7 +57,7 @@
                   <StatusBadge tone="neutral" label={m.player_no_device()} />
                 {/if}
               </span>
-            </button>
+            </KitFrame>
           </li>
         {/each}
       </ul>
@@ -71,32 +74,33 @@
     list-style: none;
   }
 
-  .row {
+  .players :global(.row) {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: var(--space-1) var(--space-3);
     width: 100%;
     min-height: var(--touch-target);
     padding: var(--space-3);
-    border: var(--border-width) solid var(--border-subtle);
-    border-radius: var(--radius-m);
-    background: var(--surface-field);
     color: var(--text-normal);
     font: inherit;
     text-align: left;
     cursor: pointer;
   }
 
-  .row:hover {
-    border-color: var(--border-strong);
+  .players :global(.row:hover) {
+    border-color: var(--plate-light);
   }
 
   .name {
     color: var(--text-strong);
+    font-family: var(--font-pixel);
     font-weight: 700;
   }
 
   .cards {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
     justify-self: end;
     font-variant-numeric: tabular-nums;
   }
