@@ -9,4 +9,21 @@ license = "UNLICENSED"
 publish = false
 
 [workspace.dependencies]
+bingo-domain = { path = "crates/bingo-domain" }
+bingo-protocol = { path = "crates/bingo-protocol" }
+bingo-application = { path = "crates/bingo-application" }
 thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ts-rs = "11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "net", "signal"] }
+axum = { version = "0.8", features = ["ws"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+rand = "0.9"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tracing = "0.1"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+tokio-tungstenite = "0.28"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

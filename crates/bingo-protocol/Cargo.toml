@@ -1,0 +1,10 @@
+[package]
+name = "bingo-protocol"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+ts-rs.workspace = true
