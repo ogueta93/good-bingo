@@ -1,0 +1,12 @@
+schema: spec-driven
+
+context: |
+  Language: English
+  All artifacts must be written in English.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Project rules are defined in AGENTS.md at the repository root and must be followed.
+
+rules:
+  tasks:
+    - Writing, updating or running tests is always the last task group, executed only after a human has approved the implementation.
+    - Do not include test tasks interleaved with implementation tasks.
