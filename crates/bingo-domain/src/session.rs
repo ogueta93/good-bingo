@@ -1,0 +1,527 @@
+use std::collections::BTreeMap;
+
+use crate::card::{Card, CardLayout, CardOrigin};
+use crate::claims::{Claim, ClaimId, Figure};
+use crate::drum::{DrawnBall, Drum};
+use crate::errors::SessionError;
+use crate::events::SessionEvent;
+use crate::game::{Claimant, Game, GamePhase, PlayedCard};
+use crate::number_set::NumberSet;
+use crate::pool::{CardPool, CardState};
+use crate::prizes::{PrizeDistribution, Settlement};
+use crate::probability::{WinProbabilities, WinProbabilityEstimator};
+use crate::progress::Progress;
+use crate::random::RandomSource;
+use crate::stats::{CardStats, GameRecord, PlayerStats, SessionLedger, SessionTotals};
+use crate::values::{BallNumber, CardId, GameNumber, Money, Percentage, PlayerId};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionConfig {
+    price: Money,
+    distribution: PrizeDistribution,
+}
+
+impl SessionConfig {
+    pub fn new(
+        price: Money,
+        line_percentage: u8,
+        bingo_percentage: u8,
+    ) -> Result<Self, SessionError> {
+        if price.is_zero() {
+            return Err(SessionError::InvalidPrice);
+        }
+        let distribution = PrizeDistribution::new(
+            Percentage::new(line_percentage)?,
+            Percentage::new(bingo_percentage)?,
+        )?;
+        Ok(Self {
+            price,
+            distribution,
+        })
+    }
+
+    pub fn price(self) -> Money {
+        self.price
+    }
+
+    pub fn distribution(self) -> PrizeDistribution {
+        self.distribution
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Player {
+    pub id: PlayerId,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CommandOutcome<T> {
+    pub value: T,
+    pub events: Vec<SessionEvent>,
+}
+
+impl<T> CommandOutcome<T> {
+    fn new(value: T, events: Vec<SessionEvent>) -> Self {
+        Self { value, events }
+    }
+}
+
+impl CommandOutcome<()> {
+    fn event(event: SessionEvent) -> Self {
+        Self::new((), vec![event])
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Session {
+    config: SessionConfig,
+    players: BTreeMap<PlayerId, Player>,
+    pool: CardPool,
+    game: Game,
+    ledger: SessionLedger,
+    closed: bool,
+}
+
+impl Session {
+    pub fn create<R: RandomSource + ?Sized>(
+        config: SessionConfig,
+        series: u32,
+        random: &mut R,
+    ) -> Result<CommandOutcome<Session>, SessionError> {
+        if series == 0 {
+            return Err(SessionError::InvalidSeriesCount);
+        }
+        let mut pool = CardPool::default();
+        let cards = pool.add_series(series, random)?;
+        let session = Self {
+            config,
+            players: BTreeMap::new(),
+            pool,
+            game: Game::new(GameNumber::FIRST),
+            ledger: SessionLedger::default(),
+            closed: false,
+        };
+        Ok(CommandOutcome::new(
+            session,
+            vec![
+                SessionEvent::SessionCreated,
+                SessionEvent::SeriesAdded { cards },
+            ],
+        ))
+    }
+
+    pub fn join(
+        &mut self,
+        name: impl Into<String>,
+    ) -> Result<CommandOutcome<PlayerId>, SessionError> {
+        self.ensure_open()?;
+        let id = PlayerId::new(self.players.len() as u32 + 1);
+        self.players.insert(
+            id,
+            Player {
+                id,
+                name: name.into(),
+            },
+        );
+        Ok(CommandOutcome::new(
+            id,
+            vec![SessionEvent::PlayerJoined { player: id }],
+        ))
+    }
+
+    pub fn change_configuration(
+        &mut self,
+        config: SessionConfig,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_open()?;
+        if self.game.phase() != GamePhase::CardSelection {
+            return Err(SessionError::InvalidSessionState);
+        }
+        self.config = config;
+        Ok(CommandOutcome::event(SessionEvent::ConfigurationChanged))
+    }
+
+    pub fn add_series<R: RandomSource + ?Sized>(
+        &mut self,
+        count: u32,
+        random: &mut R,
+    ) -> Result<CommandOutcome<Vec<CardId>>, SessionError> {
+        self.ensure_selection_open()?;
+        if count == 0 {
+            return Err(SessionError::InvalidSeriesCount);
+        }
+        let cards = self.pool.add_series(count, random)?;
+        Ok(CommandOutcome::new(
+            cards.clone(),
+            vec![SessionEvent::SeriesAdded { cards }],
+        ))
+    }
+
+    pub fn reserve(
+        &mut self,
+        player: PlayerId,
+        card: CardId,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_selection_open()?;
+        self.ensure_player(player)?;
+        self.pool.reserve(player, card)?;
+        Ok(CommandOutcome::event(SessionEvent::CardReserved {
+            player,
+            card,
+        }))
+    }
+
+    pub fn quick_pick<R: RandomSource + ?Sized>(
+        &mut self,
+        player: PlayerId,
+        count: usize,
+        random: &mut R,
+    ) -> Result<CommandOutcome<Vec<CardId>>, SessionError> {
+        self.ensure_selection_open()?;
+        self.ensure_player(player)?;
+        let cards = self.pool.quick_pick(player, count, random)?;
+        let events = cards
+            .iter()
+            .map(|&card| SessionEvent::CardReserved { player, card })
+            .collect();
+        Ok(CommandOutcome::new(cards, events))
+    }
+
+    pub fn release(
+        &mut self,
+        player: PlayerId,
+        card: CardId,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_selection_open()?;
+        self.ensure_player(player)?;
+        self.pool.release(player, card)?;
+        Ok(CommandOutcome::event(SessionEvent::CardReleased {
+            player,
+            card,
+        }))
+    }
+
+    pub fn register_physical(
+        &mut self,
+        player: PlayerId,
+        layout: CardLayout,
+    ) -> Result<CommandOutcome<CardId>, SessionError> {
+        self.ensure_selection_open()?;
+        self.ensure_player(player)?;
+        let card = self.pool.register_physical(player, Card::new(layout)?)?;
+        Ok(CommandOutcome::new(
+            card,
+            vec![SessionEvent::PhysicalCardRegistered { player, card }],
+        ))
+    }
+
+    pub fn start_drawing(&mut self) -> Result<CommandOutcome<Money>, SessionError> {
+        self.ensure_open()?;
+        let played = self.played_cards()?;
+        let pool = self.game.start(self.config, played)?;
+        Ok(CommandOutcome::new(
+            pool,
+            vec![SessionEvent::DrawingStarted {
+                game: self.game.number(),
+                pool,
+            }],
+        ))
+    }
+
+    pub fn draw<R: RandomSource + ?Sized>(
+        &mut self,
+        random: &mut R,
+    ) -> Result<CommandOutcome<DrawnBall>, SessionError> {
+        self.ensure_open()?;
+        let ball = self.game.draw(random)?;
+        Ok(CommandOutcome::new(
+            ball,
+            vec![SessionEvent::BallDrawn { ball }],
+        ))
+    }
+
+    pub fn pause(&mut self) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_open()?;
+        self.game.pause()?;
+        Ok(CommandOutcome::event(SessionEvent::GamePaused))
+    }
+
+    pub fn resume(&mut self) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_open()?;
+        self.game.resume()?;
+        Ok(CommandOutcome::event(SessionEvent::GameResumed))
+    }
+
+    pub fn mark(
+        &mut self,
+        player: PlayerId,
+        card: CardId,
+        number: BallNumber,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_open()?;
+        self.game.mark(player, card, number)?;
+        Ok(CommandOutcome::event(SessionEvent::NumberMarked {
+            card,
+            number,
+        }))
+    }
+
+    pub fn unmark(
+        &mut self,
+        player: PlayerId,
+        card: CardId,
+        number: BallNumber,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_open()?;
+        self.game.unmark(player, card, number)?;
+        Ok(CommandOutcome::event(SessionEvent::NumberUnmarked {
+            card,
+            number,
+        }))
+    }
+
+    pub fn claim(
+        &mut self,
+        player: PlayerId,
+        card: CardId,
+        figure: Figure,
+    ) -> Result<CommandOutcome<Claim>, SessionError> {
+        self.submit_claim(Claimant::Player(player), card, figure)
+    }
+
+    pub fn claim_as_host(
+        &mut self,
+        card: CardId,
+        figure: Figure,
+    ) -> Result<CommandOutcome<Claim>, SessionError> {
+        self.submit_claim(Claimant::Host, card, figure)
+    }
+
+    pub fn resolve(
+        &mut self,
+        figure: Figure,
+        selected: &[ClaimId],
+    ) -> Result<CommandOutcome<Vec<Claim>>, SessionError> {
+        self.ensure_open()?;
+        let winners = self.game.resolve(figure, selected)?;
+        let mut events = vec![SessionEvent::FigureResolved {
+            figure,
+            winners: winners.clone(),
+        }];
+        if let (Some(record), Some(settlement)) = (
+            GameRecord::of_finished(&self.game),
+            self.game.settlement().cloned(),
+        ) {
+            events.push(SessionEvent::GameFinished {
+                game: record.number,
+                settlement,
+            });
+            self.ledger.append(record);
+        }
+        Ok(CommandOutcome::new(winners, events))
+    }
+
+    pub fn open_next_game(&mut self) -> Result<CommandOutcome<GameNumber>, SessionError> {
+        self.ensure_open()?;
+        if self.game.phase() != GamePhase::Finished {
+            return Err(SessionError::InvalidSessionState);
+        }
+        let next = self.game.number().next();
+        self.game = Game::new(next);
+        Ok(CommandOutcome::new(
+            next,
+            vec![SessionEvent::NextGameOpened { game: next }],
+        ))
+    }
+
+    pub fn close(&mut self) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_open()?;
+        if self.game.is_in_play() {
+            return Err(SessionError::InvalidSessionState);
+        }
+        self.closed = true;
+        Ok(CommandOutcome::event(SessionEvent::SessionClosed))
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    pub fn config(&self) -> SessionConfig {
+        self.config
+    }
+
+    pub fn players(&self) -> impl Iterator<Item = &Player> {
+        self.players.values()
+    }
+
+    pub fn card(&self, card: CardId) -> Result<&Card, SessionError> {
+        self.pool.card(card)
+    }
+
+    pub fn card_origin(&self, card: CardId) -> Result<CardOrigin, SessionError> {
+        self.pool.origin(card)
+    }
+
+    pub fn card_state(&self, card: CardId) -> Result<CardState, SessionError> {
+        self.pool.state(card)
+    }
+
+    pub fn available_cards(&self) -> Vec<CardId> {
+        self.pool.available()
+    }
+
+    pub fn cards_of(&self, player: PlayerId) -> Vec<CardId> {
+        self.pool.held_by(player)
+    }
+
+    pub fn game_number(&self) -> GameNumber {
+        self.game.number()
+    }
+
+    pub fn game_phase(&self) -> GamePhase {
+        self.game.phase()
+    }
+
+    pub fn game_cards(&self) -> impl Iterator<Item = &PlayedCard> {
+        self.game.cards()
+    }
+
+    pub fn prize_pool(&self) -> Money {
+        self.game.prize_pool()
+    }
+
+    pub fn drum(&self) -> &Drum {
+        self.game.drum()
+    }
+
+    pub fn marks_of(&self, card: CardId) -> NumberSet {
+        self.game.marks_of(card)
+    }
+
+    pub fn claims(&self) -> &[Claim] {
+        self.game.claims()
+    }
+
+    pub fn is_figure_open(&self, figure: Figure) -> bool {
+        self.game.is_open(figure)
+    }
+
+    pub fn suggested_winners(&self, figure: Figure) -> Vec<ClaimId> {
+        self.game.suggested_winners(figure)
+    }
+
+    pub fn card_progress(&self, card: CardId) -> Result<Progress, SessionError> {
+        self.game.card_progress(card)
+    }
+
+    pub fn player_progress(&self, player: PlayerId) -> Progress {
+        self.game.player_progress(player)
+    }
+
+    pub fn win_probabilities<R: RandomSource + ?Sized>(
+        &self,
+        estimator: &WinProbabilityEstimator,
+        random: &mut R,
+    ) -> Result<WinProbabilities, SessionError> {
+        self.game.win_probabilities(estimator, random)
+    }
+
+    pub fn settlement(&self) -> Option<&Settlement> {
+        self.game.settlement()
+    }
+
+    pub fn game_records(&self) -> &[GameRecord] {
+        self.ledger.records()
+    }
+
+    pub fn card_stats(&self) -> Vec<CardStats> {
+        self.ledger.card_stats()
+    }
+
+    pub fn card_stats_of(&self, card: CardId) -> CardStats {
+        self.ledger.card_stats_of(card)
+    }
+
+    pub fn player_stats(&self) -> Vec<PlayerStats> {
+        self.ledger.player_stats()
+    }
+
+    pub fn player_stats_of(&self, player: PlayerId) -> PlayerStats {
+        self.ledger.player_stats_of(player)
+    }
+
+    pub fn totals(&self) -> SessionTotals {
+        self.ledger.totals()
+    }
+
+    pub fn card_ranking_by_prizes(&self) -> Vec<CardStats> {
+        self.ledger.card_ranking_by_prizes()
+    }
+
+    pub fn card_ranking_by_amount(&self) -> Vec<CardStats> {
+        self.ledger.card_ranking_by_amount()
+    }
+
+    pub fn player_ranking_by_prizes(&self) -> Vec<PlayerStats> {
+        self.ledger.player_ranking_by_prizes()
+    }
+
+    pub fn player_ranking_by_amount(&self) -> Vec<PlayerStats> {
+        self.ledger.player_ranking_by_amount()
+    }
+
+    fn submit_claim(
+        &mut self,
+        claimant: Claimant,
+        card: CardId,
+        figure: Figure,
+    ) -> Result<CommandOutcome<Claim>, SessionError> {
+        self.ensure_open()?;
+        let claim = self.game.claim(claimant, card, figure)?;
+        Ok(CommandOutcome::new(
+            claim.clone(),
+            vec![SessionEvent::ClaimSubmitted { claim }],
+        ))
+    }
+
+    fn played_cards(&self) -> Result<Vec<PlayedCard>, SessionError> {
+        self.pool
+            .holdings()
+            .into_iter()
+            .map(|(id, holder)| {
+                Ok(PlayedCard {
+                    id,
+                    holder,
+                    card: self.pool.card(id)?.clone(),
+                    origin: self.pool.origin(id)?,
+                })
+            })
+            .collect()
+    }
+
+    fn ensure_open(&self) -> Result<(), SessionError> {
+        if self.closed {
+            Err(SessionError::SessionClosed)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn ensure_selection_open(&self) -> Result<(), SessionError> {
+        self.ensure_open()?;
+        if self.game.phase() != GamePhase::CardSelection {
+            return Err(SessionError::SelectionClosed);
+        }
+        Ok(())
+    }
+
+    fn ensure_player(&self, player: PlayerId) -> Result<(), SessionError> {
+        if self.players.contains_key(&player) {
+            Ok(())
+        } else {
+            Err(SessionError::UnknownPlayer(player))
+        }
+    }
+}
