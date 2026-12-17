@@ -52,5 +52,12 @@ const serverMessages: Record<ErrorCode, () => string> = {
 };
 
 export function failureMessage(failure: Failure): string {
-  return failure.kind === 'server' ? serverMessages[failure.code]() : m.error_connection();
+  switch (failure.kind) {
+    case 'server':
+      return serverMessages[failure.code]();
+    case 'connection':
+      return m.error_connection();
+    case 'input':
+      return m.error_input();
+  }
 }

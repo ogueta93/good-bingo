@@ -1,0 +1,114 @@
+<script lang="ts">
+  import { m } from '../../../../paraglide/messages';
+  import { amountOwedCents, playerById } from '../../../../domain/host-selectors';
+  import Panel from '../../../components/Panel.svelte';
+  import StatusBadge from '../../../components/StatusBadge.svelte';
+  import { formatMoney } from '../../../i18n/format';
+  import { locale } from '../../../i18n/locale.svelte';
+  import { host } from '../host-context';
+  import AddPlayerForm from './AddPlayerForm.svelte';
+  import PlayerDetail from './PlayerDetail.svelte';
+
+  interface Props {
+    selected: number | null;
+  }
+
+  let { selected = $bindable() }: Props = $props();
+
+  const context = host();
+  const players = $derived(context.view.public.players);
+  const selectedPlayer = $derived(selected === null ? undefined : playerById(context.view, selected));
+</script>
+
+{#if selectedPlayer}
+  <PlayerDetail player={selectedPlayer} onback={() => (selected = null)} />
+{:else}
+  {#if context.can('addPlayer')}
+    <AddPlayerForm />
+  {/if}
+  <Panel title={m.players_title({ count: players.length })}>
+    {#if players.length === 0}
+      <p class="hint">{m.no_players()}</p>
+    {:else}
+      <ul class="players">
+        {#each players as player (player.id)}
+          <li>
+            <button type="button" class="row" onclick={() => (selected = player.id)}>
+              <span class="name">{player.nickname}</span>
+              <span class="cards">
+                {m.player_cards_owed({
+                  count: player.cards,
+                  amount: formatMoney(amountOwedCents(context.view, player), locale.current),
+                })}
+              </span>
+              <span class="badges">
+                {#if player.resting}
+                  <StatusBadge tone="warning" label={m.player_resting()} />
+                {/if}
+                {#if player.linked}
+                  <StatusBadge
+                    tone={player.connected ? 'ok' : 'neutral'}
+                    label={player.connected ? m.player_online() : m.player_offline()}
+                  />
+                {:else}
+                  <StatusBadge tone="neutral" label={m.player_no_device()} />
+                {/if}
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </Panel>
+{/if}
+
+<style>
+  .players {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-1) var(--space-3);
+    width: 100%;
+    min-height: var(--touch-target);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-m);
+    background: var(--surface-field);
+    color: var(--text-normal);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .row:hover {
+    border-color: var(--border-strong);
+  }
+
+  .name {
+    color: var(--text-strong);
+    font-weight: 700;
+  }
+
+  .cards {
+    justify-self: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: var(--space-2);
+  }
+
+  .hint {
+    color: var(--text-muted);
+  }
+</style>

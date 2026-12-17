@@ -9,6 +9,7 @@
   import { router } from '../../router/router.svelte';
   import ConnectionBadge from './ConnectionBadge.svelte';
   import SessionSummary from './SessionSummary.svelte';
+  import HostScreen from '../host/HostScreen.svelte';
 
   interface Props {
     connection: SessionConnection;
@@ -48,6 +49,8 @@
     {#if status.current.kind === 'ended' && status.current.reason === 'outdated'}
       <ErrorMessage message={m.notice_outdated()} />
       <Button onclick={() => window.location.reload()}>{m.reload_button()}</Button>
+    {:else if session.current && connection.access.role === 'host'}
+      <HostScreen sender={connection} session={session.current} />
     {:else if session.current}
       <SessionSummary role={connection.access.role} state={session.current} />
     {:else}

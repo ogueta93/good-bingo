@@ -39,7 +39,7 @@ describe('locale selection', () => {
 
 describe('messages', () => {
   it('exist in both languages with the same keys', () => {
-    const keys = (messages: Record<string, string>) => Object.keys(messages).filter((key) => key !== '$schema').sort();
+    const keys = (messages: Record<string, unknown>) => Object.keys(messages).filter((key) => key !== '$schema').sort();
     expect(keys(en)).toEqual(keys(es));
   });
 
@@ -48,7 +48,7 @@ describe('messages', () => {
     const codes = [...errorCodeSource.matchAll(/"([a-z_]+)"/g)].map(([, code]) => code as ErrorCode);
     expect(codes.length).toBeGreaterThan(40);
     for (const code of codes) {
-      expect(failureMessage({ kind: 'server', code })).toBe((en as Record<string, string>)[`error_${code}`]);
+      expect(failureMessage({ kind: 'server', code })).toBe((en as Record<string, unknown>)[`error_${code}`]);
     }
     expect(failureMessage({ kind: 'connection' })).toBe(en.error_connection);
   });

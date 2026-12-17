@@ -66,6 +66,7 @@
           role={roleOfMode[mode]}
           gameCode={route.name === 'join' ? route.gameCode : ''}
           linkCode={route.name === 'join' ? route.linkCode : null}
+          hostCode={route.name === 'join' ? (route.hostCode ?? null) : null}
         />
       {/key}
     {/if}

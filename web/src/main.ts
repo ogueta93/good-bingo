@@ -2,6 +2,7 @@ import { mount } from 'svelte';
 import { PROTOCOL_VERSION } from './lib/protocol/protocolVersion';
 import { SessionConnection } from './application/session-connection';
 import { SessionEntry } from './application/session-entry';
+import { HostCommands } from './application/host-commands';
 import { BrowserNetworkSignals } from './adapters/browser-network-signals';
 import { BrowserTimer } from './adapters/browser-timer';
 import { BrowserWebSocketTransport } from './adapters/browser-websocket';
@@ -34,5 +35,6 @@ mount(App, {
         timer,
         protocolVersion: PROTOCOL_VERSION,
       }),
+    hostCommands: (sender) => new HostCommands(sender),
   }),
 });

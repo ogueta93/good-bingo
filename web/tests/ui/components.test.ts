@@ -1,0 +1,174 @@
+import { act, render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { encode } from 'uqr';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { m } from '../../src/paraglide/messages';
+import CardGrid from '../../src/ui/components/CardGrid.svelte';
+import ConfirmDialog from '../../src/ui/components/ConfirmDialog.svelte';
+import Countdown from '../../src/ui/components/Countdown.svelte';
+import NumberBoard from '../../src/ui/components/NumberBoard.svelte';
+import QrCode from '../../src/ui/components/QrCode.svelte';
+import TabBar from '../../src/ui/components/TabBar.svelte';
+import { PAPER_ROWS, layoutOf } from '../support/host-view';
+
+const TABS = [
+  { value: 'game', label: 'Game' },
+  { value: 'players', label: 'Players' },
+  { value: 'results', label: 'Results' },
+];
+
+describe('TabBar', () => {
+  it('marks the current tab and moves with the arrow, Home and End keys', async () => {
+    const user = userEvent.setup();
+    render(TabBar, { id: 'host', label: 'Sections', tabs: TABS, value: 'game' });
+    const tab = (name: string) => screen.getByRole('tab', { name });
+    expect(tab('Game')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Players')).toHaveAttribute('tabindex', '-1');
+
+    await user.click(tab('Game'));
+    await user.keyboard('{ArrowRight}');
+    expect(tab('Players')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Players')).toHaveFocus();
+
+    await user.keyboard('{End}');
+    expect(tab('Results')).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(tab('Game')).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(tab('Results')).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Home}');
+    expect(tab('Game')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('points each tab at its panel', () => {
+    render(TabBar, { id: 'host', label: 'Sections', tabs: TABS, value: 'game' });
+    expect(screen.getByRole('tab', { name: 'Players' })).toHaveAttribute('aria-controls', 'host-panel-players');
+  });
+});
+
+describe('ConfirmDialog', () => {
+  const dialog = () => document.querySelector('dialog');
+
+  it('runs the action and closes on confirm', async () => {
+    const user = userEvent.setup();
+    const onconfirm = vi.fn(async () => {});
+    render(ConfirmDialog, { open: true, title: 'Remove Carmen?', text: 'She leaves the session.', confirmLabel: 'Remove', onconfirm });
+    expect(screen.getByText('She leaves the session.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(onconfirm).toHaveBeenCalledOnce();
+    expect(dialog()).not.toHaveAttribute('open');
+  });
+
+  it('does nothing on cancel', async () => {
+    const user = userEvent.setup();
+    const onconfirm = vi.fn(async () => {});
+    render(ConfirmDialog, { open: true, title: 'Remove Carmen?', text: 'She leaves the session.', confirmLabel: 'Remove', onconfirm });
+    await user.click(screen.getByRole('button', { name: m.cancel_button() }));
+    expect(onconfirm).not.toHaveBeenCalled();
+    expect(dialog()).not.toHaveAttribute('open');
+  });
+
+  it('stays open and shows the error when the action fails', async () => {
+    const user = userEvent.setup();
+    const onconfirm = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    render(ConfirmDialog, { open: true, title: 'Remove Carmen?', text: 'She leaves the session.', confirmLabel: 'Remove', onconfirm });
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(dialog()).toHaveAttribute('open');
+    expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
+  });
+});
+
+describe('NumberBoard', () => {
+  it('describes an empty board', () => {
+    render(NumberBoard, { drawn: [] });
+    expect(screen.getByRole('img', { name: m.board_empty() })).toBeInTheDocument();
+  });
+
+  it('describes the drawn balls in order and highlights the last one', () => {
+    const { container } = render(NumberBoard, { drawn: [42, 7, 90] });
+    expect(screen.getByRole('img', { name: m.board_drawn({ count: 3, numbers: '7, 42, 90' }) })).toBeInTheDocument();
+    expect(container.querySelectorAll('.cell')).toHaveLength(90);
+    expect(container.querySelectorAll('.drawn')).toHaveLength(3);
+    expect(container.querySelector('.last')).toHaveTextContent('90');
+  });
+});
+
+describe('CardGrid', () => {
+  const layout = layoutOf(PAPER_ROWS);
+
+  it('shows the 27 cells and describes the card', () => {
+    const { container } = render(CardGrid, { layout, label: 'Card 61' });
+    expect(container.querySelectorAll('.cell')).toHaveLength(27);
+    expect(container.querySelectorAll('.empty')).toHaveLength(12);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+      `Card 61. ${m.card_numbers({ numbers: (layout.flat().filter(Boolean) as number[]).join(', ') })}`,
+    );
+  });
+
+  it('shows drawn, marked and problem states', () => {
+    const { container } = render(CardGrid, {
+      layout,
+      label: 'Card 61',
+      drawn: [3, 25, 99],
+      marks: [3],
+      problemCells: new Set(['1-0']),
+      problemColumns: new Set([8]),
+    });
+    expect(container.querySelectorAll('.drawn')).toHaveLength(2);
+    expect(container.querySelectorAll('.marked')).toHaveLength(1);
+    expect(container.querySelectorAll('.problem')).toHaveLength(4);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toContain(m.card_drawn_count({ count: 2 }));
+  });
+});
+
+describe('QrCode', () => {
+  it('draws exactly the matrix of the encoded text', () => {
+    const value = 'https://example.org/#/join/ABC123?as=player';
+    const { container } = render(QrCode, { value, label: 'Join ABC123' });
+    const expected = encode(value, { ecc: 'M', border: 2 });
+    const svg = screen.getByRole('img', { name: 'Join ABC123' });
+    expect(svg).toHaveAttribute('viewBox', `0 0 ${expected.size} ${expected.size}`);
+    const drawn = new Set(
+      [...(container.querySelector('path')?.getAttribute('d') ?? '').matchAll(/M(\d+) (\d+)/g)].map(
+        ([, x, y]) => `${x},${y}`,
+      ),
+    );
+    const dark = expected.data.flatMap((row, y) => row.flatMap((on, x) => (on ? [`${x},${y}`] : [])));
+    expect(drawn).toEqual(new Set(dark));
+    expect(drawn.has('2,2')).toBe(true);
+    expect(drawn.has('0,0')).toBe(false);
+  });
+});
+
+describe('Countdown', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('counts down to the next ball and restarts the full interval on a new ball', async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const view = render(Countdown, { intervalSeconds: 8, nextDrawAt: 1_000_000 + 8_000 });
+    expect(screen.getByRole('timer')).toHaveTextContent('8');
+    await act(() => vi.advanceTimersByTime(3_000));
+    expect(screen.getByRole('timer')).toHaveTextContent('5');
+    expect(screen.getByRole('timer')).toHaveAccessibleName(m.countdown_label({ seconds: 5 }));
+
+    await view.rerender({ intervalSeconds: 8, nextDrawAt: 1_000_000 + 99_000 });
+    expect(screen.getByRole('timer')).toHaveTextContent('8');
+  });
+
+  it('never trusts a device clock that is far behind the server', () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 600_000 });
+    expect(screen.getByRole('timer')).toHaveTextContent('5');
+  });
+
+  it('stops at zero', async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 2_000 });
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.getByRole('timer')).toHaveTextContent('0');
+  });
+});

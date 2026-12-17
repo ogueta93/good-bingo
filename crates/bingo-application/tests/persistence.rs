@@ -561,3 +561,56 @@ fn the_closing_time_survives_a_replay() {
     assert!(replayed.is_expired(table.now.plus_seconds(24 * 3600), POLICY));
     assert!(!replayed.is_expired(table.now.plus_seconds(3600), POLICY));
 }
+
+fn auto_draw_claim_table() -> Table {
+    let mut table = Table::seeded(17);
+    let (_, diego) = table.player("Diego");
+    table.quick_pick(diego, 3);
+    table.host(Command::StartDrawing);
+    table.host(Command::SetAutoDraw {
+        interval_seconds: Some(5),
+    });
+    let card = table.draw_until(bingo_domain::Figure::Line);
+    table.mark_drawn(card);
+    table.claim(card, Figure::Line);
+    table
+}
+
+#[test]
+fn replay_reproduces_a_claim_that_paused_auto_draw() {
+    let table = auto_draw_claim_table();
+    assert!(matches!(
+        table.records.last().unwrap().command,
+        RecordedCommand::ClaimPausingAutoDraw { .. }
+    ));
+    assert_replay_matches(&table);
+}
+
+#[test]
+fn journals_from_before_claims_paused_auto_draw_replay_as_before() {
+    let mut table = auto_draw_claim_table();
+    let last = table.records.last_mut().unwrap();
+    let RecordedCommand::ClaimPausingAutoDraw { token, command } = last.command.clone() else {
+        panic!("the claim pauses auto-draw");
+    };
+    last.command = RecordedCommand::Device { token, command };
+    let (version, at) = (last.version, last.at);
+    table.records.push(JournalRecord {
+        version,
+        at,
+        command: RecordedCommand::Device {
+            token: table.host.clone(),
+            command: Command::Pause,
+        },
+        random: Vec::new(),
+    });
+    let replayed = SessionService::replay(&table.records).expect("old journal replays");
+    assert_eq!(
+        replayed.session().game_phase(),
+        bingo_domain::GamePhase::Paused
+    );
+    assert_eq!(
+        replayed.session().claims(),
+        table.service.session().claims()
+    );
+}
