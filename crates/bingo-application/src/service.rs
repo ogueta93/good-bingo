@@ -385,6 +385,7 @@ impl SessionService {
         random: &mut dyn RandomSource,
         now: Timestamp,
     ) -> Result<Effect, AppError> {
+        let auto_draw_before = self.auto_draw;
         let mut effect = match command {
             RecordedCommand::Create { .. } => {
                 return Err(AppError::Replay("the session is already created".into()));
@@ -418,7 +419,7 @@ impl SessionService {
         ) {
             self.probabilities = None;
         }
-        self.refresh_auto_draw(&mut effect, now);
+        self.refresh_auto_draw(auto_draw_before, &mut effect, now);
         Ok(effect)
     }
 
@@ -448,7 +449,12 @@ impl SessionService {
                 }
                 self.link_codes.remove(&player);
                 self.devices.insert(token.clone(), Role::Player(player));
-                Effect::default()
+                Effect {
+                    notices: vec![Notice::all(Event::PlayerLinked {
+                        player: player.value(),
+                    })],
+                    ..Effect::default()
+                }
             }
         };
         Ok(effect)
@@ -663,18 +669,18 @@ impl SessionService {
         }
     }
 
-    fn refresh_auto_draw(&mut self, effect: &mut Effect, now: Timestamp) {
+    fn refresh_auto_draw(&mut self, before: AutoDraw, effect: &mut Effect, now: Timestamp) {
         let ball_drawn = effect
             .notices
             .iter()
             .any(|notice| matches!(notice.event, Event::BallDrawn { .. }));
-        let changed = self.auto_draw.refresh(
+        self.auto_draw.refresh(
             self.session.game_phase(),
             self.session.drum().is_empty(),
             ball_drawn,
             now,
         );
-        if changed {
+        if self.auto_draw != before {
             effect.notices.push(Notice::all(Event::AutoDrawChanged {
                 auto_draw: self.auto_draw.view(),
             }));

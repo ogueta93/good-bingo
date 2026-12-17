@@ -12,7 +12,7 @@ The server is configured through environment variables:
 | --- | --- | --- |
 | `BIND_ADDRESS` | `0.0.0.0:8080` | Address and port the server listens on |
 | `DATABASE_PATH` | `./data/bingo.sqlite` | SQLite database file, created if missing |
-| `ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated frontend origins allowed for HTTP and WebSocket |
+| `ALLOWED_ORIGINS` | `http://localhost:7069` | Comma-separated frontend origins allowed for HTTP and WebSocket |
 | `INACTIVE_SESSION_HOURS` | `6` | Hours without commands or connected devices before a session is deleted |
 | `CLOSED_SESSION_RETENTION_HOURS` | `24` | Hours a closed session is kept before it is deleted |
 | `MAX_ACTIVE_SESSIONS` | `100` | Maximum number of sessions at the same time |
@@ -53,3 +53,65 @@ The TypeScript protocol types in `web/src/lib/protocol/` are generated from the 
 ```sh
 cargo run -p bingo-protocol --bin export-types
 ```
+
+The same command writes `protocolVersion.ts`, so the frontend always sends the protocol version of the server it was generated from. Never edit these files by hand.
+
+## Web
+
+The frontend (`web/`) is a Svelte 5 + Vite single-page app in Spanish and English. It is built as static files and talks to the server configured at build time.
+
+### Development
+
+Requires Node 24 (see `web/.nvmrc`). Start the server (`cargo run -p bingo-server`), then:
+
+```sh
+cd web
+npm install
+npm run dev
+```
+
+The site runs at `http://localhost:7069`, which the server allows by default. Other scripts:
+
+| Script | Description |
+| --- | --- |
+| `npm run check` | Compiles the translations and type-checks the app |
+| `npm test` | Runs the web tests |
+| `npm run build` | Builds the static site into `web/dist` |
+| `npm run preview` | Serves the built site at `http://localhost:7069` |
+
+### Configuration
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `VITE_SERVER_URL` | `http://localhost:8080` | Server address used for HTTP and WebSocket (`https` becomes `wss`) |
+| `VITE_ASSET_KIT` | (on) | Set to `off` to ignore the local asset kit |
+
+Variables can be set in the environment or in `web/.env.local`.
+
+### Translations
+
+Texts live in `web/messages/es.json` and `web/messages/en.json` and are compiled by Paraglide JS. Every key must exist in both files.
+
+### Session transcripts
+
+Some web tests replay session transcripts that the server's own code produces, stored in `web/tests/fixtures/`. After changing the protocol or the session rules, regenerate them:
+
+```sh
+UPDATE_WEB_FIXTURES=1 cargo test -p bingo-application --test web_transcripts
+```
+
+Without the variable, that test fails if the stored transcripts are out of date.
+
+### Optional asset kit
+
+The site has its own look and works without any licensed assets. If the `lottery-keno-kit-32-pro/` folder exists at the repository root, the build also uses its symbol sprites. The kit is ignored by git and must never be committed, since its license forbids redistributing it. Automated builds never use it.
+
+### Publishing to GitHub Pages
+
+`.github/workflows/pages.yml` checks that the protocol types and session transcripts are up to date, type-checks, tests and builds the site, and publishes it on every push to `main`. To set it up:
+
+1. In the repository settings, set Pages to deploy from **GitHub Actions**.
+2. Add the repository variable `BINGO_SERVER_URL` with the public server address, for example `https://bingo.example.com`. The workflow fails without it.
+3. Add the Pages origin (for example `https://<user>.github.io`) to the server's `ALLOWED_ORIGINS`.
+
+The server must be reachable over HTTPS (see [HTTPS](#https)), because a page served over HTTPS cannot open `ws://` connections.

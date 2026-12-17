@@ -86,6 +86,31 @@ fn switching_auto_draw_off_stops_drawing() {
 }
 
 #[test]
+fn every_auto_draw_setting_reaches_everyone() {
+    let mut table = drawing_table();
+    let host = table.host.clone();
+    let announced = |table: &mut Table, interval_seconds: Option<u32>| {
+        let applied = table
+            .run(&host, Command::SetAutoDraw { interval_seconds })
+            .unwrap();
+        events(&applied).into_iter().find_map(|event| match event {
+            Event::AutoDrawChanged { auto_draw } => Some(auto_draw),
+            _ => None,
+        })
+    };
+    let on = announced(&mut table, Some(5)).expect("switching on is announced");
+    assert_eq!(on.interval_seconds, Some(5));
+    let off = announced(&mut table, None).expect("switching off is announced");
+    assert_eq!(
+        off,
+        AutoDrawView {
+            interval_seconds: None,
+            next_draw_at: None,
+        }
+    );
+}
+
+#[test]
 fn pausing_suspends_and_resuming_restarts_the_full_interval() {
     let mut table = drawing_table();
     auto(&mut table, Some(5)).unwrap();
