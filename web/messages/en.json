@@ -106,5 +106,239 @@
   "error_server_full": "The server is full. Try again later.",
   "error_session_full": "The game is full.",
   "error_storage_error": "The server could not save the change. Try again.",
-  "error_internal_error": "Something went wrong on the server."
+  "error_internal_error": "Something went wrong on the server.",
+  "error_input": "Check the highlighted values before sending.",
+  "board_empty": "No ball has been drawn yet.",
+  "board_drawn": [
+    {
+      "declarations": [
+        "input count",
+        "input numbers",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 ball drawn: {numbers}",
+        "countPlural=other": "{count} balls drawn: {numbers}"
+      }
+    }
+  ],
+  "card_numbers": "Numbers: {numbers}.",
+  "card_drawn_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 already drawn.",
+        "countPlural=other": "{count} already drawn."
+      }
+    }
+  ],
+  "countdown_label": "Next ball in {seconds} seconds",
+  "host_sections_label": "Controller sections",
+  "host_tab_game": "Game",
+  "host_tab_players": "Players",
+  "host_tab_results": "Results",
+  "host_tab_access": "Access",
+  "game_title": "Game {number}",
+  "session_closed": "Session closed",
+  "cards_in_play": "Cards in play: {count}",
+  "prize_pool": "Prize pool: {amount}",
+  "balls_drawn": "{count} of {total} balls",
+  "drum_empty_notice": "The drum is empty. Pause to resolve the bingo.",
+  "draw_ball_button": "Draw ball",
+  "pause_button": "Pause",
+  "resume_button": "Resume",
+  "start_drawing_button": "Start drawing",
+  "game_finished_text": "The game has finished.",
+  "see_results_button": "See results",
+  "next_game_button": "Next game",
+  "late_card_title": "Forgotten card",
+  "late_card_hint": "If someone plays a paper card that was not registered, add it from their player page.",
+  "late_card_button": "Add forgotten card",
+  "late_card_pool_hint": "The card joins this game and its price is added to the prize pool.",
+  "board_title": "Drawn balls",
+  "close_session_title": "Close the session",
+  "close_session_hint": "Ends the session for everyone. Results can still be viewed.",
+  "close_session_button": "Close the session",
+  "close_session_confirm_title": "Close the session?",
+  "close_session_confirm_text": "No more games can be played in this session. This cannot be undone.",
+  "settings_title": "Settings for the next game",
+  "save_settings_button": "Save settings",
+  "settings_saved": "Settings saved.",
+  "field_add_series": "Series to add",
+  "add_series_hint": "{cards} new cards will be created.",
+  "invalid_series_count": "Enter a number from 1 to 100.",
+  "add_series_button": "Add series",
+  "auto_draw_title": "Automatic drawing",
+  "auto_draw_on": "One ball every {seconds} s",
+  "auto_draw_waiting": "Paused: it continues when you resume.",
+  "field_auto_draw_interval": "Seconds between balls",
+  "invalid_interval_hint": "It must be between {min} and {max} seconds.",
+  "auto_draw_start_button": "Switch on",
+  "auto_draw_change_button": "Change interval",
+  "auto_draw_stop_button": "Switch off",
+  "progress_title": "Who is closest",
+  "figure_line": "Line",
+  "figure_bingo": "Bingo",
+  "chances_line_bingo": "Chance: line {line}, bingo {bingo}",
+  "chances_bingo": "Bingo chance: {bingo}",
+  "arbitration_title": "Claims",
+  "no_pending_claims": "There are no pending claims.",
+  "figure_claims_title": "{figure} claims",
+  "claim_choice": "{nickname} · card {card} · ball {position}",
+  "suggested_winner": "Suggested",
+  "card_label": "Card {card} of {nickname}",
+  "resolve_button": "Award {figure} to the selected",
+  "claims_banner_label": "Pending claims",
+  "claim_announcement": "{nickname} claims {figure} (ball {position})",
+  "pause_and_review_button": "Pause and review",
+  "review_claims_button": "Review claims",
+  "players_title": "Players ({count})",
+  "no_players": "There are no players yet.",
+  "player_cards_owed": [
+    {
+      "declarations": [
+        "input count",
+        "input amount",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 card · {amount}",
+        "countPlural=other": "{count} cards · {amount}"
+      }
+    }
+  ],
+  "player_resting": "Resting",
+  "player_online": "Online",
+  "player_offline": "Offline",
+  "player_no_device": "No phone",
+  "player_left": "(left)",
+  "add_player_title": "Add player",
+  "field_player_name": "Name",
+  "add_player_hint": "For someone playing without a phone. You can link their phone later.",
+  "add_player_button": "Add",
+  "back_to_players": "← Players",
+  "rename_button": "Rename",
+  "rest_button": "Rest next game",
+  "stop_resting_button": "Play again",
+  "release_resting_cards_button": "Release their cards",
+  "release_resting_cards_confirm_title": "Release {nickname}'s cards?",
+  "release_resting_cards_confirm_text": "Their pool cards become free for other players and their paper cards become inactive.",
+  "remove_player_button": "Remove from the session",
+  "remove_player_confirm_title": "Remove {nickname} from the session?",
+  "remove_player_confirm_text": "Their cards are released and their devices lose access. Their statistics are kept.",
+  "player_cards_title": "Cards ({count})",
+  "no_cards": "No cards.",
+  "register_paper_card_button": "Register paper card",
+  "paper_card_title": "Paper card {card}",
+  "digital_card_title": "Digital card {card}",
+  "line_complete": "Line complete",
+  "bingo_complete": "Bingo complete",
+  "claim_line_for_card": "Claim line",
+  "claim_bingo_for_card": "Claim bingo",
+  "release_paper_card_button": "Remove card",
+  "release_paper_card_confirm_title": "Remove card {card}?",
+  "release_paper_card_confirm_text": "The card no longer belongs to this player. If it came from the pool, it becomes available again.",
+  "link_code_title": "Link a phone",
+  "link_code_hint": "Generate a code and scan it with the player's phone so they can play from it.",
+  "link_code_hint_linked": "A phone is already linked. Generate a code if they change phones.",
+  "link_code_qr_label": "QR code to link {nickname}'s phone",
+  "link_code_text": "Game {gameCode} · code {code}",
+  "generate_link_code_button": "Generate code",
+  "regenerate_link_code_button": "Generate another code",
+  "paper_card_hint": "Type the 5 numbers of each row in any order. They go to their column on their own.",
+  "paper_card_row": "Row {row}",
+  "paper_card_cell": "Row {row}, number {entry}",
+  "paper_card_preview": "Card preview",
+  "paper_problem_missing": "Numbers are missing in row {row}.",
+  "paper_problem_missing_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 number is missing.",
+        "countPlural=other": "{count} numbers are missing."
+      }
+    }
+  ],
+  "paper_problem_out_of_range": "Row {row}: {number} is not between 1 and 90.",
+  "paper_problem_repeated": "Row {row}: {number} is repeated.",
+  "paper_problem_same_column": "Row {row}: {number} falls in the same column as another number of the row.",
+  "paper_problem_empty_column": "Column {column} is left empty.",
+  "paper_problem_not_ascending": "Column {column} does not go up from top to bottom.",
+  "paper_card_from_pool": "It was pool card {card} and is now theirs on paper.",
+  "paper_card_created": "Paper card {card} created.",
+  "paper_card_registered": "Card registered.",
+  "register_card_button": "Register",
+  "close_button": "Close",
+  "results_title": "Results",
+  "no_results": "Results will appear when the first game finishes.",
+  "settlement_title": "Prizes of game {number}",
+  "settlement_pool": "Prize pool",
+  "settlement_host_share": "Host's share",
+  "payout_label": "{figure} · {nickname} (card {card})",
+  "correction_title": "Correct the winners",
+  "correction_hint": "If a winner was missed, choose the winning cards. Only until the next game opens.",
+  "correction_open_button": "Correct",
+  "correction_winners": "{figure} winners",
+  "figure_incomplete": "(not complete)",
+  "correction_needs_bingo": "Choose at least one bingo winner.",
+  "correction_save_button": "Save correction",
+  "correction_done": "Winners corrected. Prizes have been recalculated.",
+  "session_totals_title": "Session totals",
+  "totals_games": "Games played",
+  "totals_pools": "Prize pools",
+  "totals_prizes": "Prizes",
+  "totals_host_share": "Host's share",
+  "player_totals": [
+    {
+      "declarations": [
+        "input games",
+        "input spent",
+        "input won",
+        "local countPlural = games: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 game · spent {spent} · won {won}",
+        "countPlural=other": "{games} games · spent {spent} · won {won}"
+      }
+    }
+  ],
+  "invite_title": "Invite",
+  "invite_hint": "Game code: {gameCode}. Scan to join.",
+  "invite_players": "Players",
+  "invite_players_qr_label": "QR code to join game {gameCode} as a player",
+  "invite_display": "Display (TV)",
+  "invite_display_qr_label": "QR code to open the display of game {gameCode}",
+  "host_access_title": "Another host controller",
+  "host_access_hint": "The host code gives control of the game. Do not show it on the display.",
+  "host_access_qr_label": "QR code to use another device as host controller",
+  "show_host_code_button": "Show host code",
+  "hide_host_code_button": "Hide",
+  "regenerate_host_code_title": "Change the host code",
+  "regenerate_host_code_hint": "Do it if the code was shared with someone it shouldn't have been.",
+  "regenerate_host_code_button": "Change code",
+  "regenerate_host_code_confirm_text": "The current code stops working and every other host controller is disconnected. This device keeps its access.",
+  "claim_recorded": "Claim recorded. Review it in Game.",
+  "claim_invalid_line": "Invalid claim: this card has no line with the balls drawn.",
+  "claim_invalid_bingo": "Invalid claim: this card has no bingo with the balls drawn."
 }

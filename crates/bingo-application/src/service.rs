@@ -207,6 +207,12 @@ impl SessionService {
                 }
             }
             Command::GenerateLinkCode { .. } => return Err(AppError::Forbidden),
+            command @ Command::Claim { .. } if self.claim_pauses_auto_draw() => {
+                RecordedCommand::ClaimPausingAutoDraw {
+                    token: token.clone(),
+                    command,
+                }
+            }
             command => RecordedCommand::Device {
                 token: token.clone(),
                 command,
@@ -403,6 +409,13 @@ impl SessionService {
                 player,
                 code,
             } => self.apply_link_code(token, PlayerId::new(*player), code)?,
+            RecordedCommand::ClaimPausingAutoDraw { token, command } => {
+                let role = self.role(token)?;
+                let mut effect = self.run(role, command, random)?;
+                let paused = self.session.pause()?.events;
+                effect.notices.extend(self.notices_for(&paused));
+                effect
+            }
             RecordedCommand::AutoDrawTick => {
                 let events = self.session.draw(random)?.events;
                 self.effect_of(&events)
@@ -632,6 +645,10 @@ impl SessionService {
             _ => return Err(AppError::Forbidden),
         };
         Ok(self.effect_of(&events))
+    }
+
+    fn claim_pauses_auto_draw(&self) -> bool {
+        self.auto_draw.is_on() && self.session.game_phase() == GamePhase::Drawing
     }
 
     fn register_physical(&mut self, player: PlayerId, layout: &Layout) -> Result<Effect, AppError> {

@@ -1,11 +1,20 @@
 import type { ErrorCode } from '../lib/protocol/ErrorCode';
 
-export type Failure = { readonly kind: 'server'; readonly code: ErrorCode } | { readonly kind: 'connection' };
+export type Failure =
+  | { readonly kind: 'server'; readonly code: ErrorCode }
+  | { readonly kind: 'connection' }
+  | { readonly kind: 'input' };
 
 export class FailureError extends Error {
   constructor(readonly failure: Failure) {
-    super(failure.kind === 'server' ? failure.code : 'connection');
+    super(failure.kind === 'server' ? failure.code : failure.kind);
     this.name = 'FailureError';
+  }
+}
+
+export class InvalidInputError extends FailureError {
+  constructor() {
+    super({ kind: 'input' });
   }
 }
 

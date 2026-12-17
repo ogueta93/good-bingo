@@ -17,19 +17,24 @@
     role: Role;
     gameCode?: string;
     linkCode?: string | null;
+    hostCode?: string | null;
   }
 
-  let { role, gameCode = '', linkCode = null }: Props = $props();
+  let { role, gameCode = '', linkCode = null, hostCode = null }: Props = $props();
 
   const app = services();
   const submission = new Submission();
   const id = $props.id();
 
-  const initial = untrack(() => ({ gameCode, linkCode }));
+  const initial = untrack(() => ({ role, gameCode, linkCode, hostCode }));
+  const secretInLink = Boolean(
+    initial.gameCode &&
+      ((initial.role === 'player' && initial.linkCode) || (initial.role === 'host' && initial.hostCode)),
+  );
 
   let code = $state(initial.gameCode);
   let nickname = $state('');
-  let secret = $state(initial.linkCode ?? '');
+  let secret = $state((initial.role === 'host' ? initial.hostCode : initial.linkCode) ?? '');
   let method = $state<PlayerMethod>(initial.linkCode ? 'link' : 'nickname');
   let attempted = $state(false);
 
@@ -63,7 +68,12 @@
     }
     submission.run(async () => {
       const access = await app.entry.join(request);
-      router.go({ name: 'role', role: access.role, gameCode: access.gameCode });
+      const destination = { name: 'role', role: access.role, gameCode: access.gameCode } as const;
+      if (secretInLink) {
+        router.replace(destination);
+      } else {
+        router.go(destination);
+      }
     });
   }
 
@@ -73,7 +83,7 @@
   }
 
   onMount(() => {
-    if (role === 'player' && initial.linkCode && initial.gameCode) {
+    if (secretInLink) {
       join();
     }
   });
