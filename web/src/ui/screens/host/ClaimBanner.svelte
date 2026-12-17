@@ -3,6 +3,7 @@
   import { pendingClaims } from '../../../domain/host-selectors';
   import ActionButton from '../../components/ActionButton.svelte';
   import Button from '../../components/Button.svelte';
+  import KitFrame from '../../components/KitFrame.svelte';
   import { figureName } from './figure-names';
   import { host, nicknameOf } from './host-context';
 
@@ -17,7 +18,7 @@
 </script>
 
 {#if claims.length > 0}
-  <section class="banner" aria-live="assertive" aria-label={m.claims_banner_label()}>
+  <KitFrame as="section" tone="orange" class="banner" aria-live="assertive" aria-label={m.claims_banner_label()}>
     <ul>
       {#each claims as claim (claim.id)}
         <li>
@@ -31,30 +32,27 @@
     </ul>
     {#if context.can('pause')}
       <ActionButton
-        icon="pick_marker"
+        variant="claim"
+        icon="sym_pick_marker"
         action={async () => {
           await context.commands.pause();
           onreview();
         }}>{m.pause_and_review_button()}</ActionButton
       >
     {:else}
-      <Button onclick={onreview}>{m.review_claims_button()}</Button>
+      <Button variant="claim" onclick={onreview}>{m.review_claims_button()}</Button>
     {/if}
-  </section>
+  </KitFrame>
 {/if}
 
 <style>
-  .banner {
+  :global(.banner) {
     position: sticky;
     top: 0;
     z-index: 2;
     display: grid;
     gap: var(--space-3);
-    padding: var(--space-4);
-    border: var(--border-width) solid var(--gold-300);
-    border-radius: var(--radius-m);
-    background: var(--ink-700);
-    color: var(--text-strong);
+    color: var(--plate-ink);
     font-weight: 700;
   }
 

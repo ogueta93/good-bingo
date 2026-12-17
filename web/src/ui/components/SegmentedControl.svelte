@@ -1,4 +1,6 @@
 <script lang="ts" generics="T extends string">
+  import KitFrame from './KitFrame.svelte';
+
   interface Option {
     value: T;
     label: string;
@@ -17,10 +19,15 @@
 <fieldset class="segmented">
   <legend class="visually-hidden">{label}</legend>
   {#each options as option (option.value)}
-    <label class={{ selected: option.value === value }}>
+    <KitFrame
+      as="label"
+      tone={option.value === value ? 'blue' : 'gray'}
+      hollow={option.value !== value}
+      class={['option', 'plate-text', { selected: option.value === value }]}
+    >
       <input type="radio" {name} value={option.value} bind:group={value} />
       <span>{option.label}</span>
-    </label>
+    </KitFrame>
   {/each}
 </fieldset>
 
@@ -34,28 +41,23 @@
     border: 0;
   }
 
-  label {
-    flex: 1 1 8rem;
+  .segmented :global(.option) {
+    flex: 1 1 7rem;
     display: flex;
     align-items: center;
     justify-content: center;
     min-height: var(--touch-target);
-    padding: var(--space-2) var(--space-3);
-    border: var(--border-width) solid var(--border-strong);
-    border-radius: var(--radius-m);
-    color: var(--text-strong);
-    font-weight: 600;
+    padding: var(--space-2);
     text-align: center;
     cursor: pointer;
   }
 
-  label.selected {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
+  .segmented :global(.option:not(.selected)) {
+    color: var(--text-strong);
+    text-shadow: none;
   }
 
-  label:has(input:focus-visible) {
+  .segmented :global(.option:has(input:focus-visible)) {
     outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }

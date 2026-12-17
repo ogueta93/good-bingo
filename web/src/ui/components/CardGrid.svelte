@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kitPiece } from '../../adapters/asset-kit';
   import { m } from '../../paraglide/messages';
 
   type Layout = readonly (readonly (number | null)[])[];
@@ -14,6 +15,7 @@
 
   let { layout, label, drawn = [], marks = [], problemCells, problemColumns }: Props = $props();
 
+  const marker = kitPiece('sym_pick_marker');
   const drawnSet = $derived(new Set(drawn));
   const markSet = $derived(new Set(marks));
   const numbers = $derived(layout.flat().filter((number): number is number => number !== null));
@@ -23,7 +25,7 @@
   );
 </script>
 
-<div class="card" role="img" aria-label={description}>
+<div class="card" role="img" aria-label={description} style:--marker={marker ? `url(${marker})` : undefined}>
   {#each layout as row, rowIndex (rowIndex)}
     {#each row as number, column (column)}
       <span
@@ -44,19 +46,22 @@
   .card {
     display: grid;
     grid-template-columns: repeat(9, 1fr);
-    gap: 2px;
-    padding: var(--space-1);
-    border-radius: var(--radius-m);
+    gap: var(--px);
+    padding: calc(2 * var(--px));
+    border: var(--px) solid var(--ink-900);
     background: var(--sand-200);
+    box-shadow:
+      inset var(--px) var(--px) 0 var(--ink-000),
+      inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #c28569;
   }
 
   .cell {
     display: grid;
     place-items: center;
     min-height: 2rem;
-    border-radius: var(--radius-s);
-    background: var(--ink-000);
+    background: var(--ink-000) no-repeat center / contain;
     color: var(--ink-900);
+    font-family: var(--font-pixel);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -66,11 +71,16 @@
   }
 
   .drawn {
-    background: var(--gold-300);
+    background-color: var(--gold-300);
   }
 
   .marked {
-    box-shadow: inset 0 0 0 3px var(--green-700);
+    box-shadow: inset 0 0 0 var(--px) var(--green-700);
+  }
+
+  .card[style*='--marker'] .marked {
+    background-image: var(--marker);
+    box-shadow: none;
   }
 
   .problem {

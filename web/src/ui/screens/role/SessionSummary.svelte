@@ -3,6 +3,8 @@
   import type { Role } from '../../../domain/access';
   import type { SessionState } from '../../../domain/session-state';
   import type { GamePhase } from '../../../lib/protocol/GamePhase';
+  import Drum from '../../components/Drum.svelte';
+  import HudCounter from '../../components/HudCounter.svelte';
   import Panel from '../../components/Panel.svelte';
 
   interface Props {
@@ -28,9 +30,12 @@
   const me = $derived(view.public.players.find((player) => player.id === view.me));
 </script>
 
-<Panel title={m.summary_game({ number: view.public.game.number })}>
-  <p class="phase">{phases[view.public.game.phase]()}</p>
-  <p>{m.summary_players({ count: view.public.players.length })}</p>
+<Panel title={m.summary_game({ number: view.public.game.number })} tone="green">
+  <div class="top">
+    <Drum size="small" spinning={view.public.game.phase === 'drawing'} />
+    <p class="phase">{phases[view.public.game.phase]()}</p>
+  </div>
+  <HudCounter icon="sym_ticket" label={m.hud_players()} value={view.public.players.length} />
   {#if me}
     <p>{m.summary_me({ nickname: me.nickname })}</p>
   {/if}
@@ -38,8 +43,15 @@
 </Panel>
 
 <style>
+  .top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
   .phase {
     color: var(--accent);
+    font-family: var(--font-pixel);
     font-size: var(--text-l);
     font-weight: 700;
   }

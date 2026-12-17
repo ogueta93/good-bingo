@@ -40,7 +40,7 @@
     </div>
     <Button variant="secondary" onclick={() => (shown = false)}>{m.hide_host_code_button()}</Button>
   {:else}
-    <Button onclick={() => (shown = true)}>{m.show_host_code_button()}</Button>
+    <Button variant="info" onclick={() => (shown = true)}>{m.show_host_code_button()}</Button>
   {/if}
 </Panel>
 

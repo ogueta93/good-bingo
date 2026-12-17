@@ -48,6 +48,9 @@
   --border-width: 2px;
   --touch-target: 44px;
 
+  --px: 2px;
+  --icon: 1;
+  --font-pixel: 'Pixelify Sans', var(--font-body);
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --text-s: 0.875rem;
@@ -55,4 +58,89 @@
   --text-l: 1.25rem;
   --text-xl: 1.75rem;
   --text-xxl: 2.5rem;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --px: 3px;
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --px: 4px;
+    --icon: 2;
+  }
+}
+
+.tone-green {
+  --plate: #3e8948;
+  --plate-light: #63c74d;
+  --plate-shade: #265c42;
+  --plate-edge: #193c3e;
+  --plate-ink: var(--ink-000);
+  --plate-ink-outline: var(--ink-900);
+}
+
+.tone-orange {
+  --plate: #f77622;
+  --plate-light: #feae34;
+  --plate-shade: #be4a2f;
+  --plate-edge: #733e39;
+  --plate-ink: var(--ink-900);
+  --plate-ink-outline: transparent;
+}
+
+.tone-gray {
+  --plate: #8b9bb4;
+  --plate-light: #c0cbdc;
+  --plate-shade: #5a6988;
+  --plate-edge: #3a4466;
+  --plate-ink: var(--ink-900);
+  --plate-ink-outline: transparent;
+}
+
+.tone-pink {
+  --plate: #b55088;
+  --plate-light: #f6757a;
+  --plate-shade: #68386c;
+  --plate-edge: #3e2731;
+  --plate-ink: var(--ink-000);
+  --plate-ink-outline: transparent;
+}
+
+.tone-blue {
+  --plate: #0099db;
+  --plate-light: #2ce8f5;
+  --plate-shade: #124e89;
+  --plate-edge: #262b44;
+  --plate-ink: var(--ink-900);
+  --plate-ink-outline: transparent;
+}
+
+.tone-red {
+  --plate: #e43b44;
+  --plate-light: #f6757a;
+  --plate-shade: #a22633;
+  --plate-edge: #733e39;
+  --plate-ink: var(--ink-000);
+  --plate-ink-outline: var(--ink-900);
+}
+
+.tone-felt {
+  --plate: #3e8948;
+  --plate-light: #e4a672;
+  --plate-shade: #b86f50;
+  --plate-edge: #3e2731;
+  --plate-ink: var(--ink-000);
+  --plate-ink-outline: var(--ink-900);
+}
+
+.tone-sign {
+  --plate: #e43b44;
+  --plate-light: #fee761;
+  --plate-shade: #d77643;
+  --plate-edge: #be4a2f;
+  --plate-ink: var(--ink-000);
+  --plate-ink-outline: var(--ink-900);
 }

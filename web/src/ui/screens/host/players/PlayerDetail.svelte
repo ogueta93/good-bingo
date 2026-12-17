@@ -8,6 +8,7 @@
   import Button from '../../../components/Button.svelte';
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';
   import ErrorMessage from '../../../components/ErrorMessage.svelte';
+  import MoneyIcon from '../../../components/MoneyIcon.svelte';
   import Panel from '../../../components/Panel.svelte';
   import TextField from '../../../components/TextField.svelte';
   import { formatMoney } from '../../../i18n/format';
@@ -44,11 +45,12 @@
 </script>
 
 <div class="top">
-  <Button variant="secondary" onclick={onback}>{m.back_to_players()}</Button>
+  <Button variant="info" onclick={onback}>{m.back_to_players()}</Button>
 </div>
 
 <Panel title={player.nickname}>
-  <p>
+  <p class="owed">
+    <MoneyIcon />
     {m.player_cards_owed({
       count: player.cards,
       amount: formatMoney(amountOwedCents(context.view, player), locale.current),
@@ -98,7 +100,7 @@
     {#if registering}
       <PaperCardForm {player} late={context.can('registerLatePaperCard')} ondone={() => (registering = false)} />
     {:else}
-      <Button variant="secondary" icon="scratch_card" onclick={() => (registering = true)}>
+      <Button variant="secondary" icon="sym_scratch_card" onclick={() => (registering = true)}>
         {context.can('registerLatePaperCard') ? m.late_card_button() : m.register_paper_card_button()}
       </Button>
     {/if}
@@ -125,6 +127,12 @@
 />
 
 <style>
+  .owed {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
   .inline {
     display: grid;
     gap: var(--space-2);
