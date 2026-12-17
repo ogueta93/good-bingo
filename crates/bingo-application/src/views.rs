@@ -85,17 +85,16 @@ impl SessionService {
     }
 
     pub(crate) fn player_summary(&self, player: PlayerId) -> PlayerSummary {
-        let nickname = self
-            .session
-            .players()
-            .find(|candidate| candidate.id == player)
-            .map(|candidate| candidate.name.clone())
-            .unwrap_or_default();
+        let known = self.session.player(player);
         PlayerSummary {
             id: player.value(),
-            nickname,
+            nickname: known
+                .map(|known| known.name.as_str().to_owned())
+                .unwrap_or_default(),
             cards: self.session.cards_of(player).len() as u32,
             connected: self.is_player_connected(player),
+            resting: known.is_some_and(|known| known.is_resting()),
+            linked: self.is_linked(player),
             progress: self.progress_of(player),
         }
     }
@@ -130,11 +129,12 @@ impl SessionService {
         let origin = self.session.card_origin(card).ok()?;
         Some(OwnCardView {
             id: card.value(),
-            origin: if origin.is_physical() {
-                CardOrigin::Physical
+            origin: if origin.is_paper() {
+                CardOrigin::Paper
             } else {
                 CardOrigin::Pool
             },
+            on_paper: self.session.is_on_paper(card).ok()?,
             series: series_of(origin),
             layout: layout_of(&self.session.card(card).ok()?.layout()),
             marks: self
@@ -182,7 +182,7 @@ impl SessionService {
                 .session
                 .player_ranking_by_amount()
                 .iter()
-                .map(player_stats_view)
+                .map(|stats| self.player_stats_view(stats))
                 .collect(),
         }
     }
@@ -211,6 +211,25 @@ impl SessionService {
                 .collect(),
             suggested_line: self.suggested(DomainFigure::Line),
             suggested_bingo: self.suggested(DomainFigure::Bingo),
+            link_codes: self.link_code_views(),
+        }
+    }
+
+    fn player_stats_view(&self, stats: &PlayerStats) -> PlayerStatsView {
+        let known = self.session.player(stats.player);
+        PlayerStatsView {
+            player: stats.player.value(),
+            nickname: known
+                .map(|known| known.name.as_str().to_owned())
+                .unwrap_or_default(),
+            left: known.is_some_and(|known| !known.is_present()),
+            games_played: stats.games_played,
+            cards_played: stats.cards_played,
+            total_spent_cents: cents(stats.total_spent),
+            lines_won: stats.lines_won,
+            bingos_won: stats.bingos_won,
+            total_won_cents: cents(stats.total_won),
+            net_balance_cents: i32::try_from(stats.net_balance().cents()).unwrap_or(i32::MIN),
         }
     }
 }
@@ -278,7 +297,7 @@ fn phase(phase: DomainPhase) -> GamePhase {
 fn series_of(origin: DomainOrigin) -> Option<u32> {
     match origin {
         DomainOrigin::Pool { series } => Some(series.value()),
-        DomainOrigin::Physical => None,
+        DomainOrigin::Paper => None,
     }
 }
 
@@ -293,18 +312,5 @@ fn card_stats_view(stats: &CardStats) -> CardStatsView {
         lines_won: stats.lines_won,
         bingos_won: stats.bingos_won,
         total_won_cents: cents(stats.total_won),
-    }
-}
-
-fn player_stats_view(stats: &PlayerStats) -> PlayerStatsView {
-    PlayerStatsView {
-        player: stats.player.value(),
-        games_played: stats.games_played,
-        cards_played: stats.cards_played,
-        total_spent_cents: cents(stats.total_spent),
-        lines_won: stats.lines_won,
-        bingos_won: stats.bingos_won,
-        total_won_cents: cents(stats.total_won),
-        net_balance_cents: i32::try_from(stats.net_balance().cents()).unwrap_or(i32::MIN),
     }
 }

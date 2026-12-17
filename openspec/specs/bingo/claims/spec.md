@@ -7,7 +7,7 @@ Defines how players mark numbers on their cards, how line and bingo progress is 
 ## Requirements
 
 ### Requirement: Manual marking
-While the game is drawing, a player SHALL be able to mark and unmark numbers on their own virtual cards. Only numbers that have been drawn SHALL be markable.
+While the game is drawing, a player SHALL be able to mark and unmark numbers on their own cards that are not held on paper. Only numbers that have been drawn SHALL be markable.
 
 #### Scenario: Marking a drawn number
 - **WHEN** a player marks a drawn number that is on their card
@@ -28,6 +28,10 @@ While the game is drawing, a player SHALL be able to mark and unmark numbers on 
 #### Scenario: Unmarking a number
 - **WHEN** a player unmarks a previously marked number
 - **THEN** the number is no longer marked on that card
+
+#### Scenario: Marking a card held on paper
+- **WHEN** a player marks a number on a card they hold on paper
+- **THEN** the mark is rejected with a physical card not markable error
 
 ### Requirement: Line and bingo progress
 The system SHALL report, for each card and for each player, the line progress and bingo progress as whole percentages based on drawn numbers, regardless of marks. A player's progress SHALL be that of their best card.
@@ -80,18 +84,18 @@ While a game is drawing, the system SHALL estimate for each participating player
 - **THEN** no prize is awarded and another player may still win by claiming
 
 ### Requirement: Claim submission
-While the game is drawing, a player SHALL be able to claim line or bingo for one of their virtual cards. The host SHALL claim on behalf of physical cards. Each claim SHALL record the card, the figure and the draw position of the last ball drawn when it was made.
+While the game is drawing, a player SHALL be able to claim line or bingo for one of their cards not held on paper. The host SHALL be able to claim for any card of the game, and only the host SHALL claim for cards held on paper. Each claim SHALL record the card, the figure and the draw position of the last ball drawn when it was made.
 
 #### Scenario: Claim records the current ball
 - **WHEN** a player claims line after the 9th ball has been drawn
 - **THEN** the claim is recorded with draw position 9
 
 #### Scenario: Host claims for a physical card
-- **WHEN** the host claims bingo for a physical card
+- **WHEN** the host claims bingo for a card held on paper
 - **THEN** the claim is recorded for that card
 
 #### Scenario: Player claims for a physical card
-- **WHEN** a player tries to claim for a physical card
+- **WHEN** a player tries to claim for a card held on paper
 - **THEN** the claim is rejected with a host-only claim error
 
 #### Scenario: Line claim after line is closed
@@ -103,7 +107,7 @@ While the game is drawing, a player SHALL be able to claim line or bingo for one
 - **THEN** the host can keep drawing balls
 
 ### Requirement: Claim validity
-A claim SHALL be valid only if, at its recorded draw position, the figure is complete with drawn numbers and, for virtual cards, every number of the figure is marked. A line needs one full row; a bingo needs all 15 numbers. Physical cards do not require marks.
+A claim SHALL be valid only if, at its recorded draw position, the figure is complete with drawn numbers and, for cards not held on paper, every number of the figure is marked. A line needs one full row; a bingo needs all 15 numbers. Cards held on paper do not require marks.
 
 #### Scenario: Valid line claim
 - **WHEN** a player claims line for a card with a row whose 5 numbers are drawn and marked
@@ -118,7 +122,7 @@ A claim SHALL be valid only if, at its recorded draw position, the figure is com
 - **THEN** the claim is invalid
 
 #### Scenario: Valid physical card claim
-- **WHEN** the host claims line for a physical card with a fully drawn row
+- **WHEN** the host claims line for a card held on paper with a fully drawn row
 - **THEN** the claim is valid without any marks
 
 #### Scenario: Invalid claim has no effect on the game

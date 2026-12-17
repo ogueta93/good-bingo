@@ -1,7 +1,8 @@
 #![allow(dead_code)]
 
 use bingo_domain::{
-    BallNumber, CardId, ClaimId, Figure, Money, PlayerId, RandomSource, Session, SessionConfig,
+    BallNumber, CardId, CardLayout, ClaimId, Figure, Money, PlayerId, RandomSource, Session,
+    SessionConfig,
 };
 
 pub struct SeededRandom(u64);
@@ -47,8 +48,8 @@ pub fn holder_of(session: &Session, card: CardId) -> PlayerId {
         .unwrap()
 }
 
-pub fn is_physical(session: &Session, card: CardId) -> bool {
-    session.card_origin(card).unwrap().is_physical()
+pub fn is_on_paper(session: &Session, card: CardId) -> bool {
+    session.is_on_paper(card).unwrap()
 }
 
 pub fn draw_until(
@@ -72,7 +73,7 @@ pub fn first_card_with(session: &Session, figure: Figure) -> Option<CardId> {
 }
 
 pub fn mark_drawn_numbers(session: &mut Session, card: CardId) {
-    if is_physical(session, card) {
+    if is_on_paper(session, card) {
         return;
     }
     let holder = holder_of(session, card);
@@ -90,7 +91,7 @@ pub fn mark_drawn_numbers(session: &mut Session, card: CardId) {
 }
 
 pub fn claim(session: &mut Session, card: CardId, figure: Figure) -> ClaimId {
-    let outcome = if is_physical(session, card) {
+    let outcome = if is_on_paper(session, card) {
         session.claim_as_host(card, figure)
     } else {
         let holder = holder_of(session, card);
@@ -110,4 +111,12 @@ pub fn win(session: &mut Session, random: &mut SeededRandom, figure: Figure) -> 
         session.resume().unwrap();
     }
     card
+}
+
+pub fn paper_layout(random: &mut SeededRandom) -> CardLayout {
+    let donor = new_session(
+        1,
+        &mut SeededRandom::new(random.next_below(1_000_000) as u64),
+    );
+    donor.card(donor.available_cards()[0]).unwrap().layout()
 }

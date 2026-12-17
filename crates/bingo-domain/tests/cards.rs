@@ -14,7 +14,7 @@ fn pool_size_matches_configuration() {
         .iter()
         .map(|card| match session.card_origin(*card).unwrap() {
             CardOrigin::Pool { series } => series,
-            CardOrigin::Physical => panic!("pool card expected"),
+            CardOrigin::Paper => panic!("pool card expected"),
         })
         .collect();
     assert_eq!(series.len(), 20);
@@ -227,8 +227,9 @@ fn valid_physical_card_is_registered() {
 
     let card = session.register_physical(player, layout).unwrap().value;
 
-    assert_eq!(session.card_origin(card).unwrap(), CardOrigin::Physical);
+    assert_eq!(session.card_origin(card).unwrap(), CardOrigin::Paper);
     assert_eq!(session.card_state(card).unwrap(), CardState::Held(player));
+    assert!(session.is_on_paper(card).unwrap());
 }
 
 #[test]
@@ -248,7 +249,7 @@ fn invalid_physical_card_is_rejected() {
 }
 
 #[test]
-fn physical_card_held_by_another_player_is_a_duplicate() {
+fn physical_card_held_by_another_player_is_rejected() {
     let mut session = new_session(1, &mut SeededRandom::new(16));
     let diego = join(&mut session, "Diego");
     let alejandro = join(&mut session, "Alejandro");
@@ -258,12 +259,12 @@ fn physical_card_held_by_another_player_is_a_duplicate() {
 
     assert_eq!(
         session.register_physical(alejandro, layout),
-        Err(SessionError::DuplicateCard)
+        Err(SessionError::CardHeld)
     );
 }
 
 #[test]
-fn physical_card_matching_an_available_pool_card_withdraws_it() {
+fn physical_card_matching_an_available_pool_card_reuses_it() {
     let mut session = new_session(1, &mut SeededRandom::new(17));
     let diego = join(&mut session, "Diego");
     let alejandro = join(&mut session, "Alejandro");
@@ -272,8 +273,16 @@ fn physical_card_matching_an_available_pool_card_withdraws_it() {
 
     let physical = session.register_physical(diego, layout).unwrap().value;
 
-    assert_ne!(physical, pool_card);
-    assert_eq!(session.card_state(pool_card).unwrap(), CardState::Withdrawn);
+    assert_eq!(physical, pool_card);
+    assert_eq!(
+        session.card_state(pool_card).unwrap(),
+        CardState::Held(diego)
+    );
+    assert!(session.is_on_paper(pool_card).unwrap());
+    assert!(matches!(
+        session.card_origin(pool_card).unwrap(),
+        CardOrigin::Pool { .. }
+    ));
     assert!(!session.available_cards().contains(&pool_card));
     assert_eq!(
         session.reserve(alejandro, pool_card),
@@ -294,7 +303,7 @@ fn available_cards_never_include_physical_cards() {
         session
             .available_cards()
             .iter()
-            .all(|card| !session.card_origin(*card).unwrap().is_physical())
+            .all(|card| !session.card_origin(*card).unwrap().is_paper())
     );
 }
 
@@ -335,4 +344,19 @@ fn re_registering_an_inactive_physical_card_reactivates_it() {
         session.card_state(physical).unwrap(),
         CardState::Held(alejandro)
     );
+}
+
+#[test]
+fn released_paper_held_pool_card_becomes_available() {
+    let mut session = new_session(1, &mut SeededRandom::new(21));
+    let diego = join(&mut session, "Diego");
+    let pool_card = session.available_cards()[0];
+    let layout = session.card(pool_card).unwrap().layout();
+    session.register_physical(diego, layout).unwrap();
+
+    session.release(diego, pool_card).unwrap();
+
+    assert_eq!(session.card_state(pool_card).unwrap(), CardState::Available);
+    assert!(session.available_cards().contains(&pool_card));
+    assert!(!session.is_on_paper(pool_card).unwrap());
 }

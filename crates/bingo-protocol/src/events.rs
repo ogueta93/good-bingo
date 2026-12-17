@@ -3,8 +3,8 @@ use ts_rs::TS;
 
 use crate::commands::Figure;
 use crate::views::{
-    AutoDrawView, CardView, ClaimView, ConfigView, HeldCardView, OwnCardView, PlayerProgressView,
-    PlayerSummary, SettlementView, StatsView,
+    AutoDrawView, CardView, ClaimView, ConfigView, HeldCardView, LinkCodeView, OwnCardView,
+    PlayerProgressView, PlayerSummary, SettlementView, StatsView,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -89,5 +89,27 @@ pub enum Event {
     },
     HostCodeChanged {
         host_code: String,
+    },
+    PlayerRenamed {
+        player: u32,
+        nickname: String,
+    },
+    PlayerRestingChanged {
+        player: u32,
+        resting: bool,
+    },
+    PlayerLeft {
+        player: u32,
+    },
+    LinkCodeGenerated {
+        link: LinkCodeView,
+    },
+    LateCardAdded {
+        card: u32,
+        prize_pool_cents: u32,
+    },
+    GameCorrected {
+        settlement: SettlementView,
+        stats: StatsView,
     },
 }

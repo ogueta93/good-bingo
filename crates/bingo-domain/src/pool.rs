@@ -14,7 +14,6 @@ const MAX_UNIQUE_SERIES_ATTEMPTS: usize = 100;
 pub enum CardState {
     Available,
     Held(PlayerId),
-    Withdrawn,
     Inactive,
 }
 
@@ -23,6 +22,7 @@ struct Entry {
     card: Card,
     origin: CardOrigin,
     state: CardState,
+    on_paper: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -65,6 +65,10 @@ impl CardPool {
         self.entry(id).map(|entry| entry.state)
     }
 
+    pub fn is_on_paper(&self, id: CardId) -> Result<bool, SessionError> {
+        self.entry(id).map(|entry| entry.on_paper)
+    }
+
     pub fn available(&self) -> Vec<CardId> {
         self.ids_where(|state| state == CardState::Available)
     }
@@ -88,7 +92,7 @@ impl CardPool {
             return Err(SessionError::CardUnavailable(id));
         }
         self.ensure_capacity(player, 1)?;
-        self.set_state(id, CardState::Held(player));
+        self.hold(id, player, false);
         Ok(())
     }
 
@@ -113,7 +117,7 @@ impl CardPool {
         available.truncate(count);
         available.sort();
         for id in &available {
-            self.set_state(*id, CardState::Held(player));
+            self.hold(*id, player, false);
         }
         Ok(available)
     }
@@ -123,35 +127,37 @@ impl CardPool {
         if entry.state != CardState::Held(player) {
             return Err(SessionError::CardNotOwned(id));
         }
-        let released = if entry.origin.is_physical() {
+        let released = if entry.origin.is_paper() {
             CardState::Inactive
         } else {
             CardState::Available
         };
-        self.set_state(id, released);
+        if let Some(entry) = self.entries.get_mut(&id) {
+            entry.state = released;
+            entry.on_paper = false;
+        }
         Ok(())
     }
 
-    pub fn register_physical(
-        &mut self,
-        player: PlayerId,
-        card: Card,
-    ) -> Result<CardId, SessionError> {
-        self.ensure_capacity(player, 1)?;
-        let Some(&existing) = self.index.get(&card.numbers()) else {
-            return Ok(self.insert(card, CardOrigin::Physical, CardState::Held(player)));
-        };
-        match self.state(existing)? {
-            CardState::Inactive => {
-                self.set_state(existing, CardState::Held(player));
-                Ok(existing)
-            }
-            CardState::Available => {
-                self.set_state(existing, CardState::Withdrawn);
-                Ok(self.insert(card, CardOrigin::Physical, CardState::Held(player)))
-            }
-            CardState::Held(_) | CardState::Withdrawn => Err(SessionError::DuplicateCard),
+    pub fn release_all(&mut self, player: PlayerId) -> Vec<CardId> {
+        let held = self.held_by(player);
+        for id in &held {
+            let _ = self.release(player, *id);
         }
+        held
+    }
+
+    pub fn register_paper(&mut self, player: PlayerId, card: Card) -> Result<CardId, SessionError> {
+        self.ensure_capacity(player, 1)?;
+        let id = match self.index.get(&card.numbers()) {
+            Some(&existing) => match self.state(existing)? {
+                CardState::Available | CardState::Inactive => existing,
+                CardState::Held(_) => return Err(SessionError::CardHeld),
+            },
+            None => self.insert(card, CardOrigin::Paper, CardState::Inactive),
+        };
+        self.hold(id, player, true);
+        Ok(id)
     }
 
     fn generate_unique_series<R: RandomSource + ?Sized>(
@@ -181,6 +187,7 @@ impl CardPool {
                 card,
                 origin,
                 state,
+                on_paper: false,
             },
         );
         id
@@ -197,9 +204,10 @@ impl CardPool {
         self.entries.get(&id).ok_or(SessionError::UnknownCard(id))
     }
 
-    fn set_state(&mut self, id: CardId, state: CardState) {
+    fn hold(&mut self, id: CardId, player: PlayerId, on_paper: bool) {
         if let Some(entry) = self.entries.get_mut(&id) {
-            entry.state = state;
+            entry.state = CardState::Held(player);
+            entry.on_paper = on_paper;
         }
     }
 

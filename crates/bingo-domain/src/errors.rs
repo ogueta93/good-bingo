@@ -36,7 +36,7 @@ pub enum SessionError {
     #[error("card {0:?} is not held by this player")]
     CardNotOwned(CardId),
     #[error("a card with the same numbers is already held by a player")]
-    DuplicateCard,
+    CardHeld,
     #[error("the series could not be generated")]
     SeriesGenerationFailed,
     #[error("no card is held by any player")]
@@ -51,9 +51,9 @@ pub enum SessionError {
     NumberNotDrawn,
     #[error("the number is not on the card")]
     NumberNotOnCard,
-    #[error("physical cards are marked on paper")]
+    #[error("cards held on paper are marked on paper")]
     PhysicalCardNotMarkable,
-    #[error("only the host can claim for a physical card")]
+    #[error("only the host can claim for a card held on paper")]
     HostOnlyClaim,
     #[error("the figure is already resolved")]
     FigureClosed,
@@ -61,4 +61,12 @@ pub enum SessionError {
     NoWinnersSelected,
     #[error("the selected claim is not a valid pending claim of this figure")]
     InvalidClaim,
+    #[error("a player name must have between 1 and 20 characters")]
+    InvalidName,
+    #[error("the name is already used by another player")]
+    NameTaken,
+    #[error("player {0:?} is not resting")]
+    PlayerNotResting(PlayerId),
+    #[error("card {0:?} cannot win that figure in this game")]
+    InvalidWinner(CardId),
 }

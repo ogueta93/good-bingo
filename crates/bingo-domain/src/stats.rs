@@ -112,6 +112,11 @@ impl SessionLedger {
         self.records.push(record);
     }
 
+    pub fn replace_last(&mut self, record: GameRecord) {
+        self.records.pop();
+        self.records.push(record);
+    }
+
     pub fn records(&self) -> &[GameRecord] {
         &self.records
     }

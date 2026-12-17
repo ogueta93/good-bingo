@@ -9,10 +9,9 @@ use axum::response::{IntoResponse, Response};
 use bingo_application::{AppError, GameCode, SessionService};
 use bingo_protocol::{
     CreateSessionRequest, CreateSessionResponse, ErrorBody, ErrorCode, JoinRequest, JoinResponse,
-    JoinRole,
 };
 
-use crate::actor::{self, JoinRequest as ActorJoinRequest};
+use crate::actor;
 use crate::adapters::{SystemClock, SystemRandom};
 use crate::state::AppState;
 use bingo_application::{Clock, CodeGenerator, TokenGenerator};
@@ -134,20 +133,11 @@ async fn join(state: &AppState, request: JoinRequest) -> Result<JoinResponse, Ap
         .by_code(&code)
         .await
         .ok_or(AppError::InvalidCode)?;
-    let joined = handle
-        .join(ActorJoinRequest {
-            role: request.role,
-            nickname: request.nickname,
-            host_code: request.host_code,
-        })
-        .await?;
+    let role = request.role;
+    let joined = handle.join(request).await?;
     Ok(JoinResponse {
         token: joined.token.as_str().to_owned(),
-        role: match request.role {
-            JoinRole::Display => JoinRole::Display,
-            JoinRole::Host => JoinRole::Host,
-            JoinRole::Player => JoinRole::Player,
-        },
+        role,
         player: joined.outcome.player.map(|player| player.value()),
     })
 }

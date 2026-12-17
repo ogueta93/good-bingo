@@ -14,7 +14,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::http::{HeaderValue, Method, header};
 use axum::routing::{get, post};
-use bingo_application::SessionService;
+use bingo_application::{JOURNAL_VERSION, SessionService};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
@@ -86,6 +86,14 @@ async fn restore(state: &AppState) -> Result<(), JournalError> {
     let stored = state.journal.load_all().await?;
     let mut directory = state.directory.lock().await;
     for (code, records) in stored {
+        if records
+            .first()
+            .is_some_and(|first| first.version < JOURNAL_VERSION)
+        {
+            state.journal.delete(&code).await?;
+            tracing::warn!(game = %code.as_str(), "discarded a session stored with an older journal version");
+            continue;
+        }
         match SessionService::replay(&records) {
             Ok(service) => {
                 let tokens: Vec<_> = service.device_tokens().cloned().collect();

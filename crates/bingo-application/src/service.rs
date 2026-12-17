@@ -4,9 +4,12 @@ use bingo_domain::{
     BallNumber, COLUMNS, CardId, CardLayout, CardState, ClaimId, GamePhase, Money, PlayerId, ROWS,
     RandomSource, Session, SessionConfig, SessionError, SessionEvent,
 };
-use bingo_protocol::{Command, CreateSessionRequest, Event, JoinRole, Layout, ProbabilitiesView};
+use bingo_protocol::{
+    Command, CreateSessionRequest, Event, JoinRequest, JoinRole, Layout, LinkCodeView,
+    ProbabilitiesView,
+};
 
-use crate::access::{DeviceToken, GameCode, HostCode, Nickname, Role, TokenHash};
+use crate::access::{DeviceToken, GameCode, HostCode, LinkCode, Role, TokenHash};
 use crate::auto_draw::AutoDraw;
 use crate::errors::AppError;
 use crate::journal::{JOURNAL_VERSION, JournalRecord, RecordedCommand, RecordedRole};
@@ -60,7 +63,7 @@ pub struct SessionService {
     pub(crate) auto_draw: AutoDraw,
     pub(crate) probabilities: Option<ProbabilitiesView>,
     devices: HashMap<TokenHash, Role>,
-    nicknames: HashMap<String, PlayerId>,
+    link_codes: HashMap<PlayerId, LinkCode>,
     connections: HashMap<TokenHash, u32>,
     last_activity: Timestamp,
     closed_at: Option<Timestamp>,
@@ -123,9 +126,7 @@ impl SessionService {
 
     pub fn join(
         &mut self,
-        role: JoinRole,
-        nickname: Option<&str>,
-        host_code: Option<&str>,
+        request: &JoinRequest,
         token: &DeviceToken,
         max_devices: usize,
         now: Timestamp,
@@ -136,25 +137,10 @@ impl SessionService {
         if self.devices.len() >= max_devices {
             return Err(AppError::SessionFull);
         }
-        let recorded_role = match role {
-            JoinRole::Display => RecordedRole::Display,
-            JoinRole::Host => {
-                let given = HostCode::parse(host_code.unwrap_or_default())?;
-                if given != self.host_code {
-                    return Err(AppError::InvalidCode);
-                }
-                RecordedRole::Host
-            }
-            JoinRole::Player => RecordedRole::Player {
-                nickname: Nickname::parse(nickname.unwrap_or_default())?
-                    .as_str()
-                    .to_owned(),
-            },
-        };
         let hash = token.hash();
         let command = RecordedCommand::Join {
             token: hash.clone(),
-            role: recorded_role,
+            role: self.recorded_role(request)?,
         };
         let applied = self.commit(command, &mut NoRandom, now)?;
         let role = self.role(&hash)?;
@@ -163,6 +149,37 @@ impl SessionService {
             _ => None,
         };
         Ok(applied.with_value(JoinOutcome { role, player }))
+    }
+
+    fn recorded_role(&self, request: &JoinRequest) -> Result<RecordedRole, AppError> {
+        Ok(match request.role {
+            JoinRole::Display => RecordedRole::Display,
+            JoinRole::Host => {
+                let given = HostCode::parse(request.host_code.as_deref().unwrap_or_default())?;
+                if given != self.host_code {
+                    return Err(AppError::InvalidCode);
+                }
+                RecordedRole::Host
+            }
+            JoinRole::Player => match &request.link_code {
+                Some(code) => {
+                    let code = LinkCode::parse(code)?;
+                    let player = self
+                        .link_codes
+                        .iter()
+                        .find(|(_, pending)| **pending == code)
+                        .map(|(player, _)| *player)
+                        .ok_or(AppError::InvalidCode)?;
+                    RecordedRole::Linked {
+                        player: player.value(),
+                        code,
+                    }
+                }
+                None => RecordedRole::Player {
+                    nickname: request.nickname.clone().unwrap_or_default(),
+                },
+            },
+        })
     }
 
     pub fn execute<R: RandomSource + ?Sized>(
@@ -182,6 +199,14 @@ impl SessionService {
                 }
             }
             Command::RegenerateHostCode => return Err(AppError::Forbidden),
+            Command::GenerateLinkCode { player } if role == Role::Host => {
+                RecordedCommand::GenerateLinkCode {
+                    token: token.clone(),
+                    player,
+                    code: codes.link_code(),
+                }
+            }
+            Command::GenerateLinkCode { .. } => return Err(AppError::Forbidden),
             command => RecordedCommand::Device {
                 token: token.clone(),
                 command,
@@ -346,7 +371,7 @@ impl SessionService {
             auto_draw: AutoDraw::default(),
             probabilities: None,
             devices: HashMap::from([(host_token.clone(), Role::Host)]),
-            nicknames: HashMap::new(),
+            link_codes: HashMap::new(),
             connections: HashMap::new(),
             last_activity: now,
             closed_at: None,
@@ -372,6 +397,11 @@ impl SessionService {
             RecordedCommand::RegenerateHostCode { token, host_code } => {
                 self.apply_regenerate(token, host_code)?
             }
+            RecordedCommand::GenerateLinkCode {
+                token,
+                player,
+                code,
+            } => self.apply_link_code(token, PlayerId::new(*player), code)?,
             RecordedCommand::AutoDrawTick => {
                 let events = self.session.draw(random)?.events;
                 self.effect_of(&events)
@@ -406,18 +436,46 @@ impl SessionService {
                 Effect::default()
             }
             RecordedRole::Player { nickname } => {
-                let nickname = Nickname::parse(nickname)?;
-                if self.nicknames.contains_key(&nickname.key()) {
-                    return Err(AppError::NicknameTaken);
-                }
-                let outcome = self.session.join(nickname.as_str())?;
-                self.nicknames.insert(nickname.key(), outcome.value);
+                let outcome = self.session.join(nickname)?;
                 self.devices
                     .insert(token.clone(), Role::Player(outcome.value));
                 self.effect_of(&outcome.events)
             }
+            RecordedRole::Linked { player, code } => {
+                let player = PlayerId::new(*player);
+                if self.link_codes.get(&player) != Some(code) {
+                    return Err(AppError::InvalidCode);
+                }
+                self.link_codes.remove(&player);
+                self.devices.insert(token.clone(), Role::Player(player));
+                Effect::default()
+            }
         };
         Ok(effect)
+    }
+
+    fn apply_link_code(
+        &mut self,
+        token: &TokenHash,
+        player: PlayerId,
+        code: &LinkCode,
+    ) -> Result<Effect, AppError> {
+        if self.role(token)? != Role::Host {
+            return Err(AppError::Forbidden);
+        }
+        if !self.session.players().any(|present| present.id == player) {
+            return Err(SessionError::UnknownPlayer(player).into());
+        }
+        self.link_codes.insert(player, code.clone());
+        Ok(Effect {
+            notices: vec![Notice::hosts(Event::LinkCodeGenerated {
+                link: LinkCodeView {
+                    player: player.value(),
+                    code: code.as_str().to_owned(),
+                },
+            })],
+            ..Effect::default()
+        })
     }
 
     fn apply_regenerate(
@@ -476,15 +534,41 @@ impl SessionService {
             (Role::Host, Command::RegisterPhysicalCard { player, layout }) => {
                 return self.register_physical(PlayerId::new(*player), layout);
             }
-            (Role::Host, Command::ReleasePhysicalCard { card }) => {
+            (Role::Host, Command::ReleasePaperCard { card }) => {
                 let card = CardId::new(*card);
-                if !self.session.card_origin(card)?.is_physical() {
+                if !self.session.is_on_paper(card)? {
                     return Err(AppError::Forbidden);
                 }
                 let CardState::Held(holder) = self.session.card_state(card)? else {
                     return Err(SessionError::CardNotOwned(card).into());
                 };
                 self.session.release(holder, card)?.events
+            }
+            (Role::Host, Command::AddPlayer { nickname }) => self.session.join(nickname)?.events,
+            (_, Command::RenamePlayer { player, nickname }) => {
+                let player = target(role, *player)?;
+                self.session.rename(player, nickname)?.events
+            }
+            (_, Command::SetResting { player, resting }) => {
+                let player = target(role, *player)?;
+                self.session.set_resting(player, *resting)?.events
+            }
+            (_, Command::RemovePlayer { player }) => {
+                let player = target(role, *player)?;
+                let events = self.session.leave(player)?.events;
+                let mut effect = self.effect_of(&events);
+                effect.revoked = self.revoke_player(player);
+                return Ok(effect);
+            }
+            (Role::Host, Command::ReleaseRestingCards { player }) => {
+                self.session
+                    .release_resting_cards(PlayerId::new(*player))?
+                    .events
+            }
+            (Role::Host, Command::CorrectWinners { line, bingo }) => {
+                let line: Vec<CardId> = line.iter().map(|card| CardId::new(*card)).collect();
+                let bingo: Vec<CardId> = bingo.iter().map(|card| CardId::new(*card)).collect();
+                self.session.correct_winners(&line, &bingo)?.events
             }
             (Role::Host, Command::StartDrawing) => self.session.start_drawing()?.events,
             (Role::Host, Command::DrawBall) => self.session.draw(random)?.events,
@@ -567,9 +651,14 @@ impl SessionService {
     fn effect_of(&self, events: &[SessionEvent]) -> Effect {
         Effect {
             notices: self.notices_for(events),
-            resync: events
-                .iter()
-                .any(|event| matches!(event, SessionEvent::NextGameOpened { .. })),
+            resync: events.iter().any(|event| {
+                matches!(
+                    event,
+                    SessionEvent::NextGameOpened { .. }
+                        | SessionEvent::GameCorrected { .. }
+                        | SessionEvent::PlayerLeft { .. }
+                )
+            }),
             revoked: Vec::new(),
         }
     }
@@ -590,6 +679,40 @@ impl SessionService {
                 auto_draw: self.auto_draw.view(),
             }));
         }
+    }
+
+    fn revoke_player(&mut self, player: PlayerId) -> Vec<TokenHash> {
+        self.link_codes.remove(&player);
+        let revoked: Vec<TokenHash> = self
+            .devices
+            .iter()
+            .filter(|(_, role)| **role == Role::Player(player))
+            .map(|(token, _)| token.clone())
+            .collect();
+        for token in &revoked {
+            self.devices.remove(token);
+            self.connections.remove(token);
+        }
+        revoked
+    }
+
+    pub(crate) fn is_linked(&self, player: PlayerId) -> bool {
+        self.devices
+            .values()
+            .any(|role| *role == Role::Player(player))
+    }
+
+    pub(crate) fn link_code_views(&self) -> Vec<LinkCodeView> {
+        let mut views: Vec<LinkCodeView> = self
+            .link_codes
+            .iter()
+            .map(|(player, code)| LinkCodeView {
+                player: player.value(),
+                code: code.as_str().to_owned(),
+            })
+            .collect();
+        views.sort_by_key(|view| view.player);
+        views
     }
 
     fn role_connected(&self, role: Role) -> bool {
@@ -658,5 +781,14 @@ fn ensure_consumed(random: ReplayRandom, index: usize) -> Result<(), AppError> {
         Err(AppError::Replay(format!(
             "record {index} did not reproduce its randomness"
         )))
+    }
+}
+
+fn target(role: Role, player: u32) -> Result<PlayerId, AppError> {
+    let player = PlayerId::new(player);
+    match role {
+        Role::Host => Ok(player),
+        Role::Player(me) if me == player => Ok(player),
+        _ => Err(AppError::Forbidden),
     }
 }

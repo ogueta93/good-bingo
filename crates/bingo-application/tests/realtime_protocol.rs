@@ -3,8 +3,7 @@ mod support;
 use bingo_application::{AppError, Audience, ProbabilityResult, Role};
 use bingo_domain::{PlayerId, WinProbabilityEstimator};
 use bingo_protocol::{
-    CardOrigin, Command, ErrorCode, Event, Figure, GamePhase, JoinRole, PlayerProbability,
-    ProbabilitiesView,
+    Command, ErrorCode, Event, Figure, GamePhase, JoinRole, PlayerProbability, ProbabilitiesView,
 };
 use support::*;
 
@@ -20,7 +19,7 @@ fn host_commands() -> Vec<Command> {
             player: 1,
             layout: physical_layout(),
         },
-        Command::ReleasePhysicalCard { card: 1 },
+        Command::ReleasePaperCard { card: 1 },
         Command::StartDrawing,
         Command::DrawBall,
         Command::SetAutoDraw {
@@ -117,7 +116,7 @@ fn a_host_registers_a_physical_card_for_a_player() {
     let own = game.table.view(&game.diego.0).own_cards;
     let physical = own
         .iter()
-        .find(|card| card.origin == CardOrigin::Physical)
+        .find(|card| card.on_paper)
         .expect("physical card added");
     assert_eq!(physical.layout, physical_layout());
     assert!(
@@ -156,7 +155,7 @@ fn the_host_releases_only_physical_cards() {
         .table
         .run(
             &game.table.host.clone(),
-            Command::ReleasePhysicalCard { card: pool_card },
+            Command::ReleasePaperCard { card: pool_card },
         )
         .unwrap_err();
     assert_eq!(error, AppError::Forbidden);
@@ -468,7 +467,7 @@ fn physical_cards_cannot_be_marked_by_players() {
         .view(&game.diego.0)
         .own_cards
         .into_iter()
-        .find(|card| card.origin == CardOrigin::Physical)
+        .find(|card| card.on_paper)
         .unwrap();
     let number = loop {
         game.table.host(Command::DrawBall);

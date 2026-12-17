@@ -86,20 +86,28 @@ fn empty_or_oversized_tokens_are_invalid() {
 }
 
 #[test]
-fn nicknames_are_trimmed_and_limited_to_twenty_characters() {
-    assert_eq!(Nickname::parse("  Diego ").unwrap().as_str(), "Diego");
-    assert!(Nickname::parse(&"ñ".repeat(20)).is_ok());
-    assert_eq!(
-        Nickname::parse(&"a".repeat(21)),
-        Err(AppError::InvalidNickname)
-    );
-    assert_eq!(Nickname::parse("   "), Err(AppError::InvalidNickname));
+fn link_codes_have_eight_unambiguous_characters() {
+    let mut random = Sequence(5);
+    for _ in 0..100 {
+        let code = LinkCode::random(&mut random);
+        assert_eq!(code.as_str().len(), 8);
+        assert!(!code.as_str().contains(['0', 'O', '1', 'I', 'L']));
+    }
 }
 
 #[test]
-fn nickname_keys_ignore_letter_case() {
+fn link_codes_are_parsed_regardless_of_case() {
+    let code = LinkCode::random(&mut Sequence(2));
     assert_eq!(
-        Nickname::parse("Diego").unwrap().key(),
-        Nickname::parse("DIEGO").unwrap().key()
+        LinkCode::parse(&code.as_str().to_lowercase()).unwrap(),
+        code
     );
+    assert_eq!(LinkCode::parse("ABCDEFG"), Err(AppError::InvalidCode));
+    assert_eq!(LinkCode::parse("ABCDEFGHJ"), Err(AppError::InvalidCode));
+}
+
+#[test]
+fn link_codes_are_redacted_in_debug_output() {
+    let code = LinkCode::parse("ABCDEFGH").unwrap();
+    assert!(!format!("{code:?}").contains("ABCDEFGH"));
 }

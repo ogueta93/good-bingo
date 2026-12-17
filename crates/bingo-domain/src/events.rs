@@ -57,4 +57,22 @@ pub enum SessionEvent {
         game: GameNumber,
     },
     SessionClosed,
+    PlayerRenamed {
+        player: PlayerId,
+    },
+    PlayerRestingChanged {
+        player: PlayerId,
+        resting: bool,
+    },
+    PlayerLeft {
+        player: PlayerId,
+    },
+    CardJoinedGame {
+        card: CardId,
+        pool: Money,
+    },
+    GameCorrected {
+        game: GameNumber,
+        settlement: Settlement,
+    },
 }

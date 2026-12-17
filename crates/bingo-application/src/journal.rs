@@ -1,10 +1,10 @@
 use bingo_protocol::Command;
 use serde::{Deserialize, Serialize};
 
-use crate::access::{GameCode, HostCode, TokenHash};
+use crate::access::{GameCode, HostCode, LinkCode, TokenHash};
 use crate::ports::Timestamp;
 
-pub const JOURNAL_VERSION: u32 = 1;
+pub const JOURNAL_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +43,11 @@ pub enum RecordedCommand {
         token: TokenHash,
         host_code: HostCode,
     },
+    GenerateLinkCode {
+        token: TokenHash,
+        player: u32,
+        code: LinkCode,
+    },
     AutoDrawTick,
 }
 
@@ -56,6 +61,7 @@ pub enum RecordedRole {
     Display,
     Host,
     Player { nickname: String },
+    Linked { player: u32, code: LinkCode },
 }
 
 #[cfg(test)]

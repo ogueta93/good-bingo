@@ -7,7 +7,7 @@ use bingo_application::{
     ProbabilityResult, Role, SessionService, TokenGenerator, TokenHash,
 };
 use bingo_domain::WinProbabilityEstimator;
-use bingo_protocol::{Command, ErrorCode, Event, JoinRole, ServerMessage, SessionView};
+use bingo_protocol::{Command, ErrorCode, Event, JoinRequest, ServerMessage, SessionView};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Instant, MissedTickBehavior};
 
@@ -26,12 +26,6 @@ pub type ConnectionId = u64;
 pub enum Outgoing {
     Message(ServerMessage),
     Close,
-}
-
-pub struct JoinRequest {
-    pub role: JoinRole,
-    pub nickname: Option<String>,
-    pub host_code: Option<String>,
 }
 
 pub struct Joined {
@@ -214,14 +208,9 @@ impl SessionActor {
 
     async fn join(&mut self, request: JoinRequest) -> Result<Joined, AppError> {
         let token = self.random.token();
-        let applied = self.service.join(
-            request.role,
-            request.nickname.as_deref(),
-            request.host_code.as_deref(),
-            &token,
-            self.context.max_devices,
-            self.clock.now(),
-        )?;
+        let applied =
+            self.service
+                .join(&request, &token, self.context.max_devices, self.clock.now())?;
         let outcome = applied.value;
         let notices = applied.notices.clone();
         self.persist(applied.with_value(())).await?;

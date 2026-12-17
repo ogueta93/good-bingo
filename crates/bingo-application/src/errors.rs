@@ -10,10 +10,6 @@ pub enum AppError {
     InvalidCode,
     #[error("the card layout must have 3 rows of 9 cells")]
     InvalidLayout,
-    #[error("the nickname must have between 1 and 20 characters")]
-    InvalidNickname,
-    #[error("the nickname is already taken")]
-    NicknameTaken,
     #[error("the auto-draw interval must be between 3 and 60 seconds")]
     InvalidInterval,
     #[error("this device is not allowed to perform the action")]
@@ -36,8 +32,6 @@ impl AppError {
             AppError::Domain(error) => domain_code(error),
             AppError::InvalidCode => ErrorCode::InvalidCode,
             AppError::InvalidLayout => ErrorCode::InvalidLayout,
-            AppError::InvalidNickname => ErrorCode::InvalidNickname,
-            AppError::NicknameTaken => ErrorCode::NicknameTaken,
             AppError::InvalidInterval => ErrorCode::InvalidInterval,
             AppError::Forbidden => ErrorCode::Forbidden,
             AppError::InvalidToken => ErrorCode::InvalidToken,
@@ -66,7 +60,7 @@ fn domain_code(error: &SessionError) -> ErrorCode {
         SessionError::NotEnoughAvailableCards { .. } => ErrorCode::NotEnoughAvailableCards,
         SessionError::CardLimitExceeded => ErrorCode::CardLimitExceeded,
         SessionError::CardNotOwned(_) => ErrorCode::CardNotOwned,
-        SessionError::DuplicateCard => ErrorCode::DuplicateCard,
+        SessionError::CardHeld => ErrorCode::CardHeld,
         SessionError::SeriesGenerationFailed => ErrorCode::SeriesGenerationFailed,
         SessionError::NoCardsSold => ErrorCode::NoCardsSold,
         SessionError::DrumEmpty => ErrorCode::DrumEmpty,
@@ -79,5 +73,9 @@ fn domain_code(error: &SessionError) -> ErrorCode {
         SessionError::FigureClosed => ErrorCode::FigureClosed,
         SessionError::NoWinnersSelected => ErrorCode::NoWinnersSelected,
         SessionError::InvalidClaim => ErrorCode::InvalidClaim,
+        SessionError::InvalidName => ErrorCode::InvalidNickname,
+        SessionError::NameTaken => ErrorCode::NicknameTaken,
+        SessionError::PlayerNotResting(_) => ErrorCode::PlayerNotResting,
+        SessionError::InvalidWinner(_) => ErrorCode::InvalidWinner,
     }
 }

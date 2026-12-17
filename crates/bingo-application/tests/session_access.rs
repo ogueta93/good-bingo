@@ -91,7 +91,8 @@ fn nicknames_are_unique_regardless_of_case() {
     let error = table
         .join(JoinRole::Player, Some(" diego "), None)
         .unwrap_err();
-    assert_eq!(error, AppError::NicknameTaken);
+    assert_eq!(error, AppError::Domain(SessionError::NameTaken));
+    assert_eq!(error.code(), ErrorCode::NicknameTaken);
 }
 
 #[test]
@@ -99,7 +100,8 @@ fn nicknames_must_have_between_1_and_20_characters() {
     let mut table = Table::new();
     for nickname in [None, Some("   "), Some("123456789012345678901")] {
         let error = table.join(JoinRole::Player, nickname, None).unwrap_err();
-        assert_eq!(error, AppError::InvalidNickname);
+        assert_eq!(error, AppError::Domain(SessionError::InvalidName));
+        assert_eq!(error.code(), ErrorCode::InvalidNickname);
     }
 }
 
@@ -237,9 +239,7 @@ fn views_never_contain_device_tokens() {
         let applied = table
             .service
             .join(
-                JoinRole::Player,
-                Some(&nickname),
-                None,
+                &request_for(JoinRole::Player, Some(&nickname), None, None),
                 token,
                 MAX_DEVICES,
                 table.now,

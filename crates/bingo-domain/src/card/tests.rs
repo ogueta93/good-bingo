@@ -70,12 +70,12 @@ fn unsorted_column_is_rejected() {
 }
 
 #[test]
-fn physical_origin_is_detected() {
-    assert!(CardOrigin::Physical.is_physical());
+fn paper_origin_is_detected() {
+    assert!(CardOrigin::Paper.is_paper());
     assert!(
         !CardOrigin::Pool {
             series: SeriesId::new(1)
         }
-        .is_physical()
+        .is_paper()
     );
 }
