@@ -6,6 +6,7 @@ mod events;
 mod game;
 mod marks;
 mod number_set;
+mod players;
 mod pool;
 mod prizes;
 mod probability;
@@ -25,13 +26,14 @@ pub use errors::SessionError;
 pub use events::SessionEvent;
 pub use game::{GamePhase, PlayedCard};
 pub use number_set::NumberSet;
+pub use players::{Player, PlayerName, PlayerStatus};
 pub use pool::{CardState, MAX_CARDS_PER_PLAYER};
 pub use prizes::{Payout, PrizeDistribution, Settlement};
 pub use probability::{WinProbabilities, WinProbabilityEstimator};
 pub use progress::Progress;
 pub use random::RandomSource;
 pub use series::Series;
-pub use session::{CommandOutcome, Player, Session, SessionConfig};
+pub use session::{CommandOutcome, Session, SessionConfig};
 pub use stats::{CardStats, GameRecord, PlayerStats, SessionTotals};
 pub use values::{
     Balance, BallNumber, CardId, DrawPosition, GameNumber, Money, Percentage, PlayerId, SeriesId,

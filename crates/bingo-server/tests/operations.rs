@@ -1,6 +1,6 @@
 mod support;
 
-use bingo_protocol::{ErrorCode, ServerMessage};
+use bingo_protocol::{ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use reqwest::StatusCode;
 use serde_json::json;
 use support::*;
@@ -256,7 +256,7 @@ async fn connections_must_start_with_a_valid_hello() {
     assert_eq!(rejected_code(reply), ErrorCode::UnsupportedVersion);
     assert!(closed);
 
-    let stranger = json!({ "type": "hello", "protocolVersion": 1, "token": "0123456789abcdef0123456789abcdef" });
+    let stranger = json!({ "type": "hello", "protocolVersion": PROTOCOL_VERSION, "token": "0123456789abcdef0123456789abcdef" });
     let (reply, closed) = first_reply(&server, stranger.to_string()).await;
     assert_eq!(rejected_code(reply), ErrorCode::InvalidToken);
     assert!(closed);

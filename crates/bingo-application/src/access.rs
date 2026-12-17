@@ -12,7 +12,7 @@ const HOST_CODE_LENGTH: usize = 12;
 const HOST_CODE_MIN_LENGTH: usize = 10;
 const TOKEN_BYTES: usize = 16;
 const MAX_TOKEN_LENGTH: usize = 128;
-const MAX_NICKNAME_LENGTH: usize = 20;
+const LINK_CODE_LENGTH: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -106,25 +106,30 @@ impl fmt::Debug for DeviceToken {
 #[serde(transparent)]
 pub struct TokenHash(String);
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Nickname(String);
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct LinkCode(String);
 
-impl Nickname {
+impl LinkCode {
     pub fn parse(input: &str) -> Result<Self, AppError> {
-        let trimmed = input.trim();
-        let length = trimmed.chars().count();
-        if length == 0 || length > MAX_NICKNAME_LENGTH {
-            return Err(AppError::InvalidNickname);
-        }
-        Ok(Self(trimmed.to_owned()))
+        normalize_code(input)
+            .filter(|code| code.len() == LINK_CODE_LENGTH)
+            .map(Self)
+            .ok_or(AppError::InvalidCode)
+    }
+
+    pub fn random<R: RandomSource + ?Sized>(random: &mut R) -> Self {
+        Self(random_code(LINK_CODE_LENGTH, random))
     }
 
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
 
-    pub fn key(&self) -> String {
-        self.0.to_lowercase()
+impl fmt::Debug for LinkCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LinkCode(<redacted>)")
     }
 }
 

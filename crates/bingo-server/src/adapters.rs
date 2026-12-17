@@ -1,7 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use bingo_application::{
-    Clock, CodeGenerator, DeviceToken, GameCode, HostCode, Timestamp, TokenGenerator,
+    Clock, CodeGenerator, DeviceToken, GameCode, HostCode, LinkCode, Timestamp, TokenGenerator,
 };
 use bingo_domain::RandomSource;
 use rand::rngs::StdRng;
@@ -34,6 +34,10 @@ impl CodeGenerator for SystemRandom {
 
     fn host_code(&mut self) -> HostCode {
         HostCode::random(self)
+    }
+
+    fn link_code(&mut self) -> LinkCode {
+        LinkCode::random(self)
     }
 }
 

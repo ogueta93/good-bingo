@@ -14,9 +14,9 @@ pub use http::{
 pub use messages::{ClientMessage, ServerMessage};
 pub use views::{
     AutoDrawView, CardOrigin, CardStatsView, CardView, ClaimStatus, ClaimView, ConfigView,
-    GamePhase, GameView, HeldCardView, HostView, OwnCardView, PayoutView, PlayerProbability,
-    PlayerProgressView, PlayerStatsView, PlayerSummary, ProbabilitiesView, ProgressView,
-    PublicView, SessionView, SettlementView, StatsView, ViewRole,
+    GamePhase, GameView, HeldCardView, HostView, LinkCodeView, OwnCardView, PayoutView,
+    PlayerProbability, PlayerProgressView, PlayerStatsView, PlayerSummary, ProbabilitiesView,
+    ProgressView, PublicView, SessionView, SettlementView, StatsView, ViewRole,
 };
 
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;

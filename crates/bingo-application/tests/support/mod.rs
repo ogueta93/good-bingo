@@ -4,10 +4,12 @@ use std::collections::BTreeMap;
 
 use bingo_application::{
     AppError, Applied, CodeGenerator, DeviceToken, GameCode, HostCode, JoinOutcome, JournalRecord,
-    Notice, Role, SessionService, Timestamp, TokenHash,
+    LinkCode, Notice, Role, SessionService, Timestamp, TokenHash,
 };
 use bingo_domain::{BallNumber, CardId, Figure as DomainFigure, PlayerId, RandomSource};
-use bingo_protocol::{Command, CreateSessionRequest, Event, Figure, JoinRole, SessionView};
+use bingo_protocol::{
+    Command, CreateSessionRequest, Event, Figure, JoinRequest, JoinRole, SessionView,
+};
 
 pub struct SeededRandom(u64);
 
@@ -35,6 +37,10 @@ impl CodeGenerator for SeededRandom {
 
     fn host_code(&mut self) -> HostCode {
         HostCode::random(self)
+    }
+
+    fn link_code(&mut self) -> LinkCode {
+        LinkCode::random(self)
     }
 }
 
@@ -136,10 +142,19 @@ impl Table {
         nickname: Option<&str>,
         host_code: Option<&str>,
     ) -> Result<(TokenHash, Applied<JoinOutcome>), AppError> {
+        self.join_with(request_for(role, nickname, host_code, None))
+    }
+
+    pub fn link(&mut self, code: &str) -> Result<(TokenHash, Applied<JoinOutcome>), AppError> {
+        self.join_with(request_for(JoinRole::Player, None, None, Some(code)))
+    }
+
+    pub fn join_with(
+        &mut self,
+        request: JoinRequest,
+    ) -> Result<(TokenHash, Applied<JoinOutcome>), AppError> {
         let token = DeviceToken::random(&mut self.random);
-        let applied =
-            self.service
-                .join(role, nickname, host_code, &token, MAX_DEVICES, self.now)?;
+        let applied = self.service.join(&request, &token, MAX_DEVICES, self.now)?;
         self.records.push(applied.record.clone());
         Ok((token.hash(), applied))
     }
@@ -312,4 +327,19 @@ pub fn seen_by<T>(applied: &Applied<T>, role: Role) -> Vec<Event> {
         .filter(|notice: &&Notice| notice.audience.includes(role))
         .map(|notice| notice.event.clone())
         .collect()
+}
+
+pub fn request_for(
+    role: JoinRole,
+    nickname: Option<&str>,
+    host_code: Option<&str>,
+    link_code: Option<&str>,
+) -> JoinRequest {
+    JoinRequest {
+        code: String::new(),
+        role,
+        nickname: nickname.map(str::to_owned),
+        host_code: host_code.map(str::to_owned),
+        link_code: link_code.map(str::to_owned),
+    }
 }

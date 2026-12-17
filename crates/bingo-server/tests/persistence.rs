@@ -3,7 +3,7 @@ mod support;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bingo_application::{
-    CodeGenerator, DeviceToken, GameCode, HostCode, SessionService, Timestamp,
+    CodeGenerator, DeviceToken, GameCode, HostCode, LinkCode, SessionService, Timestamp,
 };
 use bingo_domain::RandomSource;
 use bingo_protocol::{Command, CreateSessionRequest, ErrorCode, GamePhase};
@@ -28,6 +28,10 @@ impl CodeGenerator for Counter {
 
     fn host_code(&mut self) -> HostCode {
         HostCode::random(self)
+    }
+
+    fn link_code(&mut self) -> LinkCode {
+        LinkCode::random(self)
     }
 }
 
