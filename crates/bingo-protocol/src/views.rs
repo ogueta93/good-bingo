@@ -1,0 +1,224 @@
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::commands::{Figure, Layout};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ViewRole {
+    Display,
+    Host,
+    Player,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionView {
+    pub role: ViewRole,
+    pub me: Option<u32>,
+    pub public: PublicView,
+    pub own_cards: Vec<OwnCardView>,
+    pub host: Option<HostView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicView {
+    pub game_code: String,
+    pub closed: bool,
+    pub config: ConfigView,
+    pub game: GameView,
+    pub auto_draw: AutoDrawView,
+    pub players: Vec<PlayerSummary>,
+    pub available_cards: Vec<CardView>,
+    pub probabilities: Option<ProbabilitiesView>,
+    pub stats: StatsView,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigView {
+    pub price_cents: u32,
+    pub line_percentage: u8,
+    pub bingo_percentage: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum GamePhase {
+    CardSelection,
+    Drawing,
+    Paused,
+    Finished,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GameView {
+    pub number: u32,
+    pub phase: GamePhase,
+    pub prize_pool_cents: u32,
+    pub drawn: Vec<u8>,
+    pub line_open: bool,
+    pub bingo_open: bool,
+    pub claims: Vec<ClaimView>,
+    pub settlement: Option<SettlementView>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoDrawView {
+    pub interval_seconds: Option<u32>,
+    #[ts(type = "number | null")]
+    pub next_draw_at: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerSummary {
+    pub id: u32,
+    pub nickname: String,
+    pub cards: u32,
+    pub connected: bool,
+    pub progress: ProgressView,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProgressView {
+    pub line: u8,
+    pub bingo: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerProgressView {
+    pub player: u32,
+    pub progress: ProgressView,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CardView {
+    pub id: u32,
+    pub series: Option<u32>,
+    pub layout: Layout,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CardOrigin {
+    Pool,
+    Physical,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnCardView {
+    pub id: u32,
+    pub origin: CardOrigin,
+    pub series: Option<u32>,
+    pub layout: Layout,
+    pub marks: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HeldCardView {
+    pub player: u32,
+    pub card: OwnCardView,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HostView {
+    pub host_code: String,
+    pub held_cards: Vec<HeldCardView>,
+    pub suggested_line: Vec<u32>,
+    pub suggested_bingo: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ClaimStatus {
+    Pending,
+    Rejected,
+    Won,
+    Discarded,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ClaimView {
+    pub id: u32,
+    pub card: u32,
+    pub player: u32,
+    pub figure: Figure,
+    pub position: u8,
+    pub status: ClaimStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PayoutView {
+    pub card: u32,
+    pub player: u32,
+    pub figure: Figure,
+    pub amount_cents: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SettlementView {
+    pub pool_cents: u32,
+    pub payouts: Vec<PayoutView>,
+    pub host_share_cents: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerProbability {
+    pub player: u32,
+    pub percent: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbabilitiesView {
+    pub line: Option<Vec<PlayerProbability>>,
+    pub bingo: Vec<PlayerProbability>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CardStatsView {
+    pub card: u32,
+    pub games_played: u32,
+    pub lines_won: u32,
+    pub bingos_won: u32,
+    pub total_won_cents: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerStatsView {
+    pub player: u32,
+    pub games_played: u32,
+    pub cards_played: u32,
+    pub total_spent_cents: u32,
+    pub lines_won: u32,
+    pub bingos_won: u32,
+    pub total_won_cents: u32,
+    pub net_balance_cents: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct StatsView {
+    pub games_played: u32,
+    pub total_pools_cents: u32,
+    pub total_prizes_cents: u32,
+    pub host_share_cents: u32,
+    pub card_ranking: Vec<CardStatsView>,
+    pub player_ranking: Vec<PlayerStatsView>,
+}

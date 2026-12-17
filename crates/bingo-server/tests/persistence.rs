@@ -1,0 +1,262 @@
+mod support;
+
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use bingo_application::{
+    CodeGenerator, DeviceToken, GameCode, HostCode, SessionService, Timestamp,
+};
+use bingo_domain::RandomSource;
+use bingo_protocol::{Command, CreateSessionRequest, ErrorCode, GamePhase};
+use bingo_server::journal::SqliteJournal;
+use reqwest::StatusCode;
+use serde_json::json;
+use support::*;
+
+struct Counter(usize);
+
+impl RandomSource for Counter {
+    fn next_below(&mut self, upper: usize) -> usize {
+        self.0 += 1;
+        self.0 % upper
+    }
+}
+
+impl CodeGenerator for Counter {
+    fn game_code(&mut self) -> GameCode {
+        GameCode::random(self)
+    }
+
+    fn host_code(&mut self) -> HostCode {
+        HostCode::random(self)
+    }
+}
+
+fn hours_ago(hours: u64) -> Timestamp {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64;
+    Timestamp::from_millis(now - hours * 60 * 60 * 1_000)
+}
+
+async fn store_session(
+    journal: &SqliteJournal,
+    code: &str,
+    created_hours_ago: u64,
+    closed_hours_ago: Option<u64>,
+) {
+    let mut random = Counter(code.len());
+    let token = DeviceToken::random(&mut random);
+    let (mut service, record) = SessionService::create(
+        &CreateSessionRequest {
+            price_cents: 100,
+            line_percentage: 30,
+            bingo_percentage: 70,
+            series: 1,
+        },
+        GameCode::parse(code).unwrap(),
+        HostCode::random(&mut random),
+        &token,
+        &mut random,
+        hours_ago(created_hours_ago),
+    )
+    .unwrap();
+    let game_code = GameCode::parse(code).unwrap();
+    journal.create(&game_code, &record).await.unwrap();
+    if let Some(closed) = closed_hours_ago {
+        let applied = service
+            .execute(
+                &token.hash(),
+                Command::CloseSession,
+                &mut Counter(0),
+                &mut Counter(0),
+                hours_ago(closed),
+            )
+            .unwrap();
+        journal
+            .append(&game_code, 1, &applied.record)
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn sessions_are_restored_after_a_restart() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    let diego = server
+        .join_ok(json!({ "code": session.game_code, "role": "player", "nickname": "Diego" }))
+        .await;
+    let display = server
+        .join_ok(json!({ "code": session.game_code, "role": "display" }))
+        .await;
+
+    let (mut host, _) = server.device(&session.token).await;
+    let (mut player, _) = server.device(&diego.token).await;
+    player.command(Command::QuickPick { count: 2 }).await;
+    host.command(Command::StartDrawing).await;
+    let mut marked = None;
+    while marked.is_none() {
+        host.command(Command::DrawBall).await;
+        let (_, view) = server.device(&diego.token).await;
+        let drawn = view.public.game.drawn.clone();
+        let card = &view.own_cards[0];
+        marked = card
+            .layout
+            .iter()
+            .flatten()
+            .flatten()
+            .find(|number| drawn.contains(number))
+            .map(|number| (card.id, *number));
+    }
+    let (card, number) = marked.unwrap();
+    player.command(Command::Mark { card, number }).await;
+    let (_, before) = server.device(&session.token).await;
+    drop((host, player));
+    server.stop().await;
+
+    let server = TestServer::start(&dir.database()).await;
+    let (_, host_view) = server.device(&session.token).await;
+    let (_, player_view) = server.device(&diego.token).await;
+    let (_, display_view) = server.device(&display.token).await;
+
+    assert_eq!(host_view.public.game, before.public.game);
+    assert_eq!(host_view.public.stats, before.public.stats);
+    assert_eq!(host_view.host, before.host);
+    assert_eq!(display_view.public.game.drawn, before.public.game.drawn);
+    assert_eq!(player_view.me, diego.player);
+    let restored = player_view
+        .own_cards
+        .iter()
+        .find(|own| own.id == card)
+        .unwrap();
+    assert_eq!(restored.marks, vec![number]);
+    assert_eq!(host_view.public.game.phase, GamePhase::Drawing);
+    assert_eq!(host_view.public.auto_draw.interval_seconds, None);
+    server
+        .join_ok(
+            json!({ "code": session.game_code, "role": "host", "hostCode": session.host_code }),
+        )
+        .await;
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn auto_draw_is_off_after_a_restart() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    let diego = server
+        .join_ok(json!({ "code": session.game_code, "role": "player", "nickname": "Diego" }))
+        .await;
+    let (mut host, _) = server.device(&session.token).await;
+    let (mut player, _) = server.device(&diego.token).await;
+    player.command(Command::QuickPick { count: 1 }).await;
+    host.command(Command::StartDrawing).await;
+    host.command(Command::SetAutoDraw {
+        interval_seconds: Some(60),
+    })
+    .await;
+    drop((host, player));
+    server.stop().await;
+
+    let server = TestServer::start(&dir.database()).await;
+    let (_, view) = server.device(&session.token).await;
+    assert_eq!(view.public.auto_draw.interval_seconds, None);
+    assert_eq!(view.public.auto_draw.next_draw_at, None);
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn a_storage_failure_rejects_the_command_and_keeps_memory_in_sync() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    let diego = server
+        .join_ok(json!({ "code": session.game_code, "role": "player", "nickname": "Diego" }))
+        .await;
+    let (mut host, _) = server.device(&session.token).await;
+    let (mut player, _) = server.device(&diego.token).await;
+    player.command(Command::QuickPick { count: 1 }).await;
+    host.command(Command::StartDrawing).await;
+    host.command(Command::DrawBall).await;
+
+    let saboteur = sqlx::SqlitePool::connect(&format!("sqlite:{}", dir.database().display()))
+        .await
+        .unwrap();
+    sqlx::query(
+        "CREATE TRIGGER sabotage BEFORE INSERT ON journal BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    )
+    .execute(&saboteur)
+    .await
+    .unwrap();
+
+    assert_eq!(
+        host.request(Command::DrawBall).await,
+        Err(ErrorCode::StorageError)
+    );
+    let (_, view) = server.device(&session.token).await;
+    assert_eq!(view.public.game.drawn.len(), 1);
+
+    sqlx::query("DROP TRIGGER sabotage")
+        .execute(&saboteur)
+        .await
+        .unwrap();
+    host.command(Command::DrawBall).await;
+    let (_, view) = server.device(&session.token).await;
+    let drawn = view.public.game.drawn;
+    assert_eq!(drawn.len(), 2);
+    drop((host, player));
+    server.stop().await;
+
+    let server = TestServer::start(&dir.database()).await;
+    let (_, view) = server.device(&session.token).await;
+    assert_eq!(view.public.game.drawn, drawn);
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn expired_sessions_are_deleted_and_recent_ones_kept() {
+    let dir = TempDir::new();
+    let journal = SqliteJournal::open(&dir.database()).await.unwrap();
+    store_session(&journal, "AAAAAA", 7, None).await;
+    store_session(&journal, "BBBBBB", 30, Some(25)).await;
+    store_session(&journal, "CCCCCC", 2, None).await;
+    store_session(&journal, "DDDDDD", 30, Some(1)).await;
+
+    let server = TestServer::start(&dir.database()).await;
+    let mut remaining = Vec::new();
+    for _ in 0..50 {
+        remaining = journal
+            .load_all()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|(code, _)| code.as_str().to_owned())
+            .collect::<Vec<_>>();
+        if remaining.len() == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    remaining.sort();
+    assert_eq!(remaining, vec!["CCCCCC", "DDDDDD"]);
+
+    for (code, status) in [
+        ("AAAAAA", StatusCode::NOT_FOUND),
+        ("BBBBBB", StatusCode::NOT_FOUND),
+        ("CCCCCC", StatusCode::OK),
+    ] {
+        let (actual, _) = server
+            .join(json!({ "code": code, "role": "display" }))
+            .await;
+        assert_eq!(actual, status, "{code}");
+    }
+    let (closed, body) = server
+        .join(json!({ "code": "DDDDDD", "role": "display" }))
+        .await;
+    assert_eq!(closed, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "session_closed");
+    server.stop().await;
+}

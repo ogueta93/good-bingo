@@ -1,0 +1,22 @@
+services:
+  bingo-server:
+    build:
+      context: ..
+      dockerfile: deployment/server/Dockerfile
+    image: good-bingo-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - bingo-data:/data
+    environment:
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      INACTIVE_SESSION_HOURS: ${INACTIVE_SESSION_HOURS:-6}
+      CLOSED_SESSION_RETENTION_HOURS: ${CLOSED_SESSION_RETENTION_HOURS:-24}
+      MAX_ACTIVE_SESSIONS: ${MAX_ACTIVE_SESSIONS:-100}
+      MAX_DEVICES_PER_SESSION: ${MAX_DEVICES_PER_SESSION:-200}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+      RUST_LOG: ${RUST_LOG:-info}
+
+volumes:
+  bingo-data:
