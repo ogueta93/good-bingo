@@ -21,7 +21,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
-pub const ORIGIN: &str = "http://localhost:5173";
+pub const ORIGIN: &str = "http://localhost:7069";
 const WAIT: Duration = Duration::from_secs(5);
 
 pub struct TempDir(PathBuf);

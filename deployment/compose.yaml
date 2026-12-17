@@ -10,7 +10,7 @@ services:
     volumes:
       - bingo-data:/data
     environment:
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:7069}
       INACTIVE_SESSION_HOURS: ${INACTIVE_SESSION_HOURS:-6}
       CLOSED_SESSION_RETENTION_HOURS: ${CLOSED_SESSION_RETENTION_HOURS:-24}
       MAX_ACTIVE_SESSIONS: ${MAX_ACTIVE_SESSIONS:-100}

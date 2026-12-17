@@ -15,7 +15,7 @@ fn defaults_apply_without_variables() {
     let config = parse(&[]).unwrap();
     assert_eq!(config.bind_address, "0.0.0.0:8080".parse().unwrap());
     assert_eq!(config.database_path, PathBuf::from("./data/bingo.sqlite"));
-    assert_eq!(config.allowed_origins, vec!["http://localhost:5173"]);
+    assert_eq!(config.allowed_origins, vec!["http://localhost:7069"]);
     assert_eq!(config.inactive_session_hours, 6);
     assert_eq!(config.closed_session_retention_hours, 24);
     assert_eq!(config.max_active_sessions, 100);
@@ -30,7 +30,7 @@ fn every_variable_is_read() {
         ("DATABASE_PATH", "/data/bingo.sqlite"),
         (
             "ALLOWED_ORIGINS",
-            "https://a.github.io/, http://localhost:5173",
+            "https://a.github.io/, http://localhost:7069",
         ),
         ("INACTIVE_SESSION_HOURS", "2"),
         ("CLOSED_SESSION_RETENTION_HOURS", "48"),
@@ -43,7 +43,7 @@ fn every_variable_is_read() {
     assert_eq!(config.database_path, PathBuf::from("/data/bingo.sqlite"));
     assert_eq!(
         config.allowed_origins,
-        vec!["https://a.github.io", "http://localhost:5173"]
+        vec!["https://a.github.io", "http://localhost:7069"]
     );
     assert_eq!(config.inactive_session_hours, 2);
     assert_eq!(config.closed_session_retention_hours, 48);
