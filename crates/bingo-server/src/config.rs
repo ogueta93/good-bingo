@@ -1,0 +1,108 @@
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::str::FromStr;
+
+use thiserror::Error;
+
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("invalid value for {variable}: {message}")]
+pub struct ConfigError {
+    pub variable: &'static str,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    pub bind_address: SocketAddr,
+    pub database_path: PathBuf,
+    pub allowed_origins: Vec<String>,
+    pub inactive_session_hours: u64,
+    pub closed_session_retention_hours: u64,
+    pub max_active_sessions: usize,
+    pub max_devices_per_session: usize,
+    pub trust_proxy_headers: bool,
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from_lookup(|name| std::env::var(name).ok())
+    }
+
+    pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        Ok(Self {
+            bind_address: parse(&lookup, "BIND_ADDRESS", "0.0.0.0:8080")?,
+            database_path: PathBuf::from(
+                lookup("DATABASE_PATH").unwrap_or_else(|| "./data/bingo.sqlite".into()),
+            ),
+            allowed_origins: origins(&lookup)?,
+            inactive_session_hours: positive(&lookup, "INACTIVE_SESSION_HOURS", "6")?,
+            closed_session_retention_hours: positive(
+                &lookup,
+                "CLOSED_SESSION_RETENTION_HOURS",
+                "24",
+            )?,
+            max_active_sessions: positive(&lookup, "MAX_ACTIVE_SESSIONS", "100")?,
+            max_devices_per_session: positive(&lookup, "MAX_DEVICES_PER_SESSION", "200")?,
+            trust_proxy_headers: parse(&lookup, "TRUST_PROXY_HEADERS", "false")?,
+        })
+    }
+}
+
+fn parse<T: FromStr>(
+    lookup: &impl Fn(&str) -> Option<String>,
+    variable: &'static str,
+    default: &str,
+) -> Result<T, ConfigError>
+where
+    T::Err: std::fmt::Display,
+{
+    let value = lookup(variable).unwrap_or_else(|| default.to_owned());
+    value.trim().parse().map_err(|error: T::Err| ConfigError {
+        variable,
+        message: format!("{value:?} ({error})"),
+    })
+}
+
+fn positive<T: FromStr + PartialOrd + Default>(
+    lookup: &impl Fn(&str) -> Option<String>,
+    variable: &'static str,
+    default: &str,
+) -> Result<T, ConfigError>
+where
+    T::Err: std::fmt::Display,
+{
+    let value: T = parse(lookup, variable, default)?;
+    if value <= T::default() {
+        return Err(ConfigError {
+            variable,
+            message: "must be greater than zero".into(),
+        });
+    }
+    Ok(value)
+}
+
+fn origins(lookup: &impl Fn(&str) -> Option<String>) -> Result<Vec<String>, ConfigError> {
+    let raw = lookup("ALLOWED_ORIGINS").unwrap_or_else(|| "http://localhost:5173".into());
+    let origins: Vec<String> = raw
+        .split(',')
+        .map(|origin| origin.trim().trim_end_matches('/').to_owned())
+        .filter(|origin| !origin.is_empty())
+        .collect();
+    let invalid = origins
+        .iter()
+        .find(|origin| !(origin.starts_with("http://") || origin.starts_with("https://")));
+    match (origins.is_empty(), invalid) {
+        (true, _) => Err(ConfigError {
+            variable: "ALLOWED_ORIGINS",
+            message: "at least one origin is required".into(),
+        }),
+        (_, Some(origin)) => Err(ConfigError {
+            variable: "ALLOWED_ORIGINS",
+            message: format!("{origin:?} must start with http:// or https://"),
+        }),
+        _ => Ok(origins),
+    }
+}
+
+#[cfg(test)]
+mod tests;

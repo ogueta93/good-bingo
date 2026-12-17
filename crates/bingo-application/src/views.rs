@@ -1,0 +1,310 @@
+use bingo_domain::{
+    CardId, CardOrigin as DomainOrigin, CardStats, Claim, ClaimStatus as DomainClaimStatus,
+    Figure as DomainFigure, GamePhase as DomainPhase, Money, PlayerId, PlayerStats, Settlement,
+};
+use bingo_protocol::{
+    CardOrigin, CardStatsView, CardView, ClaimStatus, ClaimView, ConfigView, Figure, GamePhase,
+    GameView, HeldCardView, HostView, Layout, OwnCardView, PayoutView, PlayerProgressView,
+    PlayerStatsView, PlayerSummary, ProgressView, PublicView, SessionView, SettlementView,
+    StatsView, ViewRole,
+};
+
+use crate::access::{Role, TokenHash};
+use crate::errors::AppError;
+use crate::service::SessionService;
+
+impl SessionService {
+    pub fn view_for(&self, token: &TokenHash) -> Result<SessionView, AppError> {
+        let role = self.role(token)?;
+        let (view_role, me) = match role {
+            Role::Display => (ViewRole::Display, None),
+            Role::Host => (ViewRole::Host, None),
+            Role::Player(player) => (ViewRole::Player, Some(player)),
+        };
+        Ok(SessionView {
+            role: view_role,
+            me: me.map(PlayerId::value),
+            public: self.public_view(),
+            own_cards: me.map(|player| self.own_cards(player)).unwrap_or_default(),
+            host: (role == Role::Host).then(|| self.host_view()),
+        })
+    }
+
+    pub fn public_view(&self) -> PublicView {
+        PublicView {
+            game_code: self.game_code.to_string(),
+            closed: self.session.is_closed(),
+            config: self.config_view(),
+            game: self.game_view(),
+            auto_draw: self.auto_draw.view(),
+            players: self
+                .session
+                .players()
+                .map(|player| self.player_summary(player.id))
+                .collect(),
+            available_cards: if self.session.game_phase() == DomainPhase::CardSelection {
+                self.session
+                    .available_cards()
+                    .into_iter()
+                    .filter_map(|card| self.card_view(card))
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            probabilities: self.probabilities.clone(),
+            stats: self.stats_view(),
+        }
+    }
+
+    pub(crate) fn config_view(&self) -> ConfigView {
+        let config = self.session.config();
+        ConfigView {
+            price_cents: cents(config.price()),
+            line_percentage: config.distribution().line().value(),
+            bingo_percentage: config.distribution().bingo().value(),
+        }
+    }
+
+    pub(crate) fn game_view(&self) -> GameView {
+        GameView {
+            number: self.session.game_number().value(),
+            phase: phase(self.session.game_phase()),
+            prize_pool_cents: cents(self.session.prize_pool()),
+            drawn: self
+                .session
+                .drum()
+                .history()
+                .iter()
+                .map(|number| number.value())
+                .collect(),
+            line_open: self.session.is_figure_open(DomainFigure::Line),
+            bingo_open: self.session.is_figure_open(DomainFigure::Bingo),
+            claims: self.session.claims().iter().map(claim_view).collect(),
+            settlement: self.session.settlement().map(settlement_view),
+        }
+    }
+
+    pub(crate) fn player_summary(&self, player: PlayerId) -> PlayerSummary {
+        let nickname = self
+            .session
+            .players()
+            .find(|candidate| candidate.id == player)
+            .map(|candidate| candidate.name.clone())
+            .unwrap_or_default();
+        PlayerSummary {
+            id: player.value(),
+            nickname,
+            cards: self.session.cards_of(player).len() as u32,
+            connected: self.is_player_connected(player),
+            progress: self.progress_of(player),
+        }
+    }
+
+    pub(crate) fn progress_of(&self, player: PlayerId) -> ProgressView {
+        let progress = self.session.player_progress(player);
+        ProgressView {
+            line: progress.line,
+            bingo: progress.bingo,
+        }
+    }
+
+    pub(crate) fn all_progress(&self) -> Vec<PlayerProgressView> {
+        self.session
+            .players()
+            .map(|player| PlayerProgressView {
+                player: player.id.value(),
+                progress: self.progress_of(player.id),
+            })
+            .collect()
+    }
+
+    pub(crate) fn card_view(&self, card: CardId) -> Option<CardView> {
+        Some(CardView {
+            id: card.value(),
+            series: series_of(self.session.card_origin(card).ok()?),
+            layout: layout_of(&self.session.card(card).ok()?.layout()),
+        })
+    }
+
+    pub(crate) fn own_card_view(&self, card: CardId) -> Option<OwnCardView> {
+        let origin = self.session.card_origin(card).ok()?;
+        Some(OwnCardView {
+            id: card.value(),
+            origin: if origin.is_physical() {
+                CardOrigin::Physical
+            } else {
+                CardOrigin::Pool
+            },
+            series: series_of(origin),
+            layout: layout_of(&self.session.card(card).ok()?.layout()),
+            marks: self
+                .session
+                .marks_of(card)
+                .iter()
+                .map(|number| number.value())
+                .collect(),
+        })
+    }
+
+    pub(crate) fn held_card_view(&self, player: PlayerId, card: CardId) -> Option<HeldCardView> {
+        Some(HeldCardView {
+            player: player.value(),
+            card: self.own_card_view(card)?,
+        })
+    }
+
+    pub(crate) fn suggested(&self, figure: DomainFigure) -> Vec<u32> {
+        self.session
+            .suggested_winners(figure)
+            .into_iter()
+            .map(|claim| claim.value())
+            .collect()
+    }
+
+    pub(crate) fn all_claims(&self) -> Vec<ClaimView> {
+        self.session.claims().iter().map(claim_view).collect()
+    }
+
+    pub(crate) fn stats_view(&self) -> StatsView {
+        let totals = self.session.totals();
+        StatsView {
+            games_played: totals.games_played,
+            total_pools_cents: cents(totals.total_pools),
+            total_prizes_cents: cents(totals.total_prizes),
+            host_share_cents: cents(totals.total_host_share),
+            card_ranking: self
+                .session
+                .card_ranking_by_prizes()
+                .iter()
+                .map(card_stats_view)
+                .collect(),
+            player_ranking: self
+                .session
+                .player_ranking_by_amount()
+                .iter()
+                .map(player_stats_view)
+                .collect(),
+        }
+    }
+
+    fn own_cards(&self, player: PlayerId) -> Vec<OwnCardView> {
+        self.session
+            .cards_of(player)
+            .into_iter()
+            .filter_map(|card| self.own_card_view(card))
+            .collect()
+    }
+
+    fn host_view(&self) -> HostView {
+        HostView {
+            host_code: self.host_code.as_str().to_owned(),
+            held_cards: self
+                .session
+                .players()
+                .flat_map(|player| {
+                    self.session
+                        .cards_of(player.id)
+                        .into_iter()
+                        .filter_map(|card| self.held_card_view(player.id, card))
+                        .collect::<Vec<_>>()
+                })
+                .collect(),
+            suggested_line: self.suggested(DomainFigure::Line),
+            suggested_bingo: self.suggested(DomainFigure::Bingo),
+        }
+    }
+}
+
+pub(crate) fn cents(money: Money) -> u32 {
+    u32::try_from(money.cents()).unwrap_or(u32::MAX)
+}
+
+pub(crate) fn figure(figure: DomainFigure) -> Figure {
+    match figure {
+        DomainFigure::Line => Figure::Line,
+        DomainFigure::Bingo => Figure::Bingo,
+    }
+}
+
+pub(crate) fn domain_figure(figure: Figure) -> DomainFigure {
+    match figure {
+        Figure::Line => DomainFigure::Line,
+        Figure::Bingo => DomainFigure::Bingo,
+    }
+}
+
+pub(crate) fn claim_view(claim: &Claim) -> ClaimView {
+    ClaimView {
+        id: claim.id.value(),
+        card: claim.card.value(),
+        player: claim.player.value(),
+        figure: figure(claim.figure),
+        position: claim.position.value(),
+        status: match claim.status {
+            DomainClaimStatus::Pending => ClaimStatus::Pending,
+            DomainClaimStatus::Rejected => ClaimStatus::Rejected,
+            DomainClaimStatus::Won => ClaimStatus::Won,
+            DomainClaimStatus::Discarded => ClaimStatus::Discarded,
+        },
+    }
+}
+
+pub(crate) fn settlement_view(settlement: &Settlement) -> SettlementView {
+    SettlementView {
+        pool_cents: cents(settlement.pool),
+        payouts: settlement
+            .payouts
+            .iter()
+            .map(|payout| PayoutView {
+                card: payout.card.value(),
+                player: payout.player.value(),
+                figure: figure(payout.figure),
+                amount_cents: cents(payout.amount),
+            })
+            .collect(),
+        host_share_cents: cents(settlement.host_share),
+    }
+}
+
+fn phase(phase: DomainPhase) -> GamePhase {
+    match phase {
+        DomainPhase::CardSelection => GamePhase::CardSelection,
+        DomainPhase::Drawing => GamePhase::Drawing,
+        DomainPhase::Paused => GamePhase::Paused,
+        DomainPhase::Finished => GamePhase::Finished,
+    }
+}
+
+fn series_of(origin: DomainOrigin) -> Option<u32> {
+    match origin {
+        DomainOrigin::Pool { series } => Some(series.value()),
+        DomainOrigin::Physical => None,
+    }
+}
+
+fn layout_of(layout: &bingo_domain::CardLayout) -> Layout {
+    layout.iter().map(|row| row.to_vec()).collect()
+}
+
+fn card_stats_view(stats: &CardStats) -> CardStatsView {
+    CardStatsView {
+        card: stats.card.value(),
+        games_played: stats.games_played,
+        lines_won: stats.lines_won,
+        bingos_won: stats.bingos_won,
+        total_won_cents: cents(stats.total_won),
+    }
+}
+
+fn player_stats_view(stats: &PlayerStats) -> PlayerStatsView {
+    PlayerStatsView {
+        player: stats.player.value(),
+        games_played: stats.games_played,
+        cards_played: stats.cards_played,
+        total_spent_cents: cents(stats.total_spent),
+        lines_won: stats.lines_won,
+        bingos_won: stats.bingos_won,
+        total_won_cents: cents(stats.total_won),
+        net_balance_cents: i32::try_from(stats.net_balance().cents()).unwrap_or(i32::MIN),
+    }
+}
