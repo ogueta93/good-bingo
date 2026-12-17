@@ -1,7 +1,7 @@
 mod support;
 
-use bingo_application::{AppError, Audience};
-use bingo_domain::SessionError;
+use bingo_application::{AppError, Applied, Audience};
+use bingo_domain::{Figure as DomainFigure, GamePhase, SessionError};
 use bingo_protocol::{AutoDrawView, Command, Event, Figure};
 use support::*;
 
@@ -204,4 +204,98 @@ fn ticks_do_nothing_without_auto_draw() {
     let mut table = drawing_table();
     table.advance(600);
     assert!(table.tick().is_none());
+}
+
+fn phase(table: &Table) -> GamePhase {
+    table.service.session().game_phase()
+}
+
+fn claim_line(table: &mut Table) -> Applied<()> {
+    let card = table.draw_until(DomainFigure::Line);
+    table.mark_drawn(card);
+    let token = table.holder_token(card);
+    table
+        .run(
+            &token,
+            Command::Claim {
+                card: card.value(),
+                figure: Figure::Line,
+            },
+        )
+        .unwrap()
+}
+
+#[test]
+fn a_claim_during_auto_draw_pauses_the_game() {
+    let mut table = drawing_table();
+    auto(&mut table, Some(5)).unwrap();
+    let applied = claim_line(&mut table);
+    let announced = events(&applied);
+    assert!(
+        announced
+            .iter()
+            .any(|event| matches!(event, Event::ClaimSubmitted { .. }))
+    );
+    assert!(announced.contains(&Event::GamePaused));
+    assert_eq!(phase(&table), GamePhase::Paused);
+    assert_eq!(next_draw_at(&table), None);
+    assert_eq!(
+        table.view(&table.host).public.auto_draw.interval_seconds,
+        Some(5)
+    );
+    table.advance(30);
+    assert!(table.tick().is_none());
+}
+
+#[test]
+fn a_claim_during_manual_drawing_does_not_pause() {
+    let mut table = drawing_table();
+    let applied = claim_line(&mut table);
+    assert!(!events(&applied).contains(&Event::GamePaused));
+    assert_eq!(phase(&table), GamePhase::Drawing);
+    table.host(Command::DrawBall);
+}
+
+#[test]
+fn a_host_claim_during_auto_draw_pauses_the_game() {
+    let mut table = drawing_table();
+    auto(&mut table, Some(5)).unwrap();
+    let card = table.draw_until(DomainFigure::Line);
+    table.host(Command::Claim {
+        card: card.value(),
+        figure: Figure::Line,
+    });
+    assert_eq!(phase(&table), GamePhase::Paused);
+}
+
+#[test]
+fn a_second_claim_at_the_same_ball_keeps_the_game_paused() {
+    let mut table = drawing_table();
+    auto(&mut table, Some(5)).unwrap();
+    claim_line(&mut table);
+    let other = table
+        .service
+        .session()
+        .game_cards()
+        .map(|played| played.id)
+        .last()
+        .unwrap();
+    table.host(Command::Claim {
+        card: other.value(),
+        figure: Figure::Bingo,
+    });
+    assert_eq!(phase(&table), GamePhase::Paused);
+    assert_eq!(table.service.session().claims().len(), 2);
+}
+
+#[test]
+fn resuming_after_a_claim_restarts_the_full_interval() {
+    let mut table = drawing_table();
+    auto(&mut table, Some(5)).unwrap();
+    claim_line(&mut table);
+    table.host(Command::Resume);
+    assert_eq!(
+        next_draw_at(&table),
+        Some(table.now.plus_seconds(5).millis())
+    );
 }

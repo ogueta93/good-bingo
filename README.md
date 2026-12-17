@@ -79,6 +79,18 @@ The site runs at `http://localhost:7069`, which the server allows by default. Ot
 | `npm run build` | Builds the static site into `web/dist` |
 | `npm run preview` | Serves the built site at `http://localhost:7069` |
 
+### Testing from a phone on the local network
+
+QR codes and join links use the address the site was opened with, so a phone can only follow them if that address is reachable from it. With `192.168.1.20` standing for the computer's address on the local network:
+
+```sh
+ALLOWED_ORIGINS=http://localhost:7069,http://192.168.1.20:7069 cargo run -p bingo-server
+cd web
+VITE_SERVER_URL=http://192.168.1.20:8080 npm run dev -- --host
+```
+
+Then open `http://192.168.1.20:7069` on the computer, not `localhost`, so the QR codes carry that address. Every device on the network can reach both while they run. Each address keeps its own saved sessions, so games joined through `localhost` are not remembered there.
+
 ### Configuration
 
 | Variable | Default | Description |
@@ -87,6 +99,17 @@ The site runs at `http://localhost:7069`, which the server allows by default. Ot
 | `VITE_ASSET_KIT` | (on) | Set to `off` to ignore the local asset kit |
 
 Variables can be set in the environment or in `web/.env.local`.
+
+### Host controller
+
+Creating a game or joining as host opens the host controller, with four sections:
+
+- **Game:** settings and series before drawing, drawing, pausing, auto-draw, claim arbitration, progress and probabilities, next game and closing the session. A claim made while auto-draw is on pauses the game.
+- **Players:** adding players without a phone, renaming, resting, removing, link codes to play from a phone, and paper cards typed row by row.
+- **Results:** the settlement of the finished game, winner corrections and the session totals.
+- **Access:** QR codes to invite players and the display, and the private host code to add another host controller.
+
+Links that carry a secret, such as a player's link code or the host code, join directly and are then removed from the address bar and the browser history. Regenerating the host code disconnects every other host controller.
 
 ### Translations
 

@@ -6,7 +6,7 @@ use bingo_application::{
     AppError, Applied, CodeGenerator, DeviceToken, GameCode, HostCode, JoinOutcome, JournalRecord,
     LinkCode, Notice, Role, SessionService, Timestamp, TokenHash,
 };
-use bingo_domain::{BallNumber, CardId, Figure as DomainFigure, PlayerId, RandomSource};
+use bingo_domain::{BallNumber, CardId, Figure as DomainFigure, GamePhase, PlayerId, RandomSource};
 use bingo_protocol::{
     Command, CreateSessionRequest, Event, Figure, JoinRequest, JoinRole, SessionView,
 };
@@ -296,7 +296,9 @@ impl Table {
         let card = self.draw_until(domain);
         self.mark_drawn(card);
         let claim = self.claim(card, figure);
-        self.host(Command::Pause);
+        if self.service.session().game_phase() == GamePhase::Drawing {
+            self.host(Command::Pause);
+        }
         self.host(Command::Resolve {
             figure,
             claims: vec![claim],

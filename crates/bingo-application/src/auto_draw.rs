@@ -25,6 +25,10 @@ impl AutoDraw {
         Ok(())
     }
 
+    pub fn is_on(self) -> bool {
+        self.interval_seconds.is_some()
+    }
+
     pub fn next_draw_at(self) -> Option<Timestamp> {
         self.next_draw_at
     }

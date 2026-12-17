@@ -48,6 +48,10 @@ pub enum RecordedCommand {
         player: u32,
         code: LinkCode,
     },
+    ClaimPausingAutoDraw {
+        token: TokenHash,
+        command: Command,
+    },
     AutoDrawTick,
 }
 

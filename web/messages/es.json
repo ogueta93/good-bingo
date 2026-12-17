@@ -106,5 +106,239 @@
   "error_server_full": "El servidor está lleno. Inténtalo más tarde.",
   "error_session_full": "La partida está llena.",
   "error_storage_error": "El servidor no ha podido guardar el cambio. Inténtalo de nuevo.",
-  "error_internal_error": "Algo ha fallado en el servidor."
+  "error_internal_error": "Algo ha fallado en el servidor.",
+  "error_input": "Revisa los datos marcados antes de enviar.",
+  "board_empty": "Todavía no ha salido ninguna bola.",
+  "board_drawn": [
+    {
+      "declarations": [
+        "input count",
+        "input numbers",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 bola sacada: {numbers}",
+        "countPlural=other": "{count} bolas sacadas: {numbers}"
+      }
+    }
+  ],
+  "card_numbers": "Números: {numbers}.",
+  "card_drawn_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 ya ha salido.",
+        "countPlural=other": "{count} ya han salido."
+      }
+    }
+  ],
+  "countdown_label": "Próxima bola en {seconds} segundos",
+  "host_sections_label": "Secciones del mando",
+  "host_tab_game": "Partida",
+  "host_tab_players": "Jugadores",
+  "host_tab_results": "Resultados",
+  "host_tab_access": "Acceso",
+  "game_title": "Partida nº {number}",
+  "session_closed": "Sesión cerrada",
+  "cards_in_play": "Cartones en juego: {count}",
+  "prize_pool": "Bote: {amount}",
+  "balls_drawn": "{count} de {total} bolas",
+  "drum_empty_notice": "El bombo está vacío. Pausa para resolver el bingo.",
+  "draw_ball_button": "Sacar bola",
+  "pause_button": "Pausar",
+  "resume_button": "Reanudar",
+  "start_drawing_button": "Empezar el sorteo",
+  "game_finished_text": "La partida ha terminado.",
+  "see_results_button": "Ver resultados",
+  "next_game_button": "Siguiente partida",
+  "late_card_title": "Cartón olvidado",
+  "late_card_hint": "Si alguien juega en papel con un cartón que no se registró, añádelo desde su ficha de jugador.",
+  "late_card_button": "Añadir cartón olvidado",
+  "late_card_pool_hint": "El cartón entra en esta partida y su precio se suma al bote.",
+  "board_title": "Bolas sacadas",
+  "close_session_title": "Cerrar la sesión",
+  "close_session_hint": "Termina la sesión para todos. Los resultados se pueden seguir viendo.",
+  "close_session_button": "Cerrar la sesión",
+  "close_session_confirm_title": "¿Cerrar la sesión?",
+  "close_session_confirm_text": "No se podrá jugar más en esta sesión. Esto no se puede deshacer.",
+  "settings_title": "Ajustes de la próxima partida",
+  "save_settings_button": "Guardar ajustes",
+  "settings_saved": "Ajustes guardados.",
+  "field_add_series": "Series que añadir",
+  "add_series_hint": "Se crearán {cards} cartones nuevos.",
+  "invalid_series_count": "Escribe un número de 1 a 100.",
+  "add_series_button": "Añadir series",
+  "auto_draw_title": "Sorteo automático",
+  "auto_draw_on": "Una bola cada {seconds} s",
+  "auto_draw_waiting": "En pausa: seguirá al reanudar.",
+  "field_auto_draw_interval": "Segundos entre bolas",
+  "invalid_interval_hint": "Debe estar entre {min} y {max} segundos.",
+  "auto_draw_start_button": "Activar",
+  "auto_draw_change_button": "Cambiar intervalo",
+  "auto_draw_stop_button": "Desactivar",
+  "progress_title": "Quién está más cerca",
+  "figure_line": "Línea",
+  "figure_bingo": "Bingo",
+  "chances_line_bingo": "Probabilidad: línea {line}, bingo {bingo}",
+  "chances_bingo": "Probabilidad de bingo: {bingo}",
+  "arbitration_title": "Cantos",
+  "no_pending_claims": "No hay cantos pendientes.",
+  "figure_claims_title": "Cantos de {figure}",
+  "claim_choice": "{nickname} · cartón nº {card} · bola {position}",
+  "suggested_winner": "Sugerido",
+  "card_label": "Cartón nº {card} de {nickname}",
+  "resolve_button": "Dar {figure} a los marcados",
+  "claims_banner_label": "Cantos pendientes",
+  "claim_announcement": "{nickname} canta {figure} (bola {position})",
+  "pause_and_review_button": "Pausar y revisar",
+  "review_claims_button": "Revisar cantos",
+  "players_title": "Jugadores ({count})",
+  "no_players": "Todavía no hay jugadores.",
+  "player_cards_owed": [
+    {
+      "declarations": [
+        "input count",
+        "input amount",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 cartón · {amount}",
+        "countPlural=other": "{count} cartones · {amount}"
+      }
+    }
+  ],
+  "player_resting": "Descansa",
+  "player_online": "Conectado",
+  "player_offline": "Sin conexión",
+  "player_no_device": "Sin móvil",
+  "player_left": "(se fue)",
+  "add_player_title": "Añadir jugador",
+  "field_player_name": "Nombre",
+  "add_player_hint": "Para quien juega sin móvil. Podrás vincular su móvil más tarde.",
+  "add_player_button": "Añadir",
+  "back_to_players": "← Jugadores",
+  "rename_button": "Cambiar nombre",
+  "rest_button": "Descansa la próxima partida",
+  "stop_resting_button": "Vuelve a jugar",
+  "release_resting_cards_button": "Liberar sus cartones",
+  "release_resting_cards_confirm_title": "¿Liberar los cartones de {nickname}?",
+  "release_resting_cards_confirm_text": "Sus cartones del bote quedarán libres para otros jugadores y los de papel dejarán de estar activos.",
+  "remove_player_button": "Quitar de la sesión",
+  "remove_player_confirm_title": "¿Quitar a {nickname} de la sesión?",
+  "remove_player_confirm_text": "Sus cartones se liberan y sus móviles pierden el acceso. Sus estadísticas se conservan.",
+  "player_cards_title": "Cartones ({count})",
+  "no_cards": "No tiene cartones.",
+  "register_paper_card_button": "Registrar cartón de papel",
+  "paper_card_title": "Cartón de papel nº {card}",
+  "digital_card_title": "Cartón digital nº {card}",
+  "line_complete": "Línea completa",
+  "bingo_complete": "Bingo completo",
+  "claim_line_for_card": "Cantar línea",
+  "claim_bingo_for_card": "Cantar bingo",
+  "release_paper_card_button": "Quitar cartón",
+  "release_paper_card_confirm_title": "¿Quitar el cartón nº {card}?",
+  "release_paper_card_confirm_text": "El cartón deja de ser de este jugador. Si era del bote, vuelve a estar disponible.",
+  "link_code_title": "Vincular un móvil",
+  "link_code_hint": "Genera un código y escanéalo con el móvil del jugador para que juegue desde él.",
+  "link_code_hint_linked": "Ya tiene un móvil vinculado. Genera un código si cambia de móvil.",
+  "link_code_qr_label": "Código QR para vincular el móvil de {nickname}",
+  "link_code_text": "Partida {gameCode} · código {code}",
+  "generate_link_code_button": "Generar código",
+  "regenerate_link_code_button": "Generar otro código",
+  "paper_card_hint": "Escribe los 5 números de cada fila en cualquier orden. Se colocan solos en su columna.",
+  "paper_card_row": "Fila {row}",
+  "paper_card_cell": "Fila {row}, número {entry}",
+  "paper_card_preview": "Vista previa del cartón",
+  "paper_problem_missing": "Faltan números en la fila {row}.",
+  "paper_problem_missing_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Falta 1 número.",
+        "countPlural=other": "Faltan {count} números."
+      }
+    }
+  ],
+  "paper_problem_out_of_range": "Fila {row}: {number} no está entre 1 y 90.",
+  "paper_problem_repeated": "Fila {row}: {number} está repetido.",
+  "paper_problem_same_column": "Fila {row}: {number} cae en la misma columna que otro número de la fila.",
+  "paper_problem_empty_column": "La columna {column} se queda vacía.",
+  "paper_problem_not_ascending": "La columna {column} no va de menor a mayor de arriba abajo.",
+  "paper_card_from_pool": "Era el cartón nº {card} del bote y ahora es suyo en papel.",
+  "paper_card_created": "Cartón de papel nº {card} creado.",
+  "paper_card_registered": "Cartón registrado.",
+  "register_card_button": "Registrar",
+  "close_button": "Cerrar",
+  "results_title": "Resultados",
+  "no_results": "Los resultados aparecerán al terminar la primera partida.",
+  "settlement_title": "Premios de la partida nº {number}",
+  "settlement_pool": "Bote",
+  "settlement_host_share": "Para el anfitrión",
+  "payout_label": "{figure} · {nickname} (cartón nº {card})",
+  "correction_title": "Corregir ganadores",
+  "correction_hint": "Si un ganador se pasó por alto, elige los cartones ganadores. Solo hasta abrir la siguiente partida.",
+  "correction_open_button": "Corregir",
+  "correction_winners": "Ganadores de {figure}",
+  "figure_incomplete": "(no completa)",
+  "correction_needs_bingo": "Elige al menos un ganador del bingo.",
+  "correction_save_button": "Guardar corrección",
+  "correction_done": "Ganadores corregidos. Los premios se han recalculado.",
+  "session_totals_title": "Totales de la sesión",
+  "totals_games": "Partidas jugadas",
+  "totals_pools": "Botes",
+  "totals_prizes": "Premios",
+  "totals_host_share": "Para el anfitrión",
+  "player_totals": [
+    {
+      "declarations": [
+        "input games",
+        "input spent",
+        "input won",
+        "local countPlural = games: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida · gastó {spent} · ganó {won}",
+        "countPlural=other": "{games} partidas · gastó {spent} · ganó {won}"
+      }
+    }
+  ],
+  "invite_title": "Invitar",
+  "invite_hint": "Código de partida: {gameCode}. Escanea para unirse.",
+  "invite_players": "Jugadores",
+  "invite_players_qr_label": "Código QR para unirse como jugador a la partida {gameCode}",
+  "invite_display": "Pantalla (TV)",
+  "invite_display_qr_label": "Código QR para abrir la pantalla de la partida {gameCode}",
+  "host_access_title": "Otro mando de anfitrión",
+  "host_access_hint": "El código de anfitrión da el control de la partida. No lo enseñes en la pantalla.",
+  "host_access_qr_label": "Código QR para usar otro dispositivo como mando de anfitrión",
+  "show_host_code_button": "Mostrar código de anfitrión",
+  "hide_host_code_button": "Ocultar",
+  "regenerate_host_code_title": "Cambiar el código de anfitrión",
+  "regenerate_host_code_hint": "Hazlo si el código se ha compartido con quien no debía.",
+  "regenerate_host_code_button": "Cambiar código",
+  "regenerate_host_code_confirm_text": "El código actual dejará de funcionar y los demás mandos de anfitrión se desconectarán. Este dispositivo sigue con acceso.",
+  "claim_recorded": "Canto anotado. Revísalo en Partida.",
+  "claim_invalid_line": "Canto no válido: este cartón no tiene línea con las bolas que han salido.",
+  "claim_invalid_bingo": "Canto no válido: este cartón no tiene bingo con las bolas que han salido."
 }

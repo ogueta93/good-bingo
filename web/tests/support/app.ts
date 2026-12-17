@@ -2,6 +2,7 @@ import { render } from '@testing-library/svelte';
 import type { SessionApi } from '../../src/application/ports';
 import { SessionConnection } from '../../src/application/session-connection';
 import { SessionEntry } from '../../src/application/session-entry';
+import { HostCommands } from '../../src/application/host-commands';
 import type { StoredAccess } from '../../src/domain/access';
 import type { JoinRequest } from '../../src/lib/protocol/JoinRequest';
 import type { CreateSessionRequest } from '../../src/lib/protocol/CreateSessionRequest';
@@ -36,10 +37,11 @@ export class FakeApi implements SessionApi {
   }
 }
 
-export function renderApp(route: Route, stored: StoredAccess[] = []) {
+export function renderApp(route: Route, stored: StoredAccess[] = [], prepare: (api: FakeApi) => void = () => {}) {
   locale.change('es');
   router.replace(route);
   const api = new FakeApi();
+  prepare(api);
   const accesses = new MemoryAccessStore(stored);
   const transport = new FakeTransport();
   const timer = new FakeTimer();
@@ -60,6 +62,7 @@ export function renderApp(route: Route, stored: StoredAccess[] = []) {
         connections.push(connection);
         return connection;
       },
+      hostCommands: (sender) => new HostCommands(sender),
     }),
   });
   return { ...view, api, accesses, transport, timer, connections };
