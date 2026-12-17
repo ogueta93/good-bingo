@@ -1,0 +1,321 @@
+use std::collections::BTreeMap;
+
+use crate::card::{Card, CardOrigin};
+use crate::claims::{Claim, ClaimBook, ClaimId, Figure};
+use crate::drum::{DrawnBall, Drum};
+use crate::errors::SessionError;
+use crate::marks::Marks;
+use crate::number_set::NumberSet;
+use crate::prizes::{self, Settlement, Winner};
+use crate::probability::{WinProbabilities, WinProbabilityEstimator};
+use crate::progress::Progress;
+use crate::random::RandomSource;
+use crate::session::SessionConfig;
+use crate::values::{BallNumber, CardId, GameNumber, Money, PlayerId};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GamePhase {
+    CardSelection,
+    Drawing,
+    Paused,
+    Finished,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayedCard {
+    pub id: CardId,
+    pub holder: PlayerId,
+    pub card: Card,
+    pub origin: CardOrigin,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Claimant {
+    Player(PlayerId),
+    Host,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Game {
+    number: GameNumber,
+    phase: GamePhase,
+    config: Option<SessionConfig>,
+    cards: BTreeMap<CardId, PlayedCard>,
+    drum: Drum,
+    marks: Marks,
+    claims: ClaimBook,
+    prize_pool: Money,
+    line_winners: Vec<Winner>,
+    settlement: Option<Settlement>,
+}
+
+impl Game {
+    pub fn new(number: GameNumber) -> Self {
+        Self {
+            number,
+            phase: GamePhase::CardSelection,
+            config: None,
+            cards: BTreeMap::new(),
+            drum: Drum::default(),
+            marks: Marks::default(),
+            claims: ClaimBook::default(),
+            prize_pool: Money::ZERO,
+            line_winners: Vec::new(),
+            settlement: None,
+        }
+    }
+
+    pub fn number(&self) -> GameNumber {
+        self.number
+    }
+
+    pub fn phase(&self) -> GamePhase {
+        self.phase
+    }
+
+    pub fn is_in_play(&self) -> bool {
+        matches!(self.phase, GamePhase::Drawing | GamePhase::Paused)
+    }
+
+    pub fn config(&self) -> Option<SessionConfig> {
+        self.config
+    }
+
+    pub fn cards(&self) -> impl Iterator<Item = &PlayedCard> {
+        self.cards.values()
+    }
+
+    pub fn drum(&self) -> &Drum {
+        &self.drum
+    }
+
+    pub fn claims(&self) -> &[Claim] {
+        self.claims.claims()
+    }
+
+    pub fn is_open(&self, figure: Figure) -> bool {
+        self.claims.is_open(figure)
+    }
+
+    pub fn prize_pool(&self) -> Money {
+        self.prize_pool
+    }
+
+    pub fn settlement(&self) -> Option<&Settlement> {
+        self.settlement.as_ref()
+    }
+
+    pub fn start(
+        &mut self,
+        config: SessionConfig,
+        cards: Vec<PlayedCard>,
+    ) -> Result<Money, SessionError> {
+        self.ensure_phase(GamePhase::CardSelection)?;
+        if cards.is_empty() {
+            return Err(SessionError::NoCardsSold);
+        }
+        self.prize_pool = config.price().times(cards.len() as u64);
+        self.cards = cards
+            .into_iter()
+            .map(|played| (played.id, played))
+            .collect();
+        self.config = Some(config);
+        self.phase = GamePhase::Drawing;
+        Ok(self.prize_pool)
+    }
+
+    pub fn draw<R: RandomSource + ?Sized>(
+        &mut self,
+        random: &mut R,
+    ) -> Result<DrawnBall, SessionError> {
+        match self.phase {
+            GamePhase::Drawing => self.drum.draw(random),
+            GamePhase::Paused => Err(SessionError::GamePaused),
+            _ => Err(SessionError::InvalidSessionState),
+        }
+    }
+
+    pub fn pause(&mut self) -> Result<(), SessionError> {
+        self.ensure_phase(GamePhase::Drawing)?;
+        self.phase = GamePhase::Paused;
+        Ok(())
+    }
+
+    pub fn resume(&mut self) -> Result<(), SessionError> {
+        self.ensure_phase(GamePhase::Paused)?;
+        self.phase = GamePhase::Drawing;
+        Ok(())
+    }
+
+    pub fn mark(
+        &mut self,
+        player: PlayerId,
+        id: CardId,
+        number: BallNumber,
+    ) -> Result<(), SessionError> {
+        self.ensure_in_play()?;
+        let played = self.owned_virtual_card(player, id, SessionError::PhysicalCardNotMarkable)?;
+        let card = played.card.clone();
+        self.marks.mark(id, &card, number, self.drum.drawn())
+    }
+
+    pub fn unmark(
+        &mut self,
+        player: PlayerId,
+        id: CardId,
+        number: BallNumber,
+    ) -> Result<(), SessionError> {
+        self.ensure_in_play()?;
+        self.owned_virtual_card(player, id, SessionError::PhysicalCardNotMarkable)?;
+        self.marks.unmark(id, number);
+        Ok(())
+    }
+
+    pub fn marks_of(&self, id: CardId) -> NumberSet {
+        self.marks.of(id)
+    }
+
+    pub fn claim(
+        &mut self,
+        claimant: Claimant,
+        id: CardId,
+        figure: Figure,
+    ) -> Result<Claim, SessionError> {
+        self.ensure_in_play()?;
+        let played = match claimant {
+            Claimant::Player(player) => {
+                self.owned_virtual_card(player, id, SessionError::HostOnlyClaim)?
+            }
+            Claimant::Host => self.played(id)?,
+        };
+        let holder = played.holder;
+        let valid = self.is_figure_complete(played, figure);
+        self.claims
+            .submit(id, holder, figure, self.drum.position(), valid)
+    }
+
+    pub fn suggested_winners(&self, figure: Figure) -> Vec<ClaimId> {
+        self.claims.suggested_winners(figure)
+    }
+
+    pub fn resolve(
+        &mut self,
+        figure: Figure,
+        selected: &[ClaimId],
+    ) -> Result<Vec<Claim>, SessionError> {
+        match self.phase {
+            GamePhase::Paused => {}
+            GamePhase::Drawing => return Err(SessionError::GameNotPaused),
+            _ => return Err(SessionError::InvalidSessionState),
+        }
+        let winners = self.claims.resolve(figure, selected)?;
+        let winner_cards: Vec<Winner> = winners
+            .iter()
+            .map(|claim| (claim.card, claim.player))
+            .collect();
+        match figure {
+            Figure::Line => self.line_winners = winner_cards,
+            Figure::Bingo => self.finish(&winner_cards),
+        }
+        Ok(winners)
+    }
+
+    pub fn card_progress(&self, id: CardId) -> Result<Progress, SessionError> {
+        Ok(Progress::of_card(&self.played(id)?.card, self.drum.drawn()))
+    }
+
+    pub fn player_progress(&self, player: PlayerId) -> Progress {
+        Progress::best(
+            self.cards
+                .values()
+                .filter(|played| played.holder == player)
+                .map(|played| Progress::of_card(&played.card, self.drum.drawn())),
+        )
+    }
+
+    pub fn win_probabilities<R: RandomSource + ?Sized>(
+        &self,
+        estimator: &WinProbabilityEstimator,
+        random: &mut R,
+    ) -> Result<WinProbabilities, SessionError> {
+        self.ensure_in_play()?;
+        let cards: Vec<(PlayerId, &Card)> = self
+            .cards
+            .values()
+            .map(|played| (played.holder, &played.card))
+            .collect();
+        Ok(estimator.estimate(
+            &cards,
+            self.drum.drawn(),
+            self.drum.remaining(),
+            self.claims.is_open(Figure::Line),
+            random,
+        ))
+    }
+
+    fn finish(&mut self, bingo_winners: &[Winner]) {
+        if let Some(config) = self.config {
+            self.settlement = Some(prizes::settle(
+                self.prize_pool,
+                config.distribution(),
+                &self.line_winners,
+                bingo_winners,
+            ));
+        }
+        self.phase = GamePhase::Finished;
+    }
+
+    fn is_figure_complete(&self, played: &PlayedCard, figure: Figure) -> bool {
+        let drawn = self.drum.drawn();
+        let completed = if played.origin.is_physical() {
+            drawn
+        } else {
+            drawn.intersection(self.marks.of(played.id))
+        };
+        match figure {
+            Figure::Line => played
+                .card
+                .rows()
+                .iter()
+                .any(|row| row.is_subset_of(completed)),
+            Figure::Bingo => played.card.numbers().is_subset_of(completed),
+        }
+    }
+
+    fn owned_virtual_card(
+        &self,
+        player: PlayerId,
+        id: CardId,
+        physical_error: SessionError,
+    ) -> Result<&PlayedCard, SessionError> {
+        let played = self
+            .cards
+            .get(&id)
+            .filter(|played| played.holder == player)
+            .ok_or(SessionError::CardNotOwned(id))?;
+        if played.origin.is_physical() {
+            return Err(physical_error);
+        }
+        Ok(played)
+    }
+
+    fn played(&self, id: CardId) -> Result<&PlayedCard, SessionError> {
+        self.cards.get(&id).ok_or(SessionError::UnknownCard(id))
+    }
+
+    fn ensure_phase(&self, expected: GamePhase) -> Result<(), SessionError> {
+        if self.phase == expected {
+            Ok(())
+        } else {
+            Err(SessionError::InvalidSessionState)
+        }
+    }
+
+    fn ensure_in_play(&self) -> Result<(), SessionError> {
+        if self.is_in_play() {
+            Ok(())
+        } else {
+            Err(SessionError::InvalidSessionState)
+        }
+    }
+}
