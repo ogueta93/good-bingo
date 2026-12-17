@@ -2,16 +2,15 @@
   import { m } from '../../../../paraglide/messages';
   import { isDrumEmpty, TOTAL_BALLS } from '../../../../domain/host-controls';
   import ActionButton from '../../../components/ActionButton.svelte';
-  import BallEntrance from '../../../components/BallEntrance.svelte';
   import Button from '../../../components/Button.svelte';
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';
-  import Drum from '../../../components/Drum.svelte';
   import HudCounter from '../../../components/HudCounter.svelte';
   import NumberBoard from '../../../components/NumberBoard.svelte';
   import Panel from '../../../components/Panel.svelte';
   import { formatMoney } from '../../../i18n/format';
   import { locale } from '../../../i18n/locale.svelte';
-  import { phaseName } from '../figure-names';
+  import { phaseName } from '../../shared/figure-names';
+  import DrawStage from '../../shared/DrawStage.svelte';
   import { host } from '../host-context';
   import Arbitration from './Arbitration.svelte';
   import AutoDrawControls from './AutoDrawControls.svelte';
@@ -21,7 +20,6 @@
   const context = host();
   const view = $derived(context.view);
   const game = $derived(view.public.game);
-  const last = $derived(game.drawn.at(-1));
   const playingCards = $derived(
     view.public.players.filter((player) => !player.resting).reduce((total, player) => total + player.cards, 0),
   );
@@ -41,31 +39,22 @@
   </div>
 
   {#if game.phase === 'drawing' || game.phase === 'paused'}
-    <div class="draw">
-      <div class="drum">
-        <span class="small-drum"><Drum size="small" spinning={drawing} /></span>
-        <span class="large-drum"><Drum /></span>
-        {#if last !== undefined}
-          <BallEntrance number={last} />
+    <DrawStage drawn={game.drawn} busy={drawing}>
+      {#if isDrumEmpty(view)}
+        <p class="notice">{m.drum_empty_notice()}</p>
+      {/if}
+      <div class="buttons">
+        {#if context.can('drawBall')}
+          <ActionButton icon="sym_ball_blank" bind:busy={drawing} action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
+        {/if}
+        {#if context.can('pause')}
+          <ActionButton variant="secondary" action={() => context.commands.pause()}>{m.pause_button()}</ActionButton>
+        {/if}
+        {#if context.can('resume')}
+          <ActionButton action={() => context.commands.resume()}>{m.resume_button()}</ActionButton>
         {/if}
       </div>
-      <div class="draw-info">
-        {#if isDrumEmpty(view)}
-          <p class="notice">{m.drum_empty_notice()}</p>
-        {/if}
-        <div class="buttons">
-          {#if context.can('drawBall')}
-            <ActionButton icon="sym_ball_blank" bind:busy={drawing} action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
-          {/if}
-          {#if context.can('pause')}
-            <ActionButton variant="secondary" action={() => context.commands.pause()}>{m.pause_button()}</ActionButton>
-          {/if}
-          {#if context.can('resume')}
-            <ActionButton action={() => context.commands.resume()}>{m.resume_button()}</ActionButton>
-          {/if}
-        </div>
-      </div>
-    </div>
+    </DrawStage>
   {/if}
 
   {#if context.can('startDrawing')}
@@ -139,40 +128,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-  }
-
-  .drum {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .large-drum {
-    display: none;
-  }
-
-  @media (min-width: 48rem) and (min-height: 40rem) {
-    .small-drum {
-      display: none;
-    }
-
-    .large-drum {
-      display: contents;
-    }
-  }
-
-  .draw {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-4);
-  }
-
-  .draw-info {
-    display: grid;
-    flex: 1;
-    gap: var(--space-3);
-    min-width: 12rem;
   }
 
   .notice {

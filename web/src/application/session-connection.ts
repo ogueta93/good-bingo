@@ -56,6 +56,7 @@ export class SessionConnection {
   private retry: TimerHandle | null = null;
   private nextRequestId = 1;
   private stopListening: (() => void) | null = null;
+  private leaving = false;
 
   constructor(
     readonly access: StoredAccess,
@@ -93,6 +94,27 @@ export class SessionConnection {
   leave(): void {
     this.deps.accesses.remove(this.access.gameCode, this.access.role);
     this.end('left');
+  }
+
+  async leaveSession(command: Command): Promise<void> {
+    this.leaving = true;
+    try {
+      await this.send(command);
+    } catch (error) {
+      if (this.hasLeft()) {
+        return;
+      }
+      this.leaving = false;
+      throw error;
+    }
+    if (!this.hasLeft()) {
+      this.leave();
+    }
+  }
+
+  private hasLeft(): boolean {
+    const status = this.statusStore.current;
+    return status.kind === 'ended' && status.reason === 'left';
   }
 
   dispose(): void {
@@ -154,7 +176,7 @@ export class SessionConnection {
           this.settle(message.requestId, serverFailure(message.code));
         } else if (LOST_ACCESS_CODES.has(message.code)) {
           this.deps.accesses.remove(this.access.gameCode, this.access.role);
-          this.end('lostAccess');
+          this.end(this.leaving ? 'left' : 'lostAccess');
         } else if (message.code === 'unsupported_version') {
           this.end('outdated');
         } else {

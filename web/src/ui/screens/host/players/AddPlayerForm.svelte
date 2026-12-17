@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from '../../../../paraglide/messages';
-  import { isValidNickname, MAX_NICKNAME_LENGTH } from '../../../../domain/host-inputs';
+  import { isValidNickname, MAX_NICKNAME_LENGTH } from '../../../../domain/nickname';
   import Button from '../../../components/Button.svelte';
   import ErrorMessage from '../../../components/ErrorMessage.svelte';
   import Panel from '../../../components/Panel.svelte';

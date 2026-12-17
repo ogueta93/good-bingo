@@ -121,6 +121,38 @@ describe('CardGrid', () => {
     expect(container.querySelectorAll('.problem')).toHaveLength(4);
     expect(screen.getByRole('img').getAttribute('aria-label')).toContain(m.card_drawn_count({ count: 2 }));
   });
+
+  it('turns numbers into buttons that report the mark', async () => {
+    const user = userEvent.setup();
+    const onnumber = vi.fn();
+    render(CardGrid, { layout, label: 'Card 61', marks: [25], onnumber });
+    expect(screen.getByRole('group', { name: 'Card 61' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(15);
+    expect(screen.getByRole('button', { name: m.card_cell_marked({ number: 25 }) })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: m.card_cell({ number: 41 }) }));
+    expect(onnumber).toHaveBeenCalledWith(41);
+  });
+
+  it('is a single tab stop moved with the arrow keys', async () => {
+    const user = userEvent.setup();
+    render(CardGrid, { layout, label: 'Card 61', onnumber: () => {} });
+    const cell = (number: number) => screen.getByRole('button', { name: m.card_cell({ number }) });
+    expect(screen.getAllByRole('button').filter((button) => button.tabIndex === 0)).toEqual([cell(3)]);
+
+    await user.tab();
+    expect(cell(3)).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(cell(25)).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(cell(12)).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(cell(7)).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(cell(90)).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(cell(3)).toHaveFocus();
+    expect(screen.getAllByRole('button').filter((button) => button.tabIndex === 0)).toEqual([cell(3)]);
+  });
 });
 
 describe('QrCode', () => {

@@ -345,5 +345,167 @@
   "regenerate_host_code_confirm_text": "The current code stops working and every other host controller is disconnected. This device keeps its access.",
   "claim_recorded": "Claim recorded. Review it in Game.",
   "claim_invalid_line": "Invalid claim: this card has no line with the balls drawn.",
-  "claim_invalid_bingo": "Invalid claim: this card has no bingo with the balls drawn."
+  "claim_invalid_bingo": "Invalid claim: this card has no bingo with the balls drawn.",
+  "player_sections_label": "Player sections",
+  "player_tab_game": "Game",
+  "player_tab_results": "Results",
+  "player_tab_me": "Me",
+  "card_cell": "{number}",
+  "card_cell_marked": "{number}, marked",
+  "player_card_label": "Card {card}",
+  "card_series": "Series {series}",
+  "hud_owed": "You owe",
+  "player_price": "Card price: {price}",
+  "my_cards_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Your card (1)",
+        "countPlural=other": "Your cards ({count})"
+      }
+    }
+  ],
+  "player_no_cards": "You have no cards yet. Ask for random ones or choose them.",
+  "quick_pick_label": "How many at random?",
+  "quick_pick_button": "Give me random cards",
+  "choose_cards_button": "Choose cards",
+  "card_limit_reached": "You already have the maximum of 24 cards.",
+  "no_cards_available": "No cards are left. The host can add more series.",
+  "release_card_button": "Release",
+  "release_card_title": "Release card {card}?",
+  "release_card_text": "It will be free and any player will be able to take it.",
+  "paper_card_label": "On paper: the host follows it",
+  "resting_notice": "You are resting this game: your cards are kept, but they don't play and you don't pay.",
+  "card_not_playing": "Not playing",
+  "catalogue_title": "Available cards",
+  "back_to_my_cards": "Back to my cards",
+  "filter_favourites": "Favourite numbers",
+  "filter_favourites_hint": "Tap the numbers you like.",
+  "filter_favourite_number": "Favourite {number}",
+  "filter_order": "Order by",
+  "order_none": "Card number",
+  "order_even": "Most even",
+  "order_odd": "Most odd",
+  "order_digits": "Last digits",
+  "filter_digits": "Ending in",
+  "filter_digit": "Ending in {digit}",
+  "filter_series": "Series",
+  "series_all": "All",
+  "filter_clear": "Clear filters",
+  "cards_matching": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 card",
+        "countPlural=other": "{count} cards"
+      }
+    }
+  ],
+  "favourites_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 favourite",
+        "countPlural=other": "{count} favourites"
+      }
+    }
+  ],
+  "even_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 even",
+        "countPlural=other": "{count} even"
+      }
+    }
+  ],
+  "odd_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 odd",
+        "countPlural=other": "{count} odd"
+      }
+    }
+  ],
+  "digits_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 with that ending",
+        "countPlural=other": "{count} with that ending"
+      }
+    }
+  ],
+  "no_card_matches": "No card matches the filters.",
+  "show_more": "Show more",
+  "reserve_button": "Take it",
+  "not_drawn_yet": "{number} hasn't come out yet.",
+  "paused_notice": "Game paused: the host is reviewing claims.",
+  "not_playing_notice": "You are not playing this game. You can follow the draw.",
+  "claim_line_button": "Line!",
+  "claim_bingo_button": "Bingo!",
+  "claim_state_pending": "{figure}: waiting for the host",
+  "claim_state_rejected": "{figure}: claim not valid",
+  "claim_state_discarded": "{figure}: valid, but someone claimed first",
+  "claim_state_won": "{figure}: winner!",
+  "you_won_line": "You won the line!",
+  "you_won_bingo": "You won bingo!",
+  "others_won_line": "Line goes to {winners}",
+  "others_won_bingo": "Bingo goes to {winners}",
+  "winner_entry": "{nickname} (card {card})",
+  "jump_to_card": "Go to card",
+  "my_balance_title": "Your balance",
+  "balance_net": "Net",
+  "your_prize": "{label} (you)",
+  "me_title": "Your name",
+  "resting_title": "Resting",
+  "rest_me_button": "Rest next game",
+  "stop_rest_me_button": "Play again",
+  "rest_only_selection": "It can only be changed while cards are being chosen.",
+  "leave_title": "Leave",
+  "leave_device_hint": "This phone forgets the game, but you stay a player and can come back.",
+  "leave_session_button": "Leave the game",
+  "leave_session_hint": "You leave for good: your digital cards become free.",
+  "leave_session_title": "Leave the game for good?",
+  "leave_session_text": "Your digital cards will become free and you cannot come back with this access.",
+  "leave_session_unavailable": "You can only leave the game while no game is being drawn.",
+  "balance_spent": "Spent",
+  "balance_won": "Won"
 }

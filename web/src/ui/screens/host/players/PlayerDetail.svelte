@@ -3,7 +3,7 @@
   import { m } from '../../../../paraglide/messages';
   import type { PlayerSummary } from '../../../../lib/protocol/PlayerSummary';
   import { amountOwedCents, heldCardsOf } from '../../../../domain/host-selectors';
-  import { isValidNickname, MAX_NICKNAME_LENGTH } from '../../../../domain/host-inputs';
+  import { isValidNickname, MAX_NICKNAME_LENGTH } from '../../../../domain/nickname';
   import ActionButton from '../../../components/ActionButton.svelte';
   import Button from '../../../components/Button.svelte';
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';

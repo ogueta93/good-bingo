@@ -3,6 +3,7 @@ import type { SessionApi } from '../../src/application/ports';
 import { SessionConnection } from '../../src/application/session-connection';
 import { SessionEntry } from '../../src/application/session-entry';
 import { HostCommands } from '../../src/application/host-commands';
+import { PlayerCommands } from '../../src/application/player-commands';
 import type { StoredAccess } from '../../src/domain/access';
 import type { JoinRequest } from '../../src/lib/protocol/JoinRequest';
 import type { CreateSessionRequest } from '../../src/lib/protocol/CreateSessionRequest';
@@ -63,6 +64,7 @@ export function renderApp(route: Route, stored: StoredAccess[] = [], prepare: (a
         return connection;
       },
       hostCommands: (sender) => new HostCommands(sender),
+      playerCommands: (sender, player) => new PlayerCommands(sender, player),
     }),
   });
   return { ...view, api, accesses, transport, timer, connections };

@@ -2,12 +2,11 @@ import type { Command } from '../lib/protocol/Command';
 import type { Figure } from '../lib/protocol/Figure';
 import {
   areValidSettings,
-  cleanNickname,
   isValidAutoDrawInterval,
-  isValidNickname,
   isValidSeriesCount,
   type PrizeSettings,
 } from '../domain/host-inputs';
+import { cleanNickname, isValidNickname } from '../domain/nickname';
 import { draftPaperCard, isRegistrable, type TypedRows } from '../domain/paper-card';
 import { InvalidInputError } from './failure';
 

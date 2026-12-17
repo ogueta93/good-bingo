@@ -4,8 +4,9 @@
   import ActionButton from '../../components/ActionButton.svelte';
   import Button from '../../components/Button.svelte';
   import KitFrame from '../../components/KitFrame.svelte';
-  import { figureName } from './figure-names';
-  import { host, nicknameOf } from './host-context';
+  import { figureName } from '../shared/figure-names';
+  import { host } from './host-context';
+  import { nicknameOf } from '../../../domain/nickname';
 
   interface Props {
     onreview: () => void;

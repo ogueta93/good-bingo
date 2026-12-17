@@ -345,5 +345,167 @@
   "regenerate_host_code_confirm_text": "El código actual dejará de funcionar y los demás mandos de anfitrión se desconectarán. Este dispositivo sigue con acceso.",
   "claim_recorded": "Canto anotado. Revísalo en Partida.",
   "claim_invalid_line": "Canto no válido: este cartón no tiene línea con las bolas que han salido.",
-  "claim_invalid_bingo": "Canto no válido: este cartón no tiene bingo con las bolas que han salido."
+  "claim_invalid_bingo": "Canto no válido: este cartón no tiene bingo con las bolas que han salido.",
+  "player_sections_label": "Secciones del jugador",
+  "player_tab_game": "Partida",
+  "player_tab_results": "Resultados",
+  "player_tab_me": "Yo",
+  "card_cell": "{number}",
+  "card_cell_marked": "{number}, marcado",
+  "player_card_label": "Cartón nº {card}",
+  "card_series": "Serie {series}",
+  "hud_owed": "Debes",
+  "player_price": "Precio del cartón: {price}",
+  "my_cards_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Tu cartón (1)",
+        "countPlural=other": "Tus cartones ({count})"
+      }
+    }
+  ],
+  "player_no_cards": "Aún no tienes cartones. Pide unos al azar o elígelos.",
+  "quick_pick_label": "¿Cuántos al azar?",
+  "quick_pick_button": "Dame cartones al azar",
+  "choose_cards_button": "Elegir cartones",
+  "card_limit_reached": "Ya tienes el máximo de 24 cartones.",
+  "no_cards_available": "No quedan cartones libres. El anfitrión puede añadir más series.",
+  "release_card_button": "Soltar",
+  "release_card_title": "¿Soltar el cartón nº {card}?",
+  "release_card_text": "Quedará libre y cualquier jugador podrá quedárselo.",
+  "paper_card_label": "En papel: lo sigue el anfitrión",
+  "resting_notice": "Descansas esta partida: tus cartones se guardan, pero no juegan y no pagas.",
+  "card_not_playing": "No juega",
+  "catalogue_title": "Cartones libres",
+  "back_to_my_cards": "Volver a mis cartones",
+  "filter_favourites": "Números favoritos",
+  "filter_favourites_hint": "Toca los números que te gustan.",
+  "filter_favourite_number": "Favorito {number}",
+  "filter_order": "Ordenar por",
+  "order_none": "Número de cartón",
+  "order_even": "Más pares",
+  "order_odd": "Más impares",
+  "order_digits": "Terminaciones",
+  "filter_digits": "Terminados en",
+  "filter_digit": "Terminados en {digit}",
+  "filter_series": "Serie",
+  "series_all": "Todas",
+  "filter_clear": "Quitar filtros",
+  "cards_matching": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 cartón",
+        "countPlural=other": "{count} cartones"
+      }
+    }
+  ],
+  "favourites_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 favorito",
+        "countPlural=other": "{count} favoritos"
+      }
+    }
+  ],
+  "even_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 par",
+        "countPlural=other": "{count} pares"
+      }
+    }
+  ],
+  "odd_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 impar",
+        "countPlural=other": "{count} impares"
+      }
+    }
+  ],
+  "digits_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 con esa terminación",
+        "countPlural=other": "{count} con esa terminación"
+      }
+    }
+  ],
+  "no_card_matches": "Ningún cartón coincide con los filtros.",
+  "show_more": "Ver más",
+  "reserve_button": "Me lo quedo",
+  "not_drawn_yet": "El {number} aún no ha salido.",
+  "paused_notice": "Partida en pausa: el anfitrión está revisando cantos.",
+  "not_playing_notice": "No juegas esta partida. Puedes seguir el sorteo.",
+  "claim_line_button": "¡Línea!",
+  "claim_bingo_button": "¡Bingo!",
+  "claim_state_pending": "{figure}: esperando al anfitrión",
+  "claim_state_rejected": "{figure}: canto no válido",
+  "claim_state_discarded": "{figure}: válido, pero otro cantó antes",
+  "claim_state_won": "{figure}: ¡premio!",
+  "you_won_line": "¡Has ganado la línea!",
+  "you_won_bingo": "¡Has ganado el bingo!",
+  "others_won_line": "Línea para {winners}",
+  "others_won_bingo": "Bingo para {winners}",
+  "winner_entry": "{nickname} (cartón nº {card})",
+  "jump_to_card": "Ir al cartón",
+  "my_balance_title": "Tu saldo",
+  "balance_net": "Neto",
+  "your_prize": "{label} (tú)",
+  "me_title": "Tu nombre",
+  "resting_title": "Descansar",
+  "rest_me_button": "Descansar la próxima partida",
+  "stop_rest_me_button": "Volver a jugar",
+  "rest_only_selection": "Solo se puede cambiar mientras se eligen cartones.",
+  "leave_title": "Salir",
+  "leave_device_hint": "Este móvil olvida la partida, pero sigues siendo jugador y puedes volver.",
+  "leave_session_button": "Dejar la partida",
+  "leave_session_hint": "Te vas para siempre: tus cartones digitales quedan libres.",
+  "leave_session_title": "¿Dejar la partida para siempre?",
+  "leave_session_text": "Tus cartones digitales quedarán libres y no podrás volver con este acceso.",
+  "leave_session_unavailable": "Solo puedes dejar la partida cuando no se está sorteando.",
+  "balance_spent": "Gastado",
+  "balance_won": "Ganado"
 }
