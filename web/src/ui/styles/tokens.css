@@ -1,0 +1,58 @@
+:root {
+  --ink-900: #181425;
+  --ink-800: #262b44;
+  --ink-700: #3a4466;
+  --ink-600: #5a6988;
+  --ink-400: #8b9bb4;
+  --ink-200: #c0cbdc;
+  --ink-000: #ffffff;
+  --gold-500: #feae34;
+  --gold-300: #fee761;
+  --orange-500: #f77622;
+  --red-700: #a22633;
+  --red-500: #e43b44;
+  --green-500: #63c74d;
+  --green-700: #3e8948;
+  --blue-700: #124e89;
+  --blue-500: #0099db;
+  --cyan-300: #2ce8f5;
+  --sand-200: #ead4aa;
+
+  --surface-page: var(--ink-900);
+  --surface-panel: var(--ink-800);
+  --surface-field: var(--ink-900);
+  --border-subtle: var(--ink-700);
+  --border-strong: var(--ink-600);
+  --text-strong: var(--ink-000);
+  --text-normal: var(--ink-200);
+  --text-muted: var(--ink-400);
+  --accent: var(--gold-500);
+  --on-accent: var(--ink-900);
+  --danger: var(--red-700);
+  --on-danger: var(--ink-000);
+  --danger-text: #f6757a;
+  --success: var(--green-500);
+  --warning: var(--gold-300);
+  --focus-ring: var(--cyan-300);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --border-width: 2px;
+  --touch-target: 44px;
+
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-xxl: 2.5rem;
+}

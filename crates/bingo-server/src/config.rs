@@ -82,7 +82,7 @@ where
 }
 
 fn origins(lookup: &impl Fn(&str) -> Option<String>) -> Result<Vec<String>, ConfigError> {
-    let raw = lookup("ALLOWED_ORIGINS").unwrap_or_else(|| "http://localhost:5173".into());
+    let raw = lookup("ALLOWED_ORIGINS").unwrap_or_else(|| "http://localhost:7069".into());
     let origins: Vec<String> = raw
         .split(',')
         .map(|origin| origin.trim().trim_end_matches('/').to_owned())

@@ -39,8 +39,7 @@ impl AutoDraw {
         drum_empty: bool,
         ball_drawn: bool,
         now: Timestamp,
-    ) -> bool {
-        let before = *self;
+    ) {
         match (self.interval_seconds, phase) {
             (None, _) => self.next_draw_at = None,
             (Some(_), GamePhase::CardSelection | GamePhase::Finished) => *self = Self::default(),
@@ -52,7 +51,6 @@ impl AutoDraw {
                 }
             }
         }
-        *self != before
     }
 
     pub fn view(self) -> AutoDrawView {

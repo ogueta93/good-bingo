@@ -99,6 +99,19 @@ fn a_link_code_binds_a_phone_to_a_device_less_player() {
 }
 
 #[test]
+fn linking_a_player_reaches_everyone() {
+    let mut table = Table::new();
+    let carmen = add_player(&mut table, "Carmen");
+    let code = link_code(&mut table, carmen);
+    let (_, applied) = table.link(&code).unwrap();
+    let expected = vec![Event::PlayerLinked {
+        player: carmen.value(),
+    }];
+    assert_eq!(seen_by(&applied, Role::Display), expected);
+    assert_eq!(seen_by(&applied, Role::Host), expected);
+}
+
+#[test]
 fn link_codes_are_single_use() {
     let mut table = Table::new();
     let carmen = add_player(&mut table, "Carmen");

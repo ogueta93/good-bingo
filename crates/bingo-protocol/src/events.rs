@@ -104,6 +104,9 @@ pub enum Event {
     LinkCodeGenerated {
         link: LinkCodeView,
     },
+    PlayerLinked {
+        player: u32,
+    },
     LateCardAdded {
         card: u32,
         prize_pool_cents: u32,

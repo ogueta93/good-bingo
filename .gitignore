@@ -26,3 +26,8 @@ rustc-ice-*.txt
 # Licensed third-party assets (redistribution not allowed)
 lottery-keno-kit-32-pro/
 lottery-keno-kit-32-pro.zip
+
+# Web
+web/node_modules/
+web/dist/
+web/project.inlang/cache/
