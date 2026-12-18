@@ -28,9 +28,6 @@ export class PlayerCommands {
   }
 
   async toggle(plan: MarkingPlan): Promise<void> {
-    if (plan.kind === 'notDrawn') {
-      throw new InvalidInputError();
-    }
     const { kind: type, number } = plan;
     await Promise.all(plan.cards.map((card) => this.sender.send({ type, card, number })));
   }

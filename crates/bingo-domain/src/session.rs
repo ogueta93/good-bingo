@@ -359,6 +359,15 @@ impl Session {
         self.submit_claim(Claimant::Host, card, figure)
     }
 
+    pub fn reject_claim(&mut self, id: ClaimId) -> Result<CommandOutcome<Claim>, SessionError> {
+        self.ensure_open()?;
+        let claim = self.game.reject_claim(id)?;
+        Ok(CommandOutcome::new(
+            claim.clone(),
+            vec![SessionEvent::ClaimRejected { claim }],
+        ))
+    }
+
     pub fn resolve(
         &mut self,
         figure: Figure,

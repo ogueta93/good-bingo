@@ -52,7 +52,6 @@ describe('player commands', () => {
     ['a fraction of a card', (c: PlayerCommands) => c.quickPick(1.5, 5)],
     ['an empty nickname', (c: PlayerCommands) => c.rename('  ')],
     ['a nickname of 21 characters', (c: PlayerCommands) => c.rename('x'.repeat(21))],
-    ['an undrawn number', (c: PlayerCommands) => c.toggle({ kind: 'notDrawn' })],
   ])('rejects %s without sending anything', async (_, action) => {
     const { sender, commands } = setup();
     await expect(action(commands)).rejects.toBeInstanceOf(InvalidInputError);

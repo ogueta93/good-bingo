@@ -48,9 +48,9 @@ describe('host selectors', () => {
       game: {
         phase: 'paused',
         claims: [
-          { id: 1, card: 11, player: 1, figure: 'line', position: 9, status: 'pending' },
-          { id: 2, card: 61, player: 2, figure: 'bingo', position: 9, status: 'pending' },
-          { id: 3, card: 61, player: 2, figure: 'line', position: 8, status: 'rejected' },
+          { id: 1, card: 11, player: 1, figure: 'line', position: 9, status: 'pending', correct: true },
+          { id: 2, card: 61, player: 2, figure: 'bingo', position: 9, status: 'pending', correct: true },
+          { id: 3, card: 61, player: 2, figure: 'line', position: 8, status: 'rejected', correct: false },
         ],
       },
     });

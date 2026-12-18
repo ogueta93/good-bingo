@@ -16,13 +16,9 @@ impl Marks {
         id: CardId,
         card: &Card,
         number: BallNumber,
-        drawn: NumberSet,
     ) -> Result<(), SessionError> {
         if !card.contains(number) {
             return Err(SessionError::NumberNotOnCard);
-        }
-        if !drawn.contains(number) {
-            return Err(SessionError::NumberNotDrawn);
         }
         self.by_card.entry(id).or_default().insert(number);
         Ok(())

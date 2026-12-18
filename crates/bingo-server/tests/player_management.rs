@@ -279,6 +279,27 @@ async fn a_late_paper_player_and_a_corrected_game_survive_a_restart() {
             .await;
         drawn.insert(number);
     };
+    host.command(Command::Claim {
+        card: winner.card.id,
+        figure: Figure::Line,
+    })
+    .await;
+    let line = host
+        .expect_event(|event| match event {
+            Event::SuggestedWinners {
+                figure: Figure::Line,
+                claims,
+            } => Some(claims),
+            _ => None,
+        })
+        .await;
+    host.command(Command::Pause).await;
+    host.command(Command::Resolve {
+        figure: Figure::Line,
+        claims: line,
+    })
+    .await;
+    host.command(Command::Resume).await;
     if winner.card.on_paper {
         host.command(Command::Claim {
             card: winner.card.id,

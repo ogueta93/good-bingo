@@ -171,6 +171,10 @@ fn bingo_can_be_resolved_after_the_drum_is_empty() {
         session.draw(&mut random).unwrap();
     }
     mark_drawn_numbers(&mut session, card);
+    let line = session.claim(player, card, Figure::Line).unwrap().value;
+    session.pause().unwrap();
+    session.resolve(Figure::Line, &[line.id]).unwrap();
+    session.resume().unwrap();
     let claim = session.claim(player, card, Figure::Bingo).unwrap().value;
 
     session.pause().unwrap();

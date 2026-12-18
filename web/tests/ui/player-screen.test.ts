@@ -54,9 +54,19 @@ const cell = (cardId: number, number: number) =>
 const FREE = [freeCard(31, CARD_A_ROWS, 1), freeCard(32, CARD_B_ROWS, 2), freeCard(33, CARD_A_ROWS, 2)];
 const DRAWING = { phase: 'drawing' as const, drawn: [23, 2, 4] };
 
-function claim(id: number, cardId: number, player: number, figure: ClaimView['figure'], status: ClaimView['status']): ClaimView {
-  return { id, card: cardId, player, figure, position: 3, status };
+function claim(
+  id: number,
+  cardId: number,
+  player: number,
+  figure: ClaimView['figure'],
+  status: ClaimView['status'],
+  correct = true,
+): ClaimView {
+  return { id, card: cardId, player, figure, position: 3, status, correct };
 }
+
+const numbers = (rows: readonly (readonly (number | null)[])[]) =>
+  rows.flat().filter((number): number is number => number !== null);
 
 describe('player screen during card selection', () => {
   it('shows the cards held and the amount owed', async () => {
@@ -65,7 +75,7 @@ describe('player screen during card selection', () => {
     expect(hud(m.hud_owed())).toBe(money(200));
     expect(screen.getByRole('heading', { name: m.my_cards_title({ count: 2 }) })).toBeInTheDocument();
     expect(card(21)).toBeInTheDocument();
-    expect(within(card(21)).queryByRole('button', { name: m.claim_line_button() })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.claim_offer_line({ card: 21 }) })).not.toBeInTheDocument();
   });
 
   it('asks for random cards', async () => {
@@ -200,12 +210,12 @@ describe('player screen during the drawing', () => {
     ]);
   });
 
-  it('refuses a number that has not come out', async () => {
+  it('marks a number that has not come out without any warning', async () => {
     const user = userEvent.setup();
     const app = await playerApp(playerView({ game: DRAWING }));
     await user.click(cell(21, 45));
-    expect(commandsOf(app)).toEqual([]);
-    expect(within(card(21)).getByText(m.not_drawn_yet({ number: 45 }))).toBeInTheDocument();
+    expect(commandsOf(app)).toEqual([{ type: 'mark', card: 21, number: 45 }]);
+    expect(within(card(21)).queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('does not point out drawn numbers', async () => {
@@ -213,21 +223,39 @@ describe('player screen during the drawing', () => {
     expect(card(21).querySelectorAll('.drawn')).toHaveLength(0);
   });
 
-  it('claims a figure for a card and shows it as waiting', async () => {
+  it('offers no claim for drawn but unmarked rows', async () => {
+    await playerApp(playerView({ game: { ...DRAWING, drawn: numbers(CARD_B_ROWS) } }));
+    expect(screen.queryByRole('button', { name: m.claim_offer_line({ card: 22 }) })).not.toBeInTheDocument();
+  });
+
+  it('floats the line claim when the marks complete a row, even if it is wrong, and hides it while waiting', async () => {
     const user = userEvent.setup();
-    const app = await playerApp(playerView({ game: DRAWING }));
-    await user.click(within(card(22)).getByRole('button', { name: m.claim_line_button() }));
+    const ownCards = [ownCard(21, CARD_A_ROWS), ownCard(22, CARD_B_ROWS, { marks: numbers([CARD_B_ROWS[0]!]) })];
+    const app = await playerApp(playerView({ game: DRAWING, ownCards }));
+    await user.click(button(m.claim_offer_line({ card: 22 })));
     expect(commandsOf(app)).toEqual([{ type: 'claim', card: 22, figure: 'line' }]);
 
     await acceptAll(app);
-    await update(app, playerView({ game: { ...DRAWING, claims: [claim(1, 22, ANA.id, 'line', 'pending')] } }));
+    await update(
+      app,
+      playerView({ game: { ...DRAWING, claims: [claim(1, 22, ANA.id, 'line', 'pending', false)] }, ownCards }),
+    );
     expect(within(card(22)).getByText(m.claim_state_pending({ figure: m.figure_line() }))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.claim_offer_line({ card: 22 }) })).not.toBeInTheDocument();
   });
 
   it('offers only bingo once the line is resolved', async () => {
-    await playerApp(playerView({ game: { ...DRAWING, lineOpen: false } }));
-    expect(within(card(21)).queryByRole('button', { name: m.claim_line_button() })).not.toBeInTheDocument();
-    expect(within(card(21)).getByRole('button', { name: m.claim_bingo_button() })).toBeInTheDocument();
+    const ownCards = [ownCard(21, CARD_A_ROWS, { marks: numbers(CARD_A_ROWS) })];
+    await playerApp(playerView({ game: { ...DRAWING, lineOpen: false }, ownCards }));
+    expect(screen.queryByRole('button', { name: m.claim_offer_line({ card: 21 }) })).not.toBeInTheDocument();
+    expect(button(m.claim_offer_bingo({ card: 21 }))).toBeInTheDocument();
+  });
+
+  it('offers only the line for a full card while the line is open', async () => {
+    const ownCards = [ownCard(21, CARD_A_ROWS, { marks: numbers(CARD_A_ROWS) })];
+    await playerApp(playerView({ game: DRAWING, ownCards }));
+    expect(button(m.claim_offer_line({ card: 21 }))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.claim_offer_bingo({ card: 21 }) })).not.toBeInTheDocument();
   });
 
   it('shows rejected and late claims on their cards', async () => {

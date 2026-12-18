@@ -45,6 +45,9 @@ pub enum SessionEvent {
     ClaimSubmitted {
         claim: Claim,
     },
+    ClaimRejected {
+        claim: Claim,
+    },
     FigureResolved {
         figure: Figure,
         winners: Vec<Claim>,

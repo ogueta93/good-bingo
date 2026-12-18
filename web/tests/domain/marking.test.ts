@@ -29,8 +29,8 @@ describe('marking plans', () => {
     expect(markingPlan(view, 22, 23)).toEqual({ kind: 'mark', number: 23, cards: [22] });
   });
 
-  it('refuses a number that has not been drawn', () => {
-    expect(markingPlan(playerView(DRAWN), 21, 45)).toEqual({ kind: 'notDrawn' });
+  it('marks a number that has not been drawn', () => {
+    expect(markingPlan(playerView(DRAWN), 21, 45)).toEqual({ kind: 'mark', number: 45, cards: [21] });
   });
 
   it('leaves paper cards out', () => {

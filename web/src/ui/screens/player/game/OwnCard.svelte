@@ -51,7 +51,7 @@
 
   {#if claims.length > 0}
     <ul class="claims">
-      {#each claims as claim (claim.figure + claim.status)}
+      {#each claims as claim (claim.id)}
         <li><StatusBadge tone={TONES[claim.status]} label={LABELS[claim.status](figureName(claim.figure))} /></li>
       {/each}
     </ul>

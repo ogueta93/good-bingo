@@ -159,7 +159,7 @@ impl Game {
         self.ensure_in_play()?;
         let played = self.owned_digital_card(player, id, SessionError::PhysicalCardNotMarkable)?;
         let card = played.card.clone();
-        self.marks.mark(id, &card, number, self.drum.drawn())
+        self.marks.mark(id, &card, number)
     }
 
     pub fn unmark(
@@ -185,6 +185,7 @@ impl Game {
         figure: Figure,
     ) -> Result<Claim, SessionError> {
         self.ensure_in_play()?;
+        self.claims.ensure_claimable(figure)?;
         let played = match claimant {
             Claimant::Player(player) => {
                 self.owned_digital_card(player, id, SessionError::HostOnlyClaim)?
@@ -192,9 +193,14 @@ impl Game {
             Claimant::Host => self.played(id)?,
         };
         let holder = played.holder;
-        let valid = self.is_figure_complete(played, figure);
+        let correct = figure_complete(&played.card, figure, self.drum.drawn());
         self.claims
-            .submit(id, holder, figure, self.drum.position(), valid)
+            .submit(id, holder, figure, self.drum.position(), correct)
+    }
+
+    pub fn reject_claim(&mut self, id: ClaimId) -> Result<Claim, SessionError> {
+        self.ensure_in_play()?;
+        self.claims.reject(id)
     }
 
     pub fn suggested_winners(&self, figure: Figure) -> Vec<ClaimId> {
@@ -322,16 +328,6 @@ impl Game {
                 }
             })
             .collect()
-    }
-
-    fn is_figure_complete(&self, played: &PlayedCard, figure: Figure) -> bool {
-        let drawn = self.drum.drawn();
-        let completed = if played.on_paper {
-            drawn
-        } else {
-            drawn.intersection(self.marks.of(played.id))
-        };
-        figure_complete(&played.card, figure, completed)
     }
 
     fn owned_digital_card(

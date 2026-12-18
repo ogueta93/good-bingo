@@ -37,12 +37,13 @@ pub struct Claim {
     pub player: PlayerId,
     pub figure: Figure,
     pub position: DrawPosition,
+    pub correct: bool,
     pub status: ClaimStatus,
 }
 
 impl Claim {
-    pub fn is_valid(&self) -> bool {
-        self.status != ClaimStatus::Rejected
+    fn is_pending(&self) -> bool {
+        self.status == ClaimStatus::Pending
     }
 }
 
@@ -81,29 +82,44 @@ impl ClaimBook {
         player: PlayerId,
         figure: Figure,
         position: DrawPosition,
-        valid: bool,
+        correct: bool,
     ) -> Result<Claim, SessionError> {
-        if !self.is_open(figure) {
-            return Err(SessionError::FigureClosed);
-        }
+        self.ensure_claimable(figure)?;
         let claim = Claim {
             id: ClaimId::new(self.claims.len() as u32 + 1),
             card,
             player,
             figure,
             position,
-            status: if valid {
-                ClaimStatus::Pending
-            } else {
-                ClaimStatus::Rejected
-            },
+            correct,
+            status: ClaimStatus::Pending,
         };
         self.claims.push(claim.clone());
         Ok(claim)
     }
 
+    pub fn ensure_claimable(&self, figure: Figure) -> Result<(), SessionError> {
+        if !self.is_open(figure) {
+            return Err(SessionError::FigureClosed);
+        }
+        if figure == Figure::Bingo && self.line_open {
+            return Err(SessionError::LineStillOpen);
+        }
+        Ok(())
+    }
+
+    pub fn reject(&mut self, id: ClaimId) -> Result<Claim, SessionError> {
+        let claim = self
+            .claims
+            .iter_mut()
+            .find(|claim| claim.id == id && claim.is_pending())
+            .ok_or(SessionError::InvalidClaim)?;
+        claim.status = ClaimStatus::Rejected;
+        Ok(claim.clone())
+    }
+
     pub fn suggested_winners(&self, figure: Figure) -> Vec<ClaimId> {
-        let pending: Vec<&Claim> = self.pending(figure).collect();
+        let pending: Vec<&Claim> = self.pending(figure).filter(|claim| claim.correct).collect();
         let Some(earliest) = pending.iter().map(|claim| claim.position).min() else {
             return Vec::new();
         };
@@ -130,10 +146,17 @@ impl ClaimBook {
         if !selected.is_subset(&pending) {
             return Err(SessionError::InvalidClaim);
         }
+        let all_correct = self
+            .pending(figure)
+            .filter(|claim| selected.contains(&claim.id))
+            .all(|claim| claim.correct);
+        if !all_correct {
+            return Err(SessionError::ClaimNotCorrect);
+        }
 
         let mut winners = Vec::new();
         for claim in self.claims.iter_mut() {
-            if claim.figure != figure || claim.status != ClaimStatus::Pending {
+            if claim.figure != figure || !claim.is_pending() {
                 continue;
             }
             if selected.contains(&claim.id) {
@@ -152,7 +175,7 @@ impl ClaimBook {
         if figure == Figure::Bingo {
             self.bingo_open = false;
             for claim in self.claims.iter_mut() {
-                if claim.status == ClaimStatus::Pending {
+                if claim.is_pending() {
                     claim.status = ClaimStatus::Discarded;
                 }
             }
@@ -162,7 +185,7 @@ impl ClaimBook {
     fn pending(&self, figure: Figure) -> impl Iterator<Item = &Claim> {
         self.claims
             .iter()
-            .filter(move |claim| claim.figure == figure && claim.status == ClaimStatus::Pending)
+            .filter(move |claim| claim.figure == figure && claim.is_pending())
     }
 }
 

@@ -1,0 +1,175 @@
+mod support;
+
+use bingo_application::Role;
+use bingo_domain::{CardId, PlayerId};
+use bingo_protocol::{ClaimStatus, Command, ErrorCode, Event, Figure, PROTOCOL_VERSION};
+use support::*;
+
+struct Game {
+    table: Table,
+    diego: PlayerId,
+    card: CardId,
+}
+
+fn game() -> Game {
+    let mut table = Table::new();
+    let (_, diego) = table.player("Diego");
+    let (_, alejandro) = table.player("Alejandro");
+    table.quick_pick(diego, 1);
+    table.quick_pick(alejandro, 1);
+    table.host(Command::StartDrawing);
+    table.host(Command::DrawBall);
+    let card = table
+        .service
+        .session()
+        .game_cards()
+        .find(|played| played.holder == diego)
+        .unwrap()
+        .id;
+    Game { table, diego, card }
+}
+
+fn wrong_line(game: &mut Game) -> u32 {
+    game.table.claim(game.card, Figure::Line)
+}
+
+fn error_of(result: Result<impl Sized, bingo_application::AppError>) -> ErrorCode {
+    result.err().unwrap().code()
+}
+
+#[test]
+fn a_wrong_claim_reaches_every_device_as_incorrect() {
+    let mut game = game();
+    let token = game.table.holder_token(game.card);
+    let applied = game
+        .table
+        .run(
+            &token,
+            Command::Claim {
+                card: game.card.value(),
+                figure: Figure::Line,
+            },
+        )
+        .unwrap();
+
+    let submitted = seen_by(&applied, Role::Display)
+        .into_iter()
+        .find_map(|event| match event {
+            Event::ClaimSubmitted { claim } => Some(claim),
+            _ => None,
+        })
+        .unwrap();
+    assert!(!submitted.correct);
+    assert_eq!(submitted.status, ClaimStatus::Pending);
+    assert_eq!(submitted.player, game.diego.value());
+}
+
+#[test]
+fn the_host_discards_a_wrong_claim_in_front_of_everyone() {
+    let mut game = game();
+    let claim = wrong_line(&mut game);
+    game.table.host(Command::Pause);
+
+    let applied = game.table.host(Command::RejectClaim { claim });
+
+    let rejected = seen_by(&applied, Role::Player(game.diego))
+        .into_iter()
+        .find_map(|event| match event {
+            Event::ClaimRejected { claim } => Some(claim),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(rejected.id, claim);
+    assert_eq!(rejected.status, ClaimStatus::Rejected);
+    let host_view = game.table.view(&game.table.host.clone());
+    assert_eq!(
+        host_view.public.game.claims[0].status,
+        ClaimStatus::Rejected
+    );
+    assert!(host_view.public.game.line_open);
+    assert!(host_view.host.unwrap().suggested_line.is_empty());
+}
+
+#[test]
+fn only_hosts_reject_claims() {
+    let mut game = game();
+    let claim = wrong_line(&mut game);
+    let token = game.table.holder_token(game.card);
+
+    let result = game.table.run(&token, Command::RejectClaim { claim });
+
+    assert_eq!(error_of(result), ErrorCode::Forbidden);
+}
+
+#[test]
+fn awarding_a_wrong_claim_is_refused() {
+    let mut game = game();
+    let claim = wrong_line(&mut game);
+    game.table.host(Command::Pause);
+    let host = game.table.host.clone();
+
+    let result = game.table.run(
+        &host,
+        Command::Resolve {
+            figure: Figure::Line,
+            claims: vec![claim],
+        },
+    );
+
+    assert_eq!(error_of(result), ErrorCode::ClaimNotCorrect);
+}
+
+#[test]
+fn bingo_waits_for_the_line() {
+    let mut game = game();
+    let token = game.table.holder_token(game.card);
+    let host = game.table.host.clone();
+    let bingo = Command::Claim {
+        card: game.card.value(),
+        figure: Figure::Bingo,
+    };
+
+    assert_eq!(
+        error_of(game.table.run(&token, bingo.clone())),
+        ErrorCode::LineStillOpen
+    );
+    assert_eq!(
+        error_of(game.table.run(&host, bingo)),
+        ErrorCode::LineStillOpen
+    );
+}
+
+#[test]
+fn undrawn_numbers_can_be_marked() {
+    let mut game = game();
+    let token = game.table.holder_token(game.card);
+    let drawn = game.table.service.session().drum().drawn();
+    let undrawn = game
+        .table
+        .service
+        .session()
+        .card(game.card)
+        .unwrap()
+        .numbers()
+        .iter()
+        .find(|number| !drawn.contains(*number))
+        .unwrap();
+
+    game.table
+        .run(
+            &token,
+            Command::Mark {
+                card: game.card.value(),
+                number: undrawn.value(),
+            },
+        )
+        .unwrap();
+
+    let view = game.table.view(&token);
+    assert!(view.own_cards[0].marks.contains(&undrawn.value()));
+}
+
+#[test]
+fn the_protocol_version_reflects_live_claims() {
+    assert_eq!(PROTOCOL_VERSION, 5);
+}

@@ -103,7 +103,9 @@ impl SessionService {
                 seen.push(card);
             }
         }
-        seen.into_iter().filter_map(|card| self.card_view(card)).collect()
+        seen.into_iter()
+            .filter_map(|card| self.card_view(card))
+            .collect()
     }
 
     pub(crate) fn player_summary(&self, player: PlayerId) -> PlayerSummary {
@@ -281,6 +283,7 @@ pub(crate) fn claim_view(claim: &Claim) -> ClaimView {
         player: claim.player.value(),
         figure: figure(claim.figure),
         position: claim.position.value(),
+        correct: claim.correct,
         status: match claim.status {
             DomainClaimStatus::Pending => ClaimStatus::Pending,
             DomainClaimStatus::Rejected => ClaimStatus::Rejected,

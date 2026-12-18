@@ -2,7 +2,7 @@ mod support;
 
 use bingo_application::Role;
 use bingo_domain::{CardId, Figure as DomainFigure, PlayerId};
-use bingo_protocol::{CardView, Command, Event, Figure, PROTOCOL_VERSION};
+use bingo_protocol::{CardView, Command, Event, Figure};
 use support::*;
 
 fn ids(cards: &[CardView]) -> Vec<u32> {
@@ -149,9 +149,4 @@ fn the_next_game_starts_without_winning_cards() {
     table.host(Command::OpenNextGame);
 
     assert!(winning_ids_in_view(&table).is_empty());
-}
-
-#[test]
-fn the_protocol_version_reflects_the_winning_cards() {
-    assert_eq!(PROTOCOL_VERSION, 4);
 }

@@ -33,9 +33,9 @@ describe('allowed player actions', () => {
     expect(quickPickMax(view)).toBe(0);
   });
 
-  it('offers marking and both claims while drawing', () => {
+  it('offers marking and only the line claim while the line is open', () => {
     expect(allowed(playerView({ game: { phase: 'drawing', drawn: [2] } }))).toEqual(
-      ['claimBingo', 'claimLine', 'mark', 'rename'].sort(),
+      ['claimLine', 'mark', 'rename'].sort(),
     );
   });
 
