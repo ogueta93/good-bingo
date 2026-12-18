@@ -45,7 +45,8 @@
   }
 
   dialog::backdrop {
-    background: rgb(24 20 37 / 80%);
+    background: rgb(10 7 22 / 82%);
+    backdrop-filter: blur(2px);
   }
 
   .actions {

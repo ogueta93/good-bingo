@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { kitPiece } from '../../adapters/asset-kit';
+  import PixelIcon from './PixelIcon.svelte';
   import { m } from '../../paraglide/messages';
   import PixelNumber from './PixelNumber.svelte';
 
@@ -18,7 +18,6 @@
 
   let { layout, label, drawn = [], marks = [], highlights = [], problemCells, problemColumns, onnumber }: Props = $props();
 
-  const marker = kitPiece('sym_pick_marker');
   const drawnSet = $derived(new Set([...drawn, ...highlights]));
   const markSet = $derived(new Set(marks));
   const numbers = $derived(layout.flat().filter((number): number is number => number !== null));
@@ -78,7 +77,6 @@
     class="card interactive"
     role="group"
     aria-label={label}
-    style:--marker={marker ? `url(${marker})` : undefined}
   >
     {#each layout as row, rowIndex (rowIndex)}
       {#each row as number, column (column)}
@@ -94,18 +92,22 @@
             tabindex={number === tabStop ? 0 : -1}
             onfocus={() => (focused = number)}
             onkeydown={(event) => move(event, number)}
-            onclick={() => onnumber(number)}><PixelNumber value={number} /></button
+            onclick={() => onnumber(number)}
+            ><PixelNumber value={number} />{#if markSet.has(number)}<PixelIcon name="mark" class="dauber" />{/if}</button
           >
         {/if}
       {/each}
     {/each}
   </div>
 {:else}
-  <div class="card" role="img" aria-label={description} style:--marker={marker ? `url(${marker})` : undefined}>
+  <div class="card" role="img" aria-label={description}>
     {#each layout as row, rowIndex (rowIndex)}
       {#each row as number, column (column)}
         <span aria-hidden="true" class={cellClasses(number, rowIndex, column)}
-          >{#if number !== null}<PixelNumber value={number} />{/if}</span
+          >{#if number !== null}<PixelNumber value={number} />{#if markSet.has(number)}<PixelIcon
+              name="mark"
+              class="dauber"
+            />{/if}{/if}</span
         >
       {/each}
     {/each}
@@ -118,11 +120,13 @@
     grid-template-columns: repeat(9, 1fr);
     gap: var(--px);
     padding: calc(2 * var(--px));
-    border: var(--px) solid var(--ink-900);
+    border: var(--px) solid var(--neon-violet);
     background: var(--sand-200);
     box-shadow:
+      0 0 0 var(--px) var(--neon-violet-deep),
+      0 0 calc(5 * var(--px)) var(--neon-violet-glow),
       inset var(--px) var(--px) 0 var(--ink-000),
-      inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #c28569;
+      inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #c9b796;
   }
 
   .card.interactive {
@@ -131,10 +135,11 @@
   }
 
   .cell {
+    position: relative;
     display: grid;
     place-items: center;
     min-height: 2rem;
-    background: var(--ink-000) no-repeat center / contain;
+    background: var(--ink-000);
     container-type: inline-size;
     color: var(--ink-900);
   }
@@ -174,21 +179,19 @@
   }
 
   .marked {
-    box-shadow: inset 0 0 0 var(--px) var(--green-700);
+    color: var(--neon-violet-deep);
   }
 
-  .card[style*='--marker'] .marked {
-    background-image: var(--marker);
-    box-shadow: none;
-  }
-
-  .card.interactive[style*='--marker'] .marked {
-    box-shadow: inset 0 0 0 1px var(--sand-200);
-  }
-
-  .card:not([style*='--marker']) button.marked {
-    background-color: var(--green-700);
-    color: var(--ink-000);
+  .cell :global(.dauber) {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: min(92%, 2.75rem);
+    height: auto;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    mix-blend-mode: multiply;
+    filter: none;
+    pointer-events: none;
   }
 
   .problem {

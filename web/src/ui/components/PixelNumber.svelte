@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { digitRuns, digitsWidth, GLYPH_HEIGHT } from './pixel-digits';
+  import { digitRuns, digitsWidth, GLYPH_HEIGHT, hasGlyphs } from './pixel-digits';
 
   interface Props {
     value: number | string;
@@ -11,6 +11,7 @@
   const width = $derived(digitsWidth(text));
 </script>
 
+{#if hasGlyphs(text)}
 <span class="pixel-number" style:--columns={width}>
   <svg viewBox="0 0 {width} {GLYPH_HEIGHT}" shape-rendering="crispEdges" aria-hidden="true">
     {#each digitRuns(text) as cell, index (index)}
@@ -19,6 +20,9 @@
   </svg>
   <span class="text">{text}</span>
 </span>
+{:else}
+<span class="pixel-fallback">{text}</span>
+{/if}
 
 <style>
   .pixel-number {
@@ -26,6 +30,13 @@
     width: calc(var(--columns) * var(--dot));
     height: calc(7 * var(--dot));
     line-height: 0;
+  }
+
+  .pixel-fallback {
+    font-family: var(--font-pixel);
+    font-size: calc(9 * var(--dot));
+    font-weight: 700;
+    line-height: 1;
   }
 
   svg {

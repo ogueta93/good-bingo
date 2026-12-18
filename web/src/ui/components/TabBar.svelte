@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts" generics="T extends string">
-  import KitFrame from './KitFrame.svelte';
+  import NeonFrame from './NeonFrame.svelte';
 
   interface Tab {
     value: T;
@@ -52,11 +52,12 @@
 
 <div class="tabs" role="tablist" aria-label={label} bind:this={list} tabindex="-1" {onkeydown}>
   {#each tabs as tab (tab.value)}
-    <KitFrame
+    <NeonFrame
       as="button"
-      tone={tab.value === value ? 'blue' : 'gray'}
-      hollow={tab.value !== value}
-      class={['tab', 'plate-text', { selected: tab.value === value }]}
+      tone={tab.value === value ? 'cyan' : 'steel'}
+      fill={tab.value === value ? 'face' : 'dark'}
+      glow={tab.value === value}
+      class={['tab', { selected: tab.value === value }]}
       type="button"
       role="tab"
       id={tabId(id, tab.value)}
@@ -69,7 +70,7 @@
       {#if tab.alert}
         <span class="alert" aria-hidden="true"></span>
       {/if}
-    </KitFrame>
+    </NeonFrame>
   {/each}
 </div>
 
@@ -79,12 +80,15 @@
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
     gap: var(--space-1);
-    padding: var(--space-1);
-    background: var(--surface-page);
+    padding: var(--space-2) var(--space-1) var(--space-1);
+    border-top: var(--px) solid var(--neon-violet-deep);
+    background: rgb(10 7 22 / 94%);
     outline: none;
   }
 
   .tabs :global(.tab) {
+    font-family: var(--font-pixel);
+    font-weight: 700;
     min-height: var(--touch-target);
     min-width: 0;
     padding: var(--space-2) var(--px);

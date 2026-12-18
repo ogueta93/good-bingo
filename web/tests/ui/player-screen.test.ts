@@ -45,7 +45,7 @@ async function update(app: App, view: SessionView) {
 }
 
 const hud = (label: string) =>
-  screen.getByText(label).closest('.hud-counter')?.querySelector('.value')?.textContent;
+  screen.getByText(label).closest('.hud-counter')?.querySelector('.value')?.textContent?.trim();
 const button = (name: string) => screen.getByRole('button', { name });
 const card = (id: number) => screen.getByRole('article', { name: m.player_card_label({ card: id }) });
 const cell = (cardId: number, number: number) =>

@@ -8,10 +8,10 @@
     cabinetLight: mix('var(--board-cabinet)', '#fff', 30),
     cabinetShade: mix('var(--board-cabinet)', '#000', 40),
     trim: mix('var(--board-trim)', '#fff', 35),
-    trimShade: mix('var(--board-trim)', '#c2410c', 45),
+    trimShade: mix('var(--board-trim)', '#000', 45),
     sign: mix('var(--board-cabinet)', '#000', 45),
-    title: 'var(--board-trim)',
-    titleLight: mix('var(--board-trim)', '#fff', 60),
+    title: 'var(--board-title)',
+    titleLight: mix('var(--board-title)', '#fff', 60),
     titleShadow: 'var(--ink-900)',
     panel: 'var(--board-panel)',
     socket: mix('var(--board-panel)', '#fff', 8),
@@ -30,6 +30,7 @@
   };
 
   const fillOf = (key: string) => FILLS[key] ?? 'transparent';
+  const NEON_KEYS = new Set(['trim', 'title', 'titleLight']);
 </script>
 
 <script lang="ts">
@@ -64,6 +65,10 @@
 
 <svg class="board" viewBox="0 0 {BOARD_WIDTH} {BOARD_HEIGHT}" shape-rendering="crispEdges" role="img" aria-label={description}>
   <defs>
+    <filter id="{id}-glow" x="-5%" y="-5%" width="110%" height="110%">
+      <feGaussianBlur stdDeviation="1.2" result="blur" />
+      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
     <symbol id="{id}-socket" viewBox="0 0 {CELL} {CELL}" width={CELL} height={CELL}>
       {#each SOCKET as { key, path } (key)}<path d={path} style:fill={fillOf(key)} />{/each}
     </symbol>
@@ -72,12 +77,20 @@
     </symbol>
   </defs>
 
-  {#each BOARD_CABINET as { key, path } (key)}<path d={path} style:fill={fillOf(key)} />{/each}
+  {#each BOARD_CABINET as { key, path } (key)}
+    {#if !NEON_KEYS.has(key)}<path d={path} style:fill={fillOf(key)} />{/if}
+  {/each}
+  <g filter="url(#{id}-glow)">
+    {#each BOARD_CABINET as { key, path } (key)}
+      {#if NEON_KEYS.has(key)}<path d={path} style:fill={fillOf(key)} />{/if}
+    {/each}
+  </g>
 
   {#each BOARD_BULBS as bulb, index (index)}
     <rect class="bulb" x={bulb.x} y={bulb.y} width="3" height="3" style:--phase={bulb.phase} />
   {/each}
 
+  <g filter="url(#{id}-glow)">
   {#each BOARD_CELLS as cell (cell.number)}
     {@const lit = drawnSet.has(cell.number)}
     <g class={['cell', { drawn: lit, last: cell.number === last }]} data-number={cell.number}>
@@ -86,6 +99,7 @@
       <path class="digits" d={cell.digits} transform="translate({cell.x} {cell.y})" />
     </g>
   {/each}
+  </g>
 
   {#if lastCell}
     {#key lastCell.number}
@@ -103,12 +117,13 @@
 
 <style>
   .board {
-    --board-cabinet: var(--red-700);
-    --board-trim: var(--gold-500);
-    --board-panel: #1f1830;
-    --board-halo: var(--gold-300);
+    --board-cabinet: #1a0f3d;
+    --board-trim: var(--neon-pink);
+    --board-title: var(--neon-cyan);
+    --board-panel: #0c0820;
+    --board-halo: var(--neon-cyan);
     --bulb-on: var(--gold-300);
-    --bulb-off: #5c2a1c;
+    --bulb-off: #3d2a0c;
     display: block;
     width: 100%;
     height: auto;
@@ -121,7 +136,7 @@
   }
 
   .digits {
-    fill: #6a5f88;
+    fill: #6a5fae;
   }
 
   .drawn .digits,

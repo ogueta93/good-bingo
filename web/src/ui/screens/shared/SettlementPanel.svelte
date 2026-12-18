@@ -35,7 +35,7 @@
     ...settlement.payouts.map((payout) => ({
       label: payoutLabel(payout),
       amount: money(payout.amountCents),
-      icon: 'sym_ticket_winner' as const,
+      icon: 'winner' as const,
       highlight: payout.player === highlightPlayer,
     })),
     { label: m.settlement_host_share(), amount: money(settlement.hostShareCents) },

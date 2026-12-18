@@ -1,5 +1,5 @@
 <script lang="ts">
-  import KitFrame, { type Tone as FrameTone } from './KitFrame.svelte';
+  import NeonFrame, { type NeonTone } from './NeonFrame.svelte';
 
   type Tone = 'ok' | 'warning' | 'error' | 'neutral';
 
@@ -10,28 +10,26 @@
 
   let { tone, label }: Props = $props();
 
-  const FRAME_TONES: Record<Tone, FrameTone> = {
+  const TONES: Record<Tone, NeonTone> = {
     ok: 'green',
-    warning: 'orange',
+    warning: 'gold',
     error: 'red',
-    neutral: 'gray',
+    neutral: 'steel',
   };
 </script>
 
-<KitFrame as="span" tone={FRAME_TONES[tone]} hollow class="badge" role="status">{label}</KitFrame>
+<NeonFrame as="span" tone={TONES[tone]} fill="dark" class="badge" role="status">{label}</NeonFrame>
 
 <style>
   :global(.badge) {
     display: inline-flex;
     align-items: center;
-    color: var(--plate-light);
+    padding: var(--px) calc(3 * var(--px));
+    color: var(--tone);
     font-family: var(--font-pixel);
     font-size: var(--text-s);
     font-weight: 700;
     line-height: 1.2;
-  }
-
-  :global(.badge.frame-css) {
-    padding: var(--px) calc(3 * var(--px)) calc(2 * var(--px));
+    text-shadow: 0 0 calc(2 * var(--px)) var(--tone-glow);
   }
 </style>

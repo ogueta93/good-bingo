@@ -30,7 +30,7 @@
   {/if}
 {:else if phase === 'finished'}
   <div class="finished">
-    <Button variant="info" icon="sym_ticket_winner" onclick={() => context.showTab('results')}>{m.see_results_button()}</Button>
+    <Button variant="info" icon="winner" onclick={() => context.showTab('results')}>{m.see_results_button()}</Button>
   </div>
   <DrawingView />
 {:else}

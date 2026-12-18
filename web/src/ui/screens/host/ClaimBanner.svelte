@@ -3,7 +3,7 @@
   import { pendingClaims } from '../../../domain/host-selectors';
   import ActionButton from '../../components/ActionButton.svelte';
   import Button from '../../components/Button.svelte';
-  import KitFrame from '../../components/KitFrame.svelte';
+  import NeonFrame from '../../components/NeonFrame.svelte';
   import { figureName } from '../shared/figure-names';
   import { host } from './host-context';
   import { nicknameOf } from '../../../domain/nickname';
@@ -19,7 +19,7 @@
 </script>
 
 {#if claims.length > 0}
-  <KitFrame as="section" tone="orange" class="banner" aria-live="assertive" aria-label={m.claims_banner_label()}>
+  <NeonFrame as="section" tone="gold" fill="dark" class="banner" aria-live="assertive" aria-label={m.claims_banner_label()}>
     <ul>
       {#each claims as claim (claim.id)}
         <li>
@@ -34,7 +34,7 @@
     {#if context.can('pause')}
       <ActionButton
         variant="claim"
-        icon="sym_pick_marker"
+        icon="star"
         action={async () => {
           await context.commands.pause();
           onreview();
@@ -43,7 +43,7 @@
     {:else}
       <Button variant="claim" onclick={onreview}>{m.review_claims_button()}</Button>
     {/if}
-  </KitFrame>
+  </NeonFrame>
 {/if}
 
 <style>
@@ -53,8 +53,11 @@
     z-index: 2;
     display: grid;
     gap: var(--space-3);
-    color: var(--plate-ink);
+    padding: var(--space-3) var(--space-4);
+    color: var(--tone);
+    font-family: var(--font-pixel);
     font-weight: 700;
+    text-shadow: 0 0 calc(2 * var(--px)) var(--tone-glow);
   }
 
   ul {

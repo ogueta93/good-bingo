@@ -1,27 +1,26 @@
 <script lang="ts" module>
-  import type { ButtonPiece, IconPiece } from '../../adapters/asset-kit';
-  import type { Tone } from './KitFrame.svelte';
+  import type { NeonTone } from './NeonFrame.svelte';
 
   export type ButtonVariant = 'primary' | 'claim' | 'secondary' | 'danger' | 'info';
 
-  const LOOKS: Record<ButtonVariant, { piece: ButtonPiece; tone: Tone }> = {
-    primary: { piece: 'btn_draw', tone: 'green' },
-    claim: { piece: 'btn_claim', tone: 'orange' },
-    secondary: { piece: 'btn_buy', tone: 'gray' },
-    danger: { piece: 'btn_play', tone: 'pink' },
-    info: { piece: 'btn_quick', tone: 'blue' },
+  const TONES: Record<ButtonVariant, NeonTone> = {
+    primary: 'green',
+    claim: 'gold',
+    secondary: 'steel',
+    danger: 'pink',
+    info: 'cyan',
   };
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
-  import KitFrame from './KitFrame.svelte';
-  import KitIcon from './KitIcon.svelte';
+  import PixelIcon from './PixelIcon.svelte';
+  import type { IconName } from './pixel-icons';
 
   interface Props extends HTMLButtonAttributes {
     variant?: ButtonVariant;
-    icon?: IconPiece;
+    icon?: IconName;
     busy?: boolean;
     children: Snippet;
   }
@@ -36,58 +35,140 @@
     children,
     ...rest
   }: Props = $props();
-
-  const look = $derived(LOOKS[variant]);
 </script>
 
-<KitFrame
+<button
   {...rest}
-  as="button"
-  piece={look.piece}
-  tone={look.tone}
-  states={{ hover: `${look.piece}_hover`, pressed: `${look.piece}_pressed`, disabled: `${look.piece}_disabled` }}
-  class={['button', 'plate-text', className]}
+  class={['button', `tone-${TONES[variant]}`, className]}
   {type}
   disabled={disabled || busy}
   aria-busy={busy}
 >
   {#if icon}
-    <KitIcon name={icon} />
+    <PixelIcon name={icon} tone={TONES[variant]} class="button-icon" />
   {/if}
   <span class="label">{@render children()}</span>
-</KitFrame>
+  {#if busy}
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  {/if}
+</button>
 
 <style>
-  :global(.button) {
+  .button {
+    --lip: calc(2 * var(--px));
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
     min-height: max(var(--touch-target), calc(20 * var(--px)));
     min-width: var(--touch-target);
+    margin: var(--px) var(--px) calc(var(--px) + var(--lip));
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: 0;
+    background: var(--tone-face);
+    color: var(--tone-ink);
+    font-family: var(--font-pixel);
     font-size: var(--text-m);
+    font-weight: 700;
     line-height: 1.25;
     text-align: center;
     cursor: pointer;
+    box-shadow:
+      inset var(--px) var(--px) 0 color-mix(in srgb, var(--tone) 70%, white),
+      inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 color-mix(in srgb, var(--tone-face) 70%, black),
+      0 calc(-1 * var(--px)) 0 0 var(--ink-900),
+      calc(-1 * var(--px)) 0 0 0 var(--ink-900),
+      var(--px) 0 0 0 var(--ink-900),
+      0 var(--lip) 0 0 var(--tone-deep),
+      calc(-1 * var(--px)) var(--lip) 0 0 var(--ink-900),
+      var(--px) var(--lip) 0 0 var(--ink-900),
+      0 calc(var(--lip) + var(--px)) 0 0 var(--ink-900),
+      0 0 calc(4 * var(--px)) 0 var(--tone-glow);
+    transition:
+      transform 60ms steps(1),
+      filter 120ms;
   }
 
-  :global(.button.frame-css) {
-    padding-inline: var(--space-4);
+  .button:hover:not(:disabled) {
+    filter: brightness(1.15) saturate(1.1);
+    box-shadow:
+      inset var(--px) var(--px) 0 color-mix(in srgb, var(--tone) 70%, white),
+      inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 color-mix(in srgb, var(--tone-face) 70%, black),
+      0 calc(-1 * var(--px)) 0 0 var(--ink-900),
+      calc(-1 * var(--px)) 0 0 0 var(--ink-900),
+      var(--px) 0 0 0 var(--ink-900),
+      0 var(--lip) 0 0 var(--tone-deep),
+      calc(-1 * var(--px)) var(--lip) 0 0 var(--ink-900),
+      var(--px) var(--lip) 0 0 var(--ink-900),
+      0 calc(var(--lip) + var(--px)) 0 0 var(--ink-900),
+      0 0 calc(8 * var(--px)) var(--px) var(--tone-glow);
   }
 
-  :global(.button.frame-kit) {
-    padding-inline: calc(13 * var(--px) + var(--space-1)) calc(4 * var(--px) + var(--space-2));
+  .button:active:not(:disabled) {
+    transform: translateY(var(--lip));
+    box-shadow:
+      inset var(--px) var(--px) 0 color-mix(in srgb, var(--tone-face) 70%, black),
+      0 calc(-1 * var(--px)) 0 0 var(--ink-900),
+      calc(-1 * var(--px)) 0 0 0 var(--ink-900),
+      var(--px) 0 0 0 var(--ink-900),
+      0 var(--px) 0 0 var(--ink-900),
+      0 0 calc(10 * var(--px)) var(--px) var(--tone-glow);
   }
 
-  :global(.button:disabled) {
+  .button:disabled {
+    --tone: var(--neon-steel);
+    --tone-face: var(--neon-steel-face);
+    --tone-deep: var(--neon-steel-deep);
+    --tone-glow: transparent;
+    --tone-ink: var(--ink-200);
     cursor: not-allowed;
   }
 
-  :global(.button.frame-css:active:not(:disabled)) .label {
-    transform: translateY(var(--px));
+  .button:disabled:not([aria-busy='true']) .label {
+    opacity: 0.75;
   }
 
-  :global(.button[aria-busy='true']) .label {
-    opacity: 0.7;
+  .label {
+    text-shadow: none;
+  }
+
+  .button :global(.button-icon) {
+    width: calc(12 * var(--px));
+    height: calc(12 * var(--px));
+    margin-inline-start: calc(-1 * var(--space-1));
+  }
+
+  .dots {
+    display: inline-flex;
+    gap: var(--px);
+  }
+
+  .dots i {
+    width: var(--px);
+    height: var(--px);
+    background: currentColor;
+    animation: blink 0.9s steps(1) infinite;
+  }
+
+  .dots i:nth-child(2) {
+    animation-delay: 0.3s;
+  }
+
+  .dots i:nth-child(3) {
+    animation-delay: 0.6s;
+  }
+
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dots i {
+      animation: none;
+    }
   }
 </style>

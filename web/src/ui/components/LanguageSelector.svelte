@@ -26,8 +26,8 @@
   select {
     min-height: var(--touch-target);
     padding: var(--space-1) var(--space-3);
-    border: var(--border-width) solid var(--border-strong);
-    border-radius: var(--radius-s);
+    border: var(--px) solid var(--neon-violet-deep);
+    border-radius: 0;
     background: var(--surface-field);
     color: var(--text-strong);
     font: inherit;

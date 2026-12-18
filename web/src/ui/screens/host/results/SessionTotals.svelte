@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from '../../../../paraglide/messages';
-  import KitIcon from '../../../components/KitIcon.svelte';
+  import PixelIcon from '../../../components/PixelIcon.svelte';
   import Panel from '../../../components/Panel.svelte';
   import { formatMoney } from '../../../i18n/format';
   import { locale } from '../../../i18n/locale.svelte';
@@ -26,7 +26,7 @@
     {#each stats.playerRanking as entry (entry.player)}
       <li>
         <p class="name">
-          {#if entry.totalWonCents > 0}<KitIcon name="sym_ticket_winner" />{/if}
+          {#if entry.totalWonCents > 0}<PixelIcon name="winner" />{/if}
           {entry.nickname}
           {#if entry.left}<small>{m.player_left()}</small>{/if}
         </p>
