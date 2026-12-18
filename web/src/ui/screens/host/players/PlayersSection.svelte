@@ -1,7 +1,7 @@
 <script lang="ts">
   import { m } from '../../../../paraglide/messages';
   import { amountOwedCents, playerById } from '../../../../domain/host-selectors';
-  import KitFrame from '../../../components/KitFrame.svelte';
+  import NeonFrame from '../../../components/NeonFrame.svelte';
   import MoneyIcon from '../../../components/MoneyIcon.svelte';
   import Panel from '../../../components/Panel.svelte';
   import StatusBadge from '../../../components/StatusBadge.svelte';
@@ -35,7 +35,7 @@
       <ul class="players">
         {#each players as player (player.id)}
           <li>
-            <KitFrame as="button" tone="gray" hollow type="button" class="row" onclick={() => (selected = player.id)}>
+            <NeonFrame as="button" tone="steel" fill="dark" glow={false} type="button" class="row" onclick={() => (selected = player.id)}>
               <span class="name">{player.nickname}</span>
               <span class="cards">
                 <MoneyIcon />
@@ -57,7 +57,7 @@
                   <StatusBadge tone="neutral" label={m.player_no_device()} />
                 {/if}
               </span>
-            </KitFrame>
+            </NeonFrame>
           </li>
         {/each}
       </ul>
@@ -88,7 +88,8 @@
   }
 
   .players :global(.row:hover) {
-    border-color: var(--plate-light);
+    --tone: var(--neon-cyan);
+    --tone-deep: var(--neon-cyan-deep);
   }
 
   .name {

@@ -19,7 +19,8 @@ body {
   min-height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
-  background: var(--surface-page);
+  background: var(--night-sky);
+  background-attachment: fixed;
   color: var(--text-normal);
   font-family: var(--font-body);
   font-size: var(--text-m);
@@ -56,19 +57,31 @@ img {
   image-rendering: pixelated;
 }
 
-.plate-text {
-  color: var(--plate-ink);
+.neon-text {
+  color: var(--tone, var(--gold-300));
   font-family: var(--font-pixel);
   font-weight: 700;
   text-shadow:
-    1px 0 var(--plate-ink-outline),
-    -1px 0 var(--plate-ink-outline),
-    0 1px var(--plate-ink-outline),
-    0 -1px var(--plate-ink-outline),
-    1px 1px var(--plate-ink-outline),
-    -1px -1px var(--plate-ink-outline),
-    1px -1px var(--plate-ink-outline),
-    -1px 1px var(--plate-ink-outline);
+    0 0 calc(2 * var(--px)) var(--tone-glow, rgb(255 204 64 / 50%)),
+    0 0 calc(6 * var(--px)) var(--tone-glow, rgb(255 204 64 / 50%));
+}
+
+.neon-tube {
+  --tube: var(--tone, var(--neon-steel));
+  --tube-deep: var(--tone-deep, var(--neon-steel-deep));
+  --tube-glow: var(--tone-glow, transparent);
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--tube),
+    0 var(--px) 0 0 var(--tube),
+    calc(-1 * var(--px)) 0 0 0 var(--tube),
+    var(--px) 0 0 0 var(--tube),
+    0 calc(-2 * var(--px)) 0 0 var(--tube-deep),
+    0 calc(2 * var(--px)) 0 0 var(--tube-deep),
+    calc(-2 * var(--px)) 0 0 0 var(--tube-deep),
+    calc(2 * var(--px)) 0 0 0 var(--tube-deep),
+    inset 0 0 0 var(--px) var(--tube-deep),
+    0 0 calc(5 * var(--px)) var(--px) var(--tube-glow),
+    inset 0 0 calc(6 * var(--px)) 0 var(--tube-glow);
 }
 
 .visually-hidden {

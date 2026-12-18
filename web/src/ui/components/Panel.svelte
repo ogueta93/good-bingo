@@ -1,19 +1,18 @@
 <script lang="ts" module>
-  import type { HudPiece } from '../../adapters/asset-kit';
-  import type { Tone } from './KitFrame.svelte';
+  import type { NeonTone } from './NeonFrame.svelte';
 
   export type PanelTone = 'green' | 'blue' | 'red';
 
-  const HUD: Record<PanelTone, HudPiece> = {
-    green: 'hud_match',
-    blue: 'hud_picks',
-    red: 'hud_prize',
+  export const PANEL_TONES: Record<PanelTone, NeonTone> = {
+    green: 'green',
+    blue: 'cyan',
+    red: 'pink',
   };
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import KitFrame from './KitFrame.svelte';
+  import NeonFrame from './NeonFrame.svelte';
 
   interface Props {
     title?: string;
@@ -24,45 +23,41 @@
   }
 
   let { title, titleId, headingLevel = 2, tone = 'blue', children }: Props = $props();
-
-  const hud = $derived(HUD[tone]);
-  const frameTone: Tone = $derived(tone);
 </script>
 
-<section class="panel">
-  <KitFrame piece={`${hud}_band`} tone={frameTone} class="band">
-    {#if title}
-      <svelte:element this={`h${headingLevel}`} id={titleId} class="title plate-text">{title}</svelte:element>
-    {/if}
-  </KitFrame>
-  <KitFrame piece={`${hud}_body`} tone={frameTone} hollow class="body">
-    <div class="content">
-      {@render children()}
+<NeonFrame as="section" tone={PANEL_TONES[tone]} class="panel">
+  {#if title}
+    <div class="band">
+      <svelte:element this={`h${headingLevel}`} id={titleId} class="title neon-text">{title}</svelte:element>
     </div>
-  </KitFrame>
-</section>
+  {/if}
+  <div class="content">
+    {@render children()}
+  </div>
+</NeonFrame>
 
 <style>
-  .panel {
+  :global(.panel) {
     display: grid;
+    align-content: start;
     min-width: 0;
   }
 
-  .panel :global(.band) {
+  .band {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: calc(9 * var(--px));
-  }
-
-  .panel :global(.band.frame-css) {
-    padding: var(--space-1) var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: var(--px) solid var(--tone-deep);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--tone-deep) 70%, transparent), transparent);
   }
 
   .title {
     font-size: var(--text-m);
     line-height: 1.1;
+    letter-spacing: 0.04em;
     text-align: center;
+    text-transform: uppercase;
     overflow-wrap: anywhere;
   }
 
@@ -71,9 +66,5 @@
     gap: var(--space-4);
     padding: var(--space-4);
     min-width: 0;
-  }
-
-  .panel :global(.body.frame-css) {
-    padding: 0;
   }
 </style>

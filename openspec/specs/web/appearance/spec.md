@@ -2,12 +2,19 @@
 
 ## Purpose
 
-Defines the look of the web interface, built around the licensed pixel-art asset kit: kit pieces for buttons, HUD panels, the drum, balls and the payout panel at a whole-number pixel scale, with the same HUD style drawn in CSS when the kit is absent. It also defines the reusable base components shared by every screen, which work on phones, tablets and TVs. The kit is never part of the repository.
+Defines the look of the web interface: the project's own "neon night" casino pixel art, with neon frames, arcade buttons, LED counters, a marquee payout panel, pixel icons, the board, the drum and the balls, all drawn by the site at a whole-number pixel scale with colors from shared tokens. It also defines the reusable base components shared by every screen, which work on phones, tablets and TVs.
 
 ## Requirements
 
 ### Requirement: Base components
-Screens SHALL be built from a shared set of base components: button, text field, number field, money field, panel, dialog, status badge, language selector, error message, kit frame, HUD counter, money icon, drum and payout panel. A screen SHALL NOT restyle these elements on its own.
+Screens SHALL be built from a shared set of base components:
+- button, text field, number field and money field;
+- panel, dialog, toast and neon frame;
+- status badge, language selector and error message;
+- HUD counter, pixel icon and money icon;
+- drum and payout panel.
+
+A screen SHALL NOT restyle these elements on its own.
 
 #### Scenario: Error on any form
 - **WHEN** a join and a create form each show a server error
@@ -17,67 +24,8 @@ Screens SHALL be built from a shared set of base components: button, text field,
 - **WHEN** the host screen shows the balls drawn and the cards in play
 - **THEN** both use the same HUD counter component and look the same
 
-### Requirement: Look built around the asset kit
-When the asset kit is available, every screen SHALL use the kit's pixel-art style:
-- panels, the tab bar and dialogs are framed like the kit's panels;
-- buttons are the kit's buttons;
-- money amounts carry a kit coin or chip;
-- counters are kit HUD panels.
-
-On screens 1440 px wide or more, frames, buttons and counters SHALL use a finer pixel scale than the drum.
-
-#### Scenario: Button states
-- **WHEN** a person points at, presses, or cannot use a kit button
-- **THEN** the button shows the kit's hover, pressed or disabled drawing for that button
-
-#### Scenario: Finer frames on a TV
-- **WHEN** the display screen is shown on a 1920×1080 TV
-- **THEN** the panel frames are drawn with smaller pixels than the drum, and the drum and the ball keep their large size
-
-### Requirement: Kit pieces on each screen
-When the asset kit is available:
-- the host and player screens SHALL show the prizes on the kit's payout panel;
-- the player screen SHALL show the marks on the player's cards with the kit's pick marker, and owed amounts with the kit coin;
-- the display screen SHALL show the marks on winning cards with the kit's pick marker and the prizes on the kit's payout panel.
-
-#### Scenario: Entry screen with the kit
-- **WHEN** someone opens the site built with the kit
-- **THEN** the entry screen shows the role choices and forms in kit frames and kit buttons
-
-#### Scenario: Host screen with the kit
-- **WHEN** the host draws a ball on a site built with the kit
-- **THEN** the draw button is the kit's draw button with a translated label, and the pool and prizes are shown on the kit's payout panel with the translated labels and amounts
-
-#### Scenario: Player screen with the kit
-- **WHEN** a player marks a number on a site built with the kit
-- **THEN** the mark is the kit's pick marker over the number
-
-#### Scenario: Display screen with the kit
-- **WHEN** the host draws a ball while a TV shows a display built with the kit
-- **THEN** the TV shows the prizes on the kit's payout panel
-
-#### Scenario: Large drum spins
-- **WHEN** the host draws a ball on a tablet or larger screen
-- **THEN** the large drum turns until the ball is out, unless the person prefers reduced motion
-
-### Requirement: Look without the kit
-When the asset kit is not available, every screen SHALL keep the same layout and the same HUD style, drawn without images:
-- framed panels with a pixel outline;
-- buttons in the same colors and shapes as the kit's buttons;
-- the same balls, drum, palette and pixel font.
-
-Kit illustrations without a drawn equivalent SHALL be left out without leaving empty gaps. No screen SHALL show a missing image.
-
-#### Scenario: Published site
-- **WHEN** the site is built without the asset kit
-- **THEN** every screen renders in the HUD style, with framed panels, colored buttons and the site's own balls, and no missing image
-
-#### Scenario: Same layout
-- **WHEN** the host screen is opened on two builds, one with the kit and one without it
-- **THEN** both show the same controls in the same places and the same texts
-
 ### Requirement: Pixel font
-Titles, buttons, counters and amounts SHALL use a bundled pixel font that supports Spanish and English text, including accented letters, ñ, ¿, ¡ and the euro sign. Numbers on balls, the board and cards SHALL use the pixel digits. Body text, hints and form fields SHALL use a readable non-pixel font. The pixel font SHALL be bundled with the site, not loaded from a third-party service.
+Titles, buttons and labels SHALL use a bundled pixel font that supports Spanish and English text, including accented letters, ñ, ¿, ¡ and the euro sign. Numbers on balls, the board, cards and HUD counters SHALL use the pixel digits. Body text, hints and form fields SHALL use a readable non-pixel font. The pixel font SHALL be bundled with the site, not loaded from a third-party service.
 
 #### Scenario: Spanish title
 - **WHEN** the host screen shows "Partida nº 2 · Elección de cartones"
@@ -86,17 +34,6 @@ Titles, buttons, counters and amounts SHALL use a bundled pixel font that suppor
 #### Scenario: Long hint
 - **WHEN** a screen shows a hint of several lines
 - **THEN** the hint uses the readable font
-
-### Requirement: Kit animations
-When a page opens with a ball already drawn, that ball SHALL roll in next to the drum. A newly drawn ball SHALL come out of the drum as described in "Drawing drum". When a person has asked their system to reduce motion, the interface SHALL show the final state without animating.
-
-#### Scenario: New ball
-- **WHEN** the display opens while ball 12 is the last ball
-- **THEN** ball 12 rolls in next to the drum
-
-#### Scenario: Reduced motion
-- **WHEN** a person who prefers reduced motion sees a ball drawn
-- **THEN** the new ball appears at once without animation
 
 ### Requirement: Screen sizes
 Every screen SHALL be usable on a phone in portrait from 360 px wide, on tablets and on a 1920×1080 TV, without horizontal scrolling.
@@ -137,48 +74,149 @@ Every control SHALL be reachable and usable with the keyboard, show a visible fo
 - **THEN** each number is reachable, shows the focus, and is announced with its value and whether it is marked
 
 ### Requirement: Game balls
-Drawn balls SHALL be the site's own pixel-style balls, not taken from the asset kit, and SHALL look the same with and without the kit. Each ball SHALL be drawn as a vector so it stays sharp at any size, with its color set by the decade of its number. The number SHALL sit centered on the ball's white face, drawn with pixel digits; a one-digit number SHALL be drawn larger than a two-digit one so both fit the face.
+Drawn balls SHALL be the site's own pixel-style balls. Each ball SHALL be drawn as a vector, so it stays sharp at any size. Its color SHALL be set by the decade of its number, from the neon night palette. The number SHALL sit centered on the ball's white face, drawn with pixel digits. A one-digit number SHALL be drawn larger than a two-digit one, so both fit the face.
 
 #### Scenario: Two-digit ball on a TV
 - **WHEN** ball 62 is drawn while a TV shows the display
 - **THEN** the large ball is sharp, the number 62 sits centered inside the white face, and its color matches the other balls of the sixties
 
 #### Scenario: Same ball without the kit
-- **WHEN** ball 7 is drawn on a site built without the kit
-- **THEN** the ball looks the same as on a site built with the kit, with the 7 drawn larger than a two-digit number
+- **WHEN** ball 7 is drawn on any build
+- **THEN** the ball is the site's own ball, with the 7 drawn larger than a two-digit number and centered on the face
 
 ### Requirement: Pixel numbers
-Numbers on balls, on the board and on cards SHALL be drawn with the site's own pixel digits on whole-pixel steps, so that every digit is sharp at every size. Screen readers SHALL still read each number.
+Numbers on balls, the board, cards and HUD counters SHALL be drawn with the site's own pixel digits on whole-pixel steps, so that every digit is sharp at every size. The digits SHALL include the characters needed for amounts, counts and percentages: `,`, `.`, `€`, `/`, `:`, `-` and `%`. Screen readers SHALL still read each number or amount.
 
 #### Scenario: Board on a phone
 - **WHEN** the board is shown on a phone 360 px wide
 - **THEN** every number is sharp and fits its cell
 
+#### Scenario: Pool counter
+- **WHEN** the pool is 12,50 € in Spanish
+- **THEN** the counter shows "12,50 €" in pixel digits, and a screen reader reads the amount
+
 ### Requirement: Number board
-The board of drawn numbers SHALL be the site's own casino-style pixel board, drawn as a vector, with or without the kit. It SHALL have a cabinet with a "BINGO" sign and a ring of bulbs that light in a chasing sequence. Each number not drawn yet SHALL sit in a dark, sunken socket; each drawn number SHALL be a shaded ball in its decade's color. The last ball SHALL pop in and carry a blinking halo.
+The board of drawn numbers SHALL be the site's own casino-style pixel board, drawn as a vector in the neon night palette. It SHALL have:
+- a dark cabinet with a neon "BINGO" sign;
+- a ring of bulbs that light in a chasing sequence;
+- a dark, sunken socket for each number not drawn yet;
+- a glowing ball in its decade's color for each drawn number.
+
+The last ball SHALL pop in and carry a blinking halo.
 
 #### Scenario: Ball lit on the board
 - **WHEN** ball 43 is drawn
-- **THEN** the 43 on the board turns from a dark socket into a red ball, pops in and blinks with a halo, and the previous last ball keeps its color without a halo
+- **THEN** the 43 on the board turns from a dark socket into a glowing ball of the forties' color, pops in and blinks with a halo, and the previous last ball keeps its color without a halo
 
 #### Scenario: Reduced motion
 - **WHEN** a person who prefers reduced motion watches the board
 - **THEN** the bulbs stay still and the last ball shows its halo without popping or blinking
 
 ### Requirement: Drawing drum
-Every screen that shows a drum SHALL show the site's own pixel-style drum, not taken from the asset kit, drawn as a vector so it stays sharp at any size, with or without the kit. It SHALL have a glass globe with balls inside, a crank, a stand, a base with a "BINGO" sign and lights, and an exit tube with a tray. Its colors SHALL be settable as a whole.
+Every screen that shows a drum SHALL show the site's own pixel-style drum, drawn as a vector so it stays sharp at any size. It SHALL have:
+- a glass globe with balls inside and a neon rim;
+- a crank and a stand;
+- a base with a neon "BINGO" sign and lights;
+- an exit tube with a tray.
+
+Its colors SHALL be settable as a whole.
 
 #### Scenario: Drum without the kit
-- **WHEN** someone opens the entry screen on a site built without the kit
-- **THEN** the entry screen shows the site's own drum
+- **WHEN** someone opens the entry screen on any build
+- **THEN** the entry screen shows the site's own neon drum
 
 ### Requirement: Drum animation
-When a ball is drawn, the globe, the balls inside and the crank SHALL turn for about a second. The drawn ball SHALL then drop out through the tube as a small ball and roll along the tray, and the large ball SHALL grow from the end of the tray. While the host waits for a ball, the drum SHALL keep turning.
+When a ball is drawn, the globe, the balls inside and the crank SHALL turn for about a second. The drawn ball SHALL then drop out through the tube as a small ball and roll along the tray, and the large ball SHALL grow from the end of the tray. While the host waits for a ball, the drum SHALL keep turning. The large drum on tablets and larger screens SHALL turn the same way as the small one on phones.
 
 #### Scenario: Ball drawn on the display
 - **WHEN** the host draws ball 37 while a TV shows the display
-- **THEN** the drum turns with its balls moving inside, a small purple ball drops out and rolls along the tray, and the large 37 grows next to the drum
+- **THEN** the drum turns with its balls moving inside, a small ball of the thirties' color drops out and rolls along the tray, and the large 37 grows next to the drum
+
+#### Scenario: Large drum spins
+- **WHEN** the host draws a ball on a tablet or larger screen
+- **THEN** the large drum turns until the ball is out, unless the person prefers reduced motion
 
 #### Scenario: Reduced motion
 - **WHEN** a person who prefers reduced motion sees a ball drawn
 - **THEN** the drum stays still and the new ball appears at once
+
+### Requirement: Neon night look
+Every screen SHALL use the project's own "neon night" casino style:
+- a dark night background;
+- pieces outlined with pixel neon tubes in a small set of tones (pink, cyan, gold, green, violet and red), each with a soft glow;
+- titles and signs lit like neon signs.
+
+Colors SHALL come from shared tokens, so a tone changes everywhere at once. Text SHALL keep a contrast ratio of at least 4.5:1 against its background, with or without the glow.
+
+#### Scenario: Entry screen
+- **WHEN** someone opens the site
+- **THEN** the entry screen shows the role choices and forms in neon-framed panels with arcade buttons on the night background
+
+#### Scenario: Readable glow
+- **WHEN** a button label or a panel title glows
+- **THEN** the text itself stays sharp and keeps a 4.5:1 contrast against the surface behind it
+
+### Requirement: Own pixel pieces
+Frames, buttons, counters, the payout panel, the tab bar, badges, banners and icons SHALL be the project's own pixel art, drawn as vectors generated by the site. They SHALL NOT use any third-party image. Their colors SHALL be set through the tone tokens. Their pixels SHALL land on whole-pixel steps at every screen size. Pieces that grow with their content SHALL keep their corners pixel-exact and stretch only along their plain edges.
+
+#### Scenario: Long translated label
+- **WHEN** a button carries the label "Empezar el sorteo"
+- **THEN** the button grows wider, its corners and neon outline stay pixel-exact, and the whole label is visible
+
+#### Scenario: Finer frames on a TV
+- **WHEN** the display screen is shown on a 1920×1080 TV
+- **THEN** the panel frames are drawn with smaller pixels than the drum, and the drum and the ball keep their large size
+
+### Requirement: Arcade buttons
+Buttons SHALL be chunky pixel arcade buttons in their variant's tone. Each button SHALL show distinct drawings for:
+- rest;
+- hover, where the neon brightens;
+- pressed, where the button sinks;
+- busy;
+- disabled, where it is dimmed and unlit.
+
+#### Scenario: Button states
+- **WHEN** a person points at, presses, or cannot use a button
+- **THEN** the button shows its hover, pressed or disabled drawing
+
+### Requirement: Pixel icons
+The site SHALL draw its own pixel icons for: coin, money bag, ticket, winning ticket, ball, card, board, scratch card and the card mark. Each icon SHALL take its color from the surrounding tone. Each icon SHALL be hidden from screen readers when a text label says the same thing.
+
+#### Scenario: Counter icons
+- **WHEN** the host screen shows the pool and the cards in play
+- **THEN** the pool counter shows the site's money bag and the cards counter shows the site's ticket
+
+### Requirement: Own pieces on each screen
+- The host and player screens SHALL show the prizes on the site's marquee payout panel.
+- The player screen SHALL show the marks on the player's cards with the site's neon dauber mark, and owed amounts with the site's coin.
+- The display screen SHALL show the marks on winning cards with the site's dauber mark and the prizes on the marquee payout panel.
+
+#### Scenario: Host draws a ball
+- **WHEN** the host draws a ball
+- **THEN** the draw button is a green arcade button with a translated label, and the pool and prizes are shown on the marquee payout panel with translated labels and amounts
+
+#### Scenario: Player marks a number
+- **WHEN** a player marks a number
+- **THEN** a neon dauber mark appears over the number, and the number stays readable
+
+#### Scenario: Display shows the prizes
+- **WHEN** the game ends while a TV shows the display
+- **THEN** the TV shows the prizes on the marquee payout panel
+
+### Requirement: Same look in every build
+Every build SHALL show the same look, the same pieces and the same layout, whatever art exists on the machine that builds it. No screen SHALL show a missing image.
+
+#### Scenario: Machine with the old kit folder
+- **WHEN** the site is built on a machine that still has the kit folder at the repository root
+- **THEN** the built site contains no file from that folder and looks the same as the published site
+
+### Requirement: Ball animations
+When a page opens with a ball already drawn, that ball SHALL roll in next to the drum. A newly drawn ball SHALL come out of the drum as described in "Drum animation". When a person has asked their system to reduce motion, the interface SHALL show the final state without animating.
+
+#### Scenario: New ball
+- **WHEN** the display opens while ball 12 is the last ball
+- **THEN** ball 12 rolls in next to the drum
+
+#### Scenario: Reduced motion
+- **WHEN** a person who prefers reduced motion sees a ball drawn
+- **THEN** the new ball appears at once without animation

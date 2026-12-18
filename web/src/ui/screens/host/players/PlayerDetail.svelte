@@ -100,7 +100,7 @@
     {#if registering}
       <PaperCardForm {player} late={context.can('registerLatePaperCard')} ondone={() => (registering = false)} />
     {:else}
-      <Button variant="secondary" icon="sym_scratch_card" onclick={() => (registering = true)}>
+      <Button variant="secondary" icon="scratch" onclick={() => (registering = true)}>
         {context.can('registerLatePaperCard') ? m.late_card_button() : m.register_paper_card_button()}
       </Button>
     {/if}

@@ -2,7 +2,7 @@
   import { m } from '../../../paraglide/messages';
   import type { SessionView } from '../../../lib/protocol/SessionView';
   import HudCounter from '../../components/HudCounter.svelte';
-  import KitIcon from '../../components/KitIcon.svelte';
+  import PixelIcon from '../../components/PixelIcon.svelte';
   import Panel from '../../components/Panel.svelte';
   import QrCode from '../../components/QrCode.svelte';
   import { formatMoney } from '../../i18n/format';
@@ -38,9 +38,9 @@
 
   <Panel title={m.display_players_title({ count: players.length })}>
     <div class="counters">
-      <HudCounter icon="sym_ticket" label={m.hud_cards()} value={cards} />
-      <HudCounter icon="cur_coin" tone="red" label={m.hud_price()} value={money(view.public.config.priceCents)} />
-      <HudCounter icon="sym_money_bag" tone="green" label={m.hud_pool()} value={money(view.public.game.prizePoolCents)} />
+      <HudCounter icon="ticket" label={m.hud_cards()} value={cards} />
+      <HudCounter icon="coin" tone="red" label={m.hud_price()} value={money(view.public.config.priceCents)} />
+      <HudCounter icon="bag" tone="green" label={m.hud_pool()} value={money(view.public.game.prizePoolCents)} />
     </div>
     {#if players.length === 0}
       <p class="hint">{m.display_no_players()}</p>
@@ -53,7 +53,7 @@
               {#if player.resting}
                 {m.player_resting()}
               {:else}
-                <KitIcon name="sym_ticket" />
+                <PixelIcon name="ticket" />
                 {m.display_player_cards({ count: player.cards })}
               {/if}
             </span>

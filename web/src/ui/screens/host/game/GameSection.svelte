@@ -31,10 +31,10 @@
   <p class="phase">{view.public.closed ? m.session_closed() : phaseName(game.phase)}</p>
   <div class="counters">
     {#if game.phase === 'cardSelection'}
-      <HudCounter icon="sym_ticket" label={m.hud_cards()} value={playingCards} />
+      <HudCounter icon="ticket" label={m.hud_cards()} value={playingCards} />
     {:else}
-      <HudCounter icon="sym_money_bag" tone="green" label={m.hud_pool()} value={formatMoney(game.prizePoolCents, locale.current)} />
-      <HudCounter icon="sym_ball_blank" label={m.hud_balls()} value={`${game.drawn.length}/${TOTAL_BALLS}`} />
+      <HudCounter icon="bag" tone="green" label={m.hud_pool()} value={formatMoney(game.prizePoolCents, locale.current)} />
+      <HudCounter icon="ball" label={m.hud_balls()} value={`${game.drawn.length}/${TOTAL_BALLS}`} />
     {/if}
   </div>
 
@@ -45,7 +45,7 @@
       {/if}
       <div class="buttons">
         {#if context.can('drawBall')}
-          <ActionButton icon="sym_ball_blank" bind:busy={drawing} action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
+          <ActionButton icon="ball" bind:busy={drawing} action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
         {/if}
         {#if context.can('pause')}
           <ActionButton variant="secondary" action={() => context.commands.pause()}>{m.pause_button()}</ActionButton>
@@ -58,7 +58,7 @@
   {/if}
 
   {#if context.can('startDrawing')}
-    <ActionButton icon="sym_ticket" wide action={() => context.commands.startDrawing()}>{m.start_drawing_button()}</ActionButton>
+    <ActionButton icon="ticket" wide action={() => context.commands.startDrawing()}>{m.start_drawing_button()}</ActionButton>
   {/if}
 
   {#if game.phase === 'finished' && !view.public.closed}
