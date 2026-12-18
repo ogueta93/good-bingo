@@ -5,7 +5,7 @@ const ORIGINALS = {
   '/kit/Sprites/sym_ticket.png': '/assets/sym_ticket.png',
   '/kit/Sprites/cur_coin.png': '/assets/cur_coin.png',
   '/kit/Sprites/btn_draw.png': '/assets/original-btn_draw.png',
-  '/kit/Sprites/main_lottery_drum.png': '/assets/original-drum.png',
+  '/kit/Sprites/hud_match.png': '/assets/original-hud_match.png',
 };
 
 const DERIVED = {
@@ -33,7 +33,7 @@ describe('createAssetKit', () => {
     const kit = createAssetKit(ORIGINALS, {}, true);
 
     expect(kit.kitPiece('btn_draw')).toBeUndefined();
-    expect(kit.kitPiece('main_lottery_drum')).toBeUndefined();
+    expect(kit.kitPiece('hud_match')).toBeUndefined();
     expect(kit.kitFrame('btn_draw')).toBeUndefined();
   });
 

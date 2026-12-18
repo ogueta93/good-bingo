@@ -1,4 +1,4 @@
-const SPIN_MS = 600;
+const SPIN_MS = 1800;
 
 export function spinOnNewBall(drawnCount: () => number): { readonly spinning: boolean } {
   let spinning = $state(false);

@@ -81,7 +81,29 @@ impl SessionService {
             bingo_open: self.session.is_figure_open(DomainFigure::Bingo),
             claims: self.session.claims().iter().map(claim_view).collect(),
             settlement: self.session.settlement().map(settlement_view),
+            winning_cards: self.winning_cards(),
         }
+    }
+
+    pub(crate) fn winning_cards(&self) -> Vec<CardView> {
+        let claimed = self
+            .session
+            .claims()
+            .iter()
+            .filter(|claim| claim.status == DomainClaimStatus::Won)
+            .map(|claim| claim.card);
+        let paid = self
+            .session
+            .settlement()
+            .into_iter()
+            .flat_map(|settlement| settlement.payouts.iter().map(|payout| payout.card));
+        let mut seen = Vec::new();
+        for card in claimed.chain(paid) {
+            if !seen.contains(&card) {
+                seen.push(card);
+            }
+        }
+        seen.into_iter().filter_map(|card| self.card_view(card)).collect()
     }
 
     pub(crate) fn player_summary(&self, player: PlayerId) -> PlayerSummary {

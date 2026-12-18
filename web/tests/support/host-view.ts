@@ -89,6 +89,7 @@ export function hostView(changes: ViewChanges = {}): SessionView {
         bingoOpen: true,
         claims: [],
         settlement: null,
+        winningCards: [],
         ...changes.game,
       },
     },

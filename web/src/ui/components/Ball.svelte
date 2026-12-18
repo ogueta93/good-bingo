@@ -1,89 +1,80 @@
 <script lang="ts" module>
-  import type { KitPiece } from '../../adapters/asset-kit';
+  const DECADE_TONES = ['#f7c531', '#2f80ed', '#3fa34d', '#8e4ec6', '#e2453c', '#f28c28', '#1fb5c9', '#e05fa3', '#5b6b8c'];
 
-  type Decade = { sprite: KitPiece; tone: string };
-
-  const DECADES: readonly Decade[] = [
-    { sprite: 'sym_ball_blank_yellow', tone: 'gold' },
-    { sprite: 'sym_ball_blank_blue', tone: 'blue' },
-    { sprite: 'sym_ball_blank_green', tone: 'green' },
-    { sprite: 'sym_ball_blank_purple', tone: 'purple' },
-    { sprite: 'sym_ball_blank', tone: 'white' },
-  ];
-
-  export function decadeOf(number: number): Decade {
-    return DECADES[Math.min(Math.floor(number / 10), 8) % DECADES.length] ?? DECADES[0]!;
+  export function toneOf(number: number): string {
+    return DECADE_TONES[Math.min(Math.floor(number / 10), DECADE_TONES.length - 1)]!;
   }
 </script>
 
 <script lang="ts">
-  import { kitPiece } from '../../adapters/asset-kit';
+  import { BALL_GRID, BALL_SHADES } from './ball-art';
+  import { digitRuns, digitsWidth, GLYPH_HEIGHT } from './pixel-digits';
 
-  type Size = 's' | 'm' | 'l' | 'xl';
+  type Size = 'l' | 'xl';
 
   interface Props {
     number: number;
     size?: Size;
   }
 
-  let { number, size = 'm' }: Props = $props();
+  let { number, size = 'l' }: Props = $props();
 
-  const decade = $derived(decadeOf(number));
-  const sprite = $derived(kitPiece(decade.sprite));
+  const text = $derived(String(number));
+  const single = $derived(text.length === 1);
+  const gap = $derived(single ? 1 : 2);
+  const scale = $derived(single ? 2 : 1);
+  const digits = $derived(digitRuns(text, gap));
+  const x = $derived((BALL_GRID - digitsWidth(text, gap) * scale) / 2);
+  const y = $derived(Math.floor((BALL_GRID - GLYPH_HEIGHT * scale) / 2));
 </script>
 
-<span
-  class={['ball', size, decade.tone, { sprite: Boolean(sprite) }]}
-  style:background-image={sprite ? `url(${sprite})` : undefined}
->
-  <span class="number">{number}</span>
+<span class={['ball', size]} style:--tone={toneOf(number)}>
+  <svg viewBox="0 0 {BALL_GRID} {BALL_GRID}" shape-rendering="crispEdges" aria-hidden="true">
+    {#each BALL_SHADES as { shade, path } (shade)}
+      <path class={shade} d={path} />
+    {/each}
+    <g class="digits" transform="translate({x} {y}) scale({scale})">
+      {#each digits as run, index (index)}
+        <rect x={run.x} y={run.y} width={run.width} height="1" />
+      {/each}
+    </g>
+  </svg>
+  <span class="text">{text}</span>
 </span>
 
 <style>
   .ball {
-    display: inline-grid;
-    place-items: center;
+    display: inline-block;
     flex: none;
     width: var(--size);
     height: var(--size);
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #fff 0 18%, var(--tone) 60%, color-mix(in srgb, var(--tone), #000 35%));
-    color: var(--ink-900);
-    font-family: var(--font-pixel);
-    font-weight: 700;
-    font-size: calc(var(--size) * 0.3);
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
   }
 
-  .sprite {
-    border-radius: 0;
-    background: center / 100% 100% no-repeat;
-    image-rendering: pixelated;
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
-  .number {
-    display: grid;
-    place-items: center;
-    width: 56%;
-    height: 56%;
-    border-radius: 50%;
-    background: var(--ink-000);
+  .edge { fill: color-mix(in srgb, var(--tone), #000 60%); }
+  .deep { fill: color-mix(in srgb, var(--tone), #000 38%); }
+  .shadow { fill: color-mix(in srgb, var(--tone), #000 18%); }
+  .base { fill: var(--tone); }
+  .light { fill: color-mix(in srgb, var(--tone), #fff 35%); }
+  .shine { fill: color-mix(in srgb, var(--tone), #fff 80%); }
+  .face { fill: #f4f4f4; }
+  .faceShadow { fill: #c0cbdc; }
+  .digits { fill: var(--ink-900); }
+
+  .text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  .sprite .number {
-    background: none;
-    transform: translate(-8%, -8%);
-  }
-
-  .s { --size: calc(32px * var(--icon)); }
-  .m { --size: calc(16 * var(--px)); }
-  .l { --size: calc(32 * var(--px)); }
-  .xl { --size: calc(32 * round(down, calc(var(--px) * 1.5), 1px)); }
-
-  .gold { --tone: var(--gold-500); }
-  .blue { --tone: var(--blue-500); }
-  .green { --tone: var(--green-500); }
-  .purple { --tone: #b55088; }
-  .white { --tone: var(--ink-200); }
+  .l { --size: calc(36 * var(--art-px)); }
+  .xl { --size: calc(60 * var(--art-px)); }
 </style>

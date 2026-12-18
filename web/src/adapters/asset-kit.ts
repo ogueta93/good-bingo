@@ -1,9 +1,7 @@
 const textFreePieces = import.meta.glob<string>(
   [
-    '$kit/Sprites/sym_{ball_blank,ball_blank_yellow,ball_blank_blue,ball_blank_green,ball_blank_purple}.png',
-    '$kit/Sprites/sym_{money_bag,ticket,ticket_winner,pick_marker,scratch_card,keno_board}.png',
+    '$kit/Sprites/sym_{ball_blank,money_bag,ticket,ticket_winner,pick_marker,scratch_card,keno_board}.png',
     '$kit/Sprites/cur_coin.png',
-    '$kit/Sprites/anim_{ball_roll,drum_spin}.png',
   ],
   { eager: true, query: '?url', import: 'default' },
 );
@@ -22,18 +20,12 @@ export type FramePiece =
   | `${ButtonPiece}_${Exclude<ButtonState, 'normal'>}`
   | `${HudPiece}_band`
   | `${HudPiece}_body`
-  | 'main_payout_panel'
-  | 'main_keno_table';
+  | 'main_payout_panel';
 
 export type KitPiece =
   | FramePiece
   | HudPiece
-  | 'main_lottery_drum'
-  | 'main_lottery_drum_lights'
-  | 'anim_ball_roll'
-  | 'anim_drum_spin'
-  | IconPiece
-  | `sym_ball_${'blank_yellow' | 'blank_blue' | 'blank_green' | 'blank_purple'}`;
+  | IconPiece;
 
 export type IconPiece =
   | 'cur_coin'
@@ -105,12 +97,6 @@ const SLICES: Record<FramePiece, FrameSlices> = {
     fill: false,
     repeat: 'stretch',
   },
-  main_keno_table: {
-    slice: { top: 8, right: 9, bottom: 19, left: 9 },
-    inset: { top: 8, right: 9, bottom: 19, left: 9 },
-    fill: false,
-    repeat: 'stretch',
-  },
 };
 
 function buttonSlices<P extends ButtonPiece>(piece: P): Record<P | `${P}_${'hover' | 'pressed' | 'disabled'}`, FrameSlices> {
@@ -127,8 +113,6 @@ const PIECES_WITH_TEXT: ReadonlySet<string> = new Set([
   'hud_match',
   'hud_picks',
   'hud_prize',
-  'main_lottery_drum',
-  'main_lottery_drum_lights',
 ]);
 
 export interface AssetKit {

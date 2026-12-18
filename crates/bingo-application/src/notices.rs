@@ -131,6 +131,7 @@ impl SessionService {
                 vec![Notice::all(Event::FigureResolved {
                     figure: figure(*resolved),
                     claims: self.all_claims(),
+                    winning_cards: self.winning_cards(),
                 })]
             }
             SessionEvent::GameFinished { settlement, .. } => {
@@ -166,6 +167,7 @@ impl SessionService {
                 vec![Notice::all(Event::GameCorrected {
                     settlement: settlement_view(settlement),
                     stats: self.stats_view(),
+                    winning_cards: self.winning_cards(),
                 })]
             }
         }

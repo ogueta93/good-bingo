@@ -94,7 +94,7 @@
   }
 
   .drum {
-    --drum-px: round(down, calc(var(--px) / 2), 1px);
+    --drum-px: round(down, calc(var(--art-px) / 2), 1px);
     display: flex;
     justify-content: center;
   }
@@ -110,7 +110,7 @@
     .drum {
       grid-row: 1 / span 4;
       align-self: start;
-      --drum-px: var(--px);
+      --drum-px: var(--art-px);
     }
   }
 

@@ -4,12 +4,15 @@ import { SessionConnection } from './application/session-connection';
 import { SessionEntry } from './application/session-entry';
 import { HostCommands } from './application/host-commands';
 import { PlayerCommands } from './application/player-commands';
+import { BallCaller } from './application/ball-caller';
 import { BrowserNetworkSignals } from './adapters/browser-network-signals';
 import { BrowserTimer } from './adapters/browser-timer';
 import { BrowserWebSocketTransport } from './adapters/browser-websocket';
 import { serverEndpoints } from './adapters/config';
 import { FetchSessionApi } from './adapters/fetch-session-api';
 import { LocalStorageAccessStore } from './adapters/local-storage-access-store';
+import { LocalStorageVoicePreference } from './adapters/local-storage-voice-preference';
+import { WebSpeechSpeaker } from './adapters/web-speech-speaker';
 import { getLocale } from './paraglide/runtime';
 import App from './ui/App.svelte';
 import { servicesContext } from './ui/services';
@@ -23,6 +26,10 @@ const accesses = new LocalStorageAccessStore(window.localStorage);
 const entry = new SessionEntry(new FetchSessionApi(endpoints.http), accesses, timer);
 const transport = new BrowserWebSocketTransport(endpoints.socket);
 const signals = new BrowserNetworkSignals(window, document);
+const ballCaller = new BallCaller(
+  new WebSpeechSpeaker(window.speechSynthesis, navigator),
+  new LocalStorageVoicePreference(window.localStorage),
+);
 
 document.documentElement.lang = getLocale();
 
@@ -30,6 +37,7 @@ mount(App, {
   target: document.getElementById('app') as HTMLElement,
   context: servicesContext({
     entry,
+    ballCaller,
     connect: (access) =>
       new SessionConnection(access, {
         transport,
