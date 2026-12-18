@@ -22,7 +22,12 @@ When the voice is on, the display SHALL speak each new ball once, as it appears.
 - **THEN** the next ball is called in English
 
 ### Requirement: Calling claims and wins aloud
-When the voice is on, the display SHALL say each new claim with the player's name and the figure. It SHALL say the winners' names when a figure is resolved. A new ball SHALL NOT interrupt a sentence being spoken: sentences SHALL be spoken in order.
+When the voice is on, the display SHALL say:
+- each new claim, with the player's name and the figure;
+- the winners' names, when a figure is resolved;
+- that a player's claim was not correct, when the host rejects it.
+
+A new ball SHALL NOT interrupt a sentence being spoken: sentences SHALL be spoken in order.
 
 #### Scenario: Claim
 - **WHEN** the voice is on and Ana claims line
@@ -31,6 +36,10 @@ When the voice is on, the display SHALL say each new claim with the player's nam
 #### Scenario: Win
 - **WHEN** the voice is on and bingo is resolved with Ana as the winner
 - **THEN** the display says that the bingo goes to Ana
+
+#### Scenario: Wrong claim
+- **WHEN** the voice is on and the host rejects Ana's line claim
+- **THEN** the display says that Ana's line was not correct
 
 ### Requirement: Turning the voice on and off
 The display SHALL have a control to turn the voice on and off. The choice SHALL be remembered on that device. Browsers only allow sound after a person interacts with the page. When the voice is on but sound is not yet allowed, the display SHALL ask for one tap or key press, and the voice SHALL start after it. If the device has no speech synthesis, the display SHALL say so and offer no voice control. Speech SHALL happen on the device only; no text or audio SHALL be sent to any service.
