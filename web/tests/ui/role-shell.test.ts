@@ -32,14 +32,14 @@ describe('role screens', () => {
     expect(screen.getByRole('tab', { name: m.player_tab_game() })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('keep the placeholder for the display', async () => {
+  it('show the display screen for a display access', async () => {
     const display = access({ gameCode: 'ABC123', role: 'display', token: 'display-token', player: null });
     const app = renderApp({ name: 'role', role: 'display', gameCode: 'ABC123' }, [display]);
     await act(() => {
       app.transport.latest.open();
       app.transport.latest.receive({ type: 'snapshot', view: startingView('diego') });
     });
-    expect(screen.getByText(m.placeholder_display())).toBeInTheDocument();
+    expect(screen.getByText(m.display_join_title())).toBeInTheDocument();
   });
 
   it('show reconnection while the connection is down', async () => {

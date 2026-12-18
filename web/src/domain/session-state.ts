@@ -113,7 +113,7 @@ function projectEvent(view: SessionView, event: Event): SessionView {
     case 'suggestedWinners':
       return withHost(view, () => suggestionsFor(event.figure, event.claims));
     case 'figureResolved':
-      return resolveFigure(view, event.figure, event.claims);
+      return withGame(resolveFigure(view, event.figure, event.claims), { winningCards: event.winningCards });
     case 'gameFinished':
       return withStats(withGame(view, { phase: 'finished', settlement: event.settlement }), event.stats);
     case 'nextGameOpened':
@@ -126,6 +126,7 @@ function projectEvent(view: SessionView, event: Event): SessionView {
         bingoOpen: true,
         claims: [],
         settlement: null,
+        winningCards: [],
       });
     case 'sessionClosed':
       return withPublic(view, { closed: true });
@@ -151,7 +152,7 @@ function projectEvent(view: SessionView, event: Event): SessionView {
     case 'lateCardAdded':
       return withGame(view, { prizePoolCents: event.prizePoolCents });
     case 'gameCorrected':
-      return withStats(withGame(view, { settlement: event.settlement }), event.stats);
+      return withStats(withGame(view, { settlement: event.settlement, winningCards: event.winningCards }), event.stats);
     default:
       return assertNever(event);
   }

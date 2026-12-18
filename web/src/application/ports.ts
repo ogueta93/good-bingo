@@ -43,3 +43,15 @@ export interface Timer {
   after(milliseconds: number, callback: () => void): TimerHandle;
   cancel(handle: TimerHandle): void;
 }
+
+export interface Speaker {
+  readonly available: boolean;
+  needsActivation(): boolean;
+  speak(text: string, lang: string): Promise<void>;
+  cancel(): void;
+}
+
+export interface VoicePreference {
+  load(): boolean;
+  save(on: boolean): void;
+}

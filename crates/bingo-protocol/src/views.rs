@@ -63,6 +63,7 @@ pub struct GameView {
     pub bingo_open: bool,
     pub claims: Vec<ClaimView>,
     pub settlement: Option<SettlementView>,
+    pub winning_cards: Vec<CardView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

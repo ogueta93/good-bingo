@@ -7,6 +7,7 @@
   import MoneyField from '../../../components/MoneyField.svelte';
   import NumberField from '../../../components/NumberField.svelte';
   import Panel from '../../../components/Panel.svelte';
+  import Toast from '../../../components/Toast.svelte';
   import { formatPercent } from '../../../i18n/format';
   import { locale } from '../../../i18n/locale.svelte';
   import { Submission } from '../../../submission.svelte';
@@ -20,7 +21,7 @@
   let linePercentage = $state(config.linePercentage);
   let bingoPercentage = $state(config.bingoPercentage);
   let series = $state(1);
-  let saved = $state(false);
+  let notice = $state<string | null>(null);
 
   const settings = new Submission();
   const adding = new Submission();
@@ -29,21 +30,24 @@
 
   function save(event: SubmitEvent) {
     event.preventDefault();
-    saved = false;
     if (invalidPrice || tooHigh || priceCents === null) {
       return;
     }
     const price = priceCents;
     settings.run(async () => {
       await context.commands.changeSettings({ priceCents: price, linePercentage, bingoPercentage });
-      saved = true;
+      notice = m.settings_saved();
     });
   }
 
   function addSeries(event: SubmitEvent) {
     event.preventDefault();
     if (isValidSeriesCount(series)) {
-      adding.run(() => context.commands.addSeries(series));
+      const count = series;
+      adding.run(async () => {
+        await context.commands.addSeries(count);
+        notice = m.series_added({ cards: count * 6 });
+      });
     }
   }
 </script>
@@ -73,9 +77,6 @@
       />
     </div>
     <ErrorMessage failure={settings.failure} />
-    {#if saved}
-      <p class="saved" role="status">{m.settings_saved()}</p>
-    {/if}
     <Button type="submit" busy={settings.busy}>{m.save_settings_button()}</Button>
   </form>
 
@@ -94,6 +95,8 @@
   </form>
 </Panel>
 
+<Toast bind:message={notice} />
+
 <style>
   .form {
     display: grid;
@@ -105,9 +108,5 @@
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
     align-items: start;
     gap: var(--space-4);
-  }
-
-  .saved {
-    color: var(--success);
   }
 </style>

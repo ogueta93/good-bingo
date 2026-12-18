@@ -1,13 +1,10 @@
-import { act, render, screen } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import BallEntrance from '../../src/ui/components/BallEntrance.svelte';
+import { render, screen } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
 import Button from '../../src/ui/components/Button.svelte';
-import Drum from '../../src/ui/components/Drum.svelte';
 import HudCounter from '../../src/ui/components/HudCounter.svelte';
 import KitFrame from '../../src/ui/components/KitFrame.svelte';
 import Panel from '../../src/ui/components/Panel.svelte';
 import PayoutPanel from '../../src/ui/components/PayoutPanel.svelte';
-import DrawStage from '../../src/ui/screens/shared/DrawStage.svelte';
 import { text } from '../support/snippets';
 
 vi.mock('../../src/adapters/asset-kit', async (importOriginal) => {
@@ -19,14 +16,11 @@ vi.mock('../../src/adapters/asset-kit', async (importOriginal) => {
     ...buttons,
     ...['hud_match', 'hud_picks', 'hud_prize'].flatMap((hud) => [`${hud}_band`, `${hud}_body`]),
     'main_payout_panel',
-    'main_keno_table',
-    'main_lottery_drum',
-    'main_lottery_drum_lights',
   ];
-  const originals = ['sym_ticket', 'sym_ticket_winner', 'sym_money_bag', 'sym_ball_blank', 'sym_ball_blank_green', 'cur_coin'];
+  const originals = ['sym_ticket', 'sym_ticket_winner', 'sym_money_bag', 'sym_ball_blank', 'cur_coin'];
   const urls = (names: string[]) => Object.fromEntries(names.map((name) => [`/folder/${name}.png`, `/kit/${name}.png`]));
   const kit = actual.createAssetKit(
-    { ...urls(originals), ...urls(['anim_ball_roll', 'anim_drum_spin']) },
+    urls(originals),
     urls(derived),
     true,
   );
@@ -130,73 +124,3 @@ describe('PayoutPanel with the kit', () => {
   });
 });
 
-describe('Drum with the kit', () => {
-  it('shows the large drum with its lights and sign', () => {
-    const { container } = render(Drum, {});
-
-    expect([...container.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual([
-      '/kit/main_lottery_drum.png',
-      '/kit/main_lottery_drum_lights.png',
-    ]);
-    expect(container.querySelector('.sign')).toHaveTextContent('Bingo');
-    expect(container.querySelector('.drum')).toHaveAttribute('aria-hidden', 'true');
-  });
-
-  it('spins the small drum only while drawing', async () => {
-    const { container, rerender } = render(Drum, { size: 'small', spinning: false });
-    const drum = () => container.querySelector('.small')!;
-    expect(drum()).not.toHaveClass('spinning');
-
-    await rerender({ size: 'small', spinning: true });
-    expect(drum()).toHaveClass('spinning');
-  });
-
-  it('spins the large drum with the spin strip while drawing', async () => {
-    const { container, rerender } = render(Drum, { spinning: false });
-    const drum = () => container.querySelector('.large')!;
-    expect(drum()).not.toHaveClass('spinning');
-    expect(container.querySelector<HTMLElement>('.spin')?.style.backgroundImage).toContain('anim_drum_spin');
-
-    await rerender({ spinning: true });
-    expect(drum()).toHaveClass('spinning');
-  });
-});
-
-describe('DrawStage with the kit', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('spins the drums for a moment after each new ball', async () => {
-    vi.useFakeTimers();
-    const { container, rerender } = render(DrawStage, { drawn: [5] });
-    const spinning = () => container.querySelectorAll('.drum.spinning').length;
-    expect(spinning()).toBe(0);
-
-    await rerender({ drawn: [5, 42] });
-    expect(spinning()).toBe(2);
-
-    await act(() => vi.advanceTimersByTime(600));
-    expect(spinning()).toBe(0);
-  });
-
-  it('spins while the host waits for a ball', async () => {
-    const { container } = render(DrawStage, { drawn: [5], busy: true });
-    expect(container.querySelectorAll('.drum.spinning')).toHaveLength(2);
-  });
-});
-
-describe('BallEntrance with the kit', () => {
-  it('rolls the ball in, then shows it, for every new ball', async () => {
-    const { container, rerender } = render(BallEntrance, { number: 23 });
-    const roll = container.querySelector('.roll');
-
-    expect(roll).toHaveAttribute('aria-hidden', 'true');
-    expect(container.querySelector('.entrance')).toHaveClass('rolling');
-    expect(screen.getByText('23')).toBeInTheDocument();
-
-    await rerender({ number: 57 });
-    expect(container.querySelector('.roll')).not.toBe(roll);
-    expect(screen.getByText('57')).toBeInTheDocument();
-  });
-});

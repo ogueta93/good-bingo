@@ -119,6 +119,16 @@ Joining as a player opens the player screen, with three sections:
 - **Results:** the settlement of the finished game with the player's prizes highlighted, and their session balance.
 - **Me:** renaming, resting the next game, leaving on this device, and leaving the session for good between games.
 
+### Display screen
+
+Joining as display turns a TV or a large screen into the room's view of the game. It has no controls:
+
+- **Card selection:** the game code, a QR code to join as a player, and the players with their cards.
+- **Drawing:** the drum and the last ball, the board, the counters and the auto-draw countdown, a ranking of the players closest to line and bingo, a large announcement while a claim waits, and the winning cards once a figure is resolved.
+- **Finished:** the winning cards and the payout panel.
+
+The display can call the balls, claims and winners aloud with the browser's own speech synthesis, in the screen's language. Browsers only allow sound after a tap, so the first time it shows a "tap to turn the voice on" button. The voice can be muted, and the choice is remembered on that device. Nothing is sent to any service.
+
 ### Translations
 
 Texts live in `web/messages/es.json` and `web/messages/en.json` and are compiled by Paraglide JS. Every key must exist in both files.

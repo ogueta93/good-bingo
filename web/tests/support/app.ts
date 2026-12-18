@@ -4,6 +4,7 @@ import { SessionConnection } from '../../src/application/session-connection';
 import { SessionEntry } from '../../src/application/session-entry';
 import { HostCommands } from '../../src/application/host-commands';
 import { PlayerCommands } from '../../src/application/player-commands';
+import { BallCaller } from '../../src/application/ball-caller';
 import type { StoredAccess } from '../../src/domain/access';
 import type { JoinRequest } from '../../src/lib/protocol/JoinRequest';
 import type { CreateSessionRequest } from '../../src/lib/protocol/CreateSessionRequest';
@@ -12,7 +13,7 @@ import { locale } from '../../src/ui/i18n/locale.svelte';
 import { router } from '../../src/ui/router/router.svelte';
 import type { Route } from '../../src/ui/router/routes';
 import { servicesContext } from '../../src/ui/services';
-import { FakeSignals, FakeTimer, FakeTransport, MemoryAccessStore } from './fakes';
+import { FakeSignals, FakeSpeaker, FakeTimer, FakeTransport, MemoryAccessStore, MemoryVoicePreference } from './fakes';
 
 export class FakeApi implements SessionApi {
   readonly created: CreateSessionRequest[] = [];
@@ -38,7 +39,13 @@ export class FakeApi implements SessionApi {
   }
 }
 
-export function renderApp(route: Route, stored: StoredAccess[] = [], prepare: (api: FakeApi) => void = () => {}) {
+export function renderApp(
+  route: Route,
+  stored: StoredAccess[] = [],
+  prepare: (api: FakeApi) => void = () => {},
+  speaker = new FakeSpeaker(),
+  voice = new MemoryVoicePreference(),
+) {
   locale.change('es');
   router.replace(route);
   const api = new FakeApi();
@@ -49,9 +56,11 @@ export function renderApp(route: Route, stored: StoredAccess[] = [], prepare: (a
   const signals = new FakeSignals();
   const connections: SessionConnection[] = [];
   const entry = new SessionEntry(api, accesses, timer);
+  const ballCaller = new BallCaller(speaker, voice);
   const view = render(App, {
     context: servicesContext({
       entry,
+      ballCaller,
       connect: (access) => {
         const connection = new SessionConnection(access, {
           transport,
@@ -67,5 +76,5 @@ export function renderApp(route: Route, stored: StoredAccess[] = [], prepare: (a
       playerCommands: (sender, player) => new PlayerCommands(sender, player),
     }),
   });
-  return { ...view, api, accesses, transport, timer, connections };
+  return { ...view, api, accesses, transport, timer, connections, speaker, voice };
 }
