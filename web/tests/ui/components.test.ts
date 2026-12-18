@@ -3,12 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { encode } from 'uqr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { m } from '../../src/paraglide/messages';
+import Ball from '../../src/ui/components/Ball.svelte';
+import BallEntrance from '../../src/ui/components/BallEntrance.svelte';
 import CardGrid from '../../src/ui/components/CardGrid.svelte';
 import ConfirmDialog from '../../src/ui/components/ConfirmDialog.svelte';
 import Countdown from '../../src/ui/components/Countdown.svelte';
+import Drum from '../../src/ui/components/Drum.svelte';
 import NumberBoard from '../../src/ui/components/NumberBoard.svelte';
+import PixelNumber from '../../src/ui/components/PixelNumber.svelte';
 import QrCode from '../../src/ui/components/QrCode.svelte';
 import TabBar from '../../src/ui/components/TabBar.svelte';
+import DrawStage from '../../src/ui/screens/shared/DrawStage.svelte';
 import { PAPER_ROWS, layoutOf } from '../support/host-view';
 
 const TABS = [
@@ -91,7 +96,104 @@ describe('NumberBoard', () => {
     expect(screen.getByRole('img', { name: m.board_drawn({ count: 3, numbers: '7, 42, 90' }) })).toBeInTheDocument();
     expect(container.querySelectorAll('.cell')).toHaveLength(90);
     expect(container.querySelectorAll('.drawn')).toHaveLength(3);
-    expect(container.querySelector('.last')).toHaveTextContent('90');
+    expect(container.querySelector<SVGGElement>('.cell.last')?.dataset.number).toBe('90');
+    expect(container.querySelectorAll('.pop')).toHaveLength(1);
+    expect(container.querySelectorAll('.halo')).toHaveLength(1);
+  });
+
+  it('draws drawn numbers as balls in the colour of their decade and the rest as sockets', () => {
+    const { container } = render(NumberBoard, { drawn: [7, 42] });
+    const use = (number: number) => container.querySelector(`.cell[data-number="${number}"] use`)!;
+
+    expect(use(7).getAttribute('href')).toMatch(/-ball$/);
+    expect(use(42).getAttribute('href')).toMatch(/-ball$/);
+    expect(use(8).getAttribute('href')).toMatch(/-socket$/);
+    expect(use(7).getAttribute('style')).not.toBe(use(42).getAttribute('style'));
+    expect(container.querySelectorAll('.bulb').length).toBeGreaterThan(40);
+  });
+});
+
+describe('PixelNumber', () => {
+  it('draws the digits and keeps the number readable', () => {
+    const { container } = render(PixelNumber, { value: '87%' });
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('rect').length).toBeGreaterThan(10);
+    expect(screen.getByText('87%')).toBeInTheDocument();
+  });
+});
+
+describe('Ball', () => {
+  it('draws one-digit numbers larger than two-digit numbers', () => {
+    const one = render(Ball, { number: 7 });
+    const two = render(Ball, { number: 62 });
+    const scaleOf = (container: HTMLElement) => container.querySelector('.digits')!.getAttribute('transform');
+
+    expect(scaleOf(one.container)).toContain('scale(2)');
+    expect(scaleOf(two.container)).toContain('scale(1)');
+    expect(screen.getByText('62')).toBeInTheDocument();
+  });
+
+  it('colours balls by decade', () => {
+    const tone = (number: number) => render(Ball, { number }).container.querySelector<HTMLElement>('.ball')!.style.getPropertyValue('--tone');
+    expect(tone(3)).toBe(tone(9));
+    expect(tone(3)).not.toBe(tone(13));
+  });
+});
+
+describe('Drum', () => {
+  it('is a decorative drawing', () => {
+    const { container } = render(Drum, {});
+    expect(container.querySelector('svg.drum')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('.frame')).toHaveLength(8);
+  });
+
+  it('keeps turning while the host waits', () => {
+    const { container } = render(Drum, { spinning: true });
+    expect(container.querySelector('.drum')).toHaveClass('spinning');
+    expect(container.querySelector('.exit')).toBeNull();
+  });
+
+  it('turns once and lets the drawn ball out', () => {
+    const { container } = render(Drum, { exiting: 42 });
+    expect(container.querySelector('.drum')).toHaveClass('drawing');
+    expect(container.querySelectorAll('.exit rect').length).toBeGreaterThan(0);
+  });
+});
+
+describe('DrawStage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows the ball already drawn at once and runs the draw for each new ball', async () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(DrawStage, { drawn: [5] });
+    const drawing = () => container.querySelectorAll('.drum.drawing').length;
+    expect(drawing()).toBe(0);
+    expect(container.querySelector('.entrance')).not.toHaveClass('delayed');
+
+    await rerender({ drawn: [5, 42] });
+    expect(drawing()).toBe(2);
+    expect(container.querySelector('.entrance')).toHaveClass('delayed');
+    expect(screen.getAllByText('42').length).toBeGreaterThan(0);
+
+    await act(() => vi.advanceTimersByTime(1800));
+    expect(drawing()).toBe(0);
+  });
+
+  it('turns while the host waits for a ball', () => {
+    const { container } = render(DrawStage, { drawn: [5], busy: true });
+    expect(container.querySelectorAll('.drum.spinning')).toHaveLength(2);
+  });
+});
+
+describe('BallEntrance', () => {
+  it('shows each new ball', async () => {
+    const { rerender } = render(BallEntrance, { number: 23 });
+    expect(screen.getByText('23')).toBeInTheDocument();
+
+    await rerender({ number: 57 });
+    expect(screen.getByText('57')).toBeInTheDocument();
   });
 });
 

@@ -8,9 +8,9 @@
   import { reactive } from '../../reactive.svelte';
   import { router } from '../../router/router.svelte';
   import ConnectionBadge from './ConnectionBadge.svelte';
-  import SessionSummary from './SessionSummary.svelte';
   import HostScreen from '../host/HostScreen.svelte';
   import PlayerScreen from '../player/PlayerScreen.svelte';
+  import DisplayScreen from '../display/DisplayScreen.svelte';
 
   interface Props {
     connection: SessionConnection;
@@ -60,7 +60,7 @@
         onleavedevice={() => (confirmingLeave = true)}
       />
     {:else if session.current}
-      <SessionSummary role={connection.access.role} state={session.current} />
+      <DisplayScreen session={session.current} online={status.current.kind === 'connected'} />
     {:else}
       <p class="loading">{m.loading()}</p>
     {/if}
@@ -118,6 +118,10 @@
     width: min(60rem, 100%);
     margin: 0 auto;
     padding: var(--space-5) var(--space-4);
+  }
+
+  .display .content {
+    width: min(120rem, 100%);
   }
 
   .loading {

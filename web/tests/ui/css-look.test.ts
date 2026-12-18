@@ -50,12 +50,12 @@ describe('look without the kit', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Online');
   });
 
-  it('leaves out the drum', () => {
+  it('still shows the site\'s own drum', () => {
     const large = render(Drum, {});
-    const small = render(Drum, { size: 'small', spinning: true });
+    const small = render(Drum, { size: 'small' });
 
-    expect(large.container.querySelector('.drum')).toBeNull();
-    expect(small.container.querySelector('.drum')).toBeNull();
+    expect(large.container.querySelector('svg.drum.large')).toBeInTheDocument();
+    expect(small.container.querySelector('svg.drum.small')).toBeInTheDocument();
   });
 
   it('shows a new ball at once, without the roll', () => {

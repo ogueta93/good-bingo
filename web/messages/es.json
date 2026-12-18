@@ -50,16 +50,10 @@
   "leave_device_title": "¿Salir de la partida en este dispositivo?",
   "leave_device_text": "La partida sigue en marcha. Podrás volver con el código de partida.",
   "leave_device_confirm": "Salir",
-  "summary_game": "Partida nº {number}",
-  "summary_players": "Jugadores: {count}",
-  "summary_me": "Juegas como {nickname}",
   "phase_cardSelection": "Elección de cartones",
   "phase_drawing": "Sorteando",
   "phase_paused": "En pausa",
   "phase_finished": "Partida terminada",
-  "placeholder_display": "La pantalla de juego llegará en una próxima versión.",
-  "placeholder_host": "Los controles del anfitrión llegarán en una próxima versión.",
-  "placeholder_player": "Tus cartones llegarán en una próxima versión.",
   "error_connection": "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
   "error_invalid_value": "Algún dato no es válido.",
   "error_invalid_card": "Ese cartón no es válido.",
@@ -181,6 +175,7 @@
   "add_series_hint": "Se crearán {cards} cartones nuevos.",
   "invalid_series_count": "Escribe un número de 1 a 100.",
   "add_series_button": "Añadir series",
+  "series_added": "Se han añadido {cards} cartones nuevos.",
   "auto_draw_title": "Sorteo automático",
   "auto_draw_on": "Una bola cada {seconds} s",
   "auto_draw_waiting": "En pausa: seguirá al reanudar.",
@@ -507,5 +502,57 @@
   "leave_session_text": "Tus cartones digitales quedarán libres y no podrás volver con este acceso.",
   "leave_session_unavailable": "Solo puedes dejar la partida cuando no se está sorteando.",
   "balance_spent": "Gastado",
-  "balance_won": "Ganado"
+  "balance_won": "Ganado",
+  "display_join_title": "¡Únete desde el móvil!",
+  "display_join_hint": "Escanea el código QR o entra en la web con el código de partida.",
+  "display_game_code": "Código de partida",
+  "display_players_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 jugador",
+        "countPlural=other": "{count} jugadores"
+      }
+    }
+  ],
+  "display_no_players": "Aún no hay jugadores.",
+  "display_player_cards": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 cartón",
+        "countPlural=other": "{count} cartones"
+      }
+    }
+  ],
+  "hud_price": "Precio",
+  "display_claims_label": "Cantos pendientes",
+  "display_claims_line": "¡{nickname} canta línea!",
+  "display_standings_title": "Clasificación en directo",
+  "display_standings_label": "Clasificación en directo: {figure}",
+  "display_claims_bingo": "¡{nickname} canta bingo!",
+  "display_winners_label": "Cartones ganadores",
+  "display_winner": "{nickname} · cartón nº {card}",
+  "voice_on_button": "Activar la voz",
+  "voice_off_button": "Silenciar la voz",
+  "voice_activate_button": "Toca aquí para activar la voz",
+  "voice_unavailable": "La voz no está disponible en este dispositivo.",
+  "voice_ready": "Voz activada.",
+  "call_ball": "{number}. {digits}",
+  "call_claim_line": "{nickname} canta línea",
+  "call_claim_bingo": "{nickname} canta bingo",
+  "call_won_line": "La línea es para {names}",
+  "call_won_bingo": "El bingo es para {names}"
 }

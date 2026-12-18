@@ -214,6 +214,29 @@ describe('host screen', () => {
   });
 });
 
+describe('host settings feedback', () => {
+  const toast = () => screen.getAllByRole('status').find((slot) => slot.querySelector('.toast'));
+
+  it('confirms added series in a floating notice', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView());
+    await user.click(button(m.add_series_button()));
+    expect(lastCommand(app).command).toEqual({ type: 'addSeries', count: 1 });
+    await accept(app);
+    expect(toast()).toHaveTextContent(m.series_added({ cards: 6 }));
+  });
+
+  it('confirms saved settings and closes the notice on tap', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView());
+    await user.click(button(m.save_settings_button()));
+    await accept(app);
+    expect(toast()).toHaveTextContent(m.settings_saved());
+    await user.click(button(m.settings_saved()));
+    expect(toast()).toBeUndefined();
+  });
+});
+
 describe('secret join links', () => {
   it('join as host controller with the host code and leave no trace of it', async () => {
     const app = renderApp({ name: 'join', gameCode: 'ABC123', role: 'host', linkCode: null, hostCode: 'HOSTCODE' });

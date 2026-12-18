@@ -1,127 +1,214 @@
+<script lang="ts" module>
+  import { toneOf } from './Ball.svelte';
+
+  const mix = (color: string, with_: string, percent: number) => `color-mix(in srgb, ${color}, ${with_} ${percent}%)`;
+  const GLASS = 'var(--drum-glass)';
+  const METAL = 'var(--drum-metal)';
+  const STEEL = 'var(--drum-steel)';
+  const BASE = 'var(--drum-base)';
+
+  const FILLS: Record<string, string> = {
+    outline: 'var(--ink-900)',
+    glassDeep: mix(GLASS, '#000', 45),
+    glassShade: mix(GLASS, '#000', 22),
+    glass: GLASS,
+    glassLight: mix(GLASS, '#fff', 30),
+    glassShine: mix(GLASS, '#fff', 85),
+    wire: mix(GLASS, '#fff', 45),
+    metal: METAL,
+    metalLight: mix(METAL, '#fff', 45),
+    metalShade: mix(METAL, '#c2410c', 45),
+    steel: STEEL,
+    steelLight: mix(STEEL, '#fff', 70),
+    steelShade: mix(STEEL, '#000', 30),
+    base: BASE,
+    baseLight: mix(BASE, '#fff', 30),
+    baseShade: mix(BASE, '#000', 30),
+    signBody: mix(BASE, '#000', 50),
+    signText: 'var(--gold-300)',
+    signShadow: 'var(--ink-900)',
+    lightA: 'var(--gold-300)',
+    lightB: 'var(--ink-000)',
+    knob: 'var(--red-500)',
+    knobLight: mix('var(--red-500)', '#fff', 60),
+  };
+
+  for (let decade = 0; decade < 9; decade += 1) {
+    const tone = toneOf(decade * 10);
+    FILLS[`t${decade}`] = tone;
+    FILLS[`t${decade}l`] = mix(tone, '#fff', 55);
+    FILLS[`t${decade}d`] = mix(tone, '#000', 30);
+  }
+
+  export const fillOf = (key: string): string => FILLS[key] ?? 'transparent';
+</script>
+
 <script lang="ts">
-  import { kitPiece } from '../../adapters/asset-kit';
+  import { BALL_SPRITE, DRUM_BACK, DRUM_FRAMES, DRUM_FRONT, DRUM_HEIGHT, DRUM_REST, DRUM_WIDTH, EXIT_PATH } from './drum-art';
 
   interface Props {
     size?: 'small' | 'large';
     spinning?: boolean;
+    exiting?: number | null;
   }
 
-  let { size = 'large', spinning = false }: Props = $props();
+  let { size = 'large', spinning = false, exiting = null }: Props = $props();
 
-  const drum = kitPiece('main_lottery_drum');
-  const lights = kitPiece('main_lottery_drum_lights');
-  const spin = kitPiece('anim_drum_spin');
+  const exitCells = $derived(
+    exiting === null
+      ? []
+      : BALL_SPRITE.flatMap((row, y) =>
+          [...row].flatMap((cell, x) => {
+            const tone = toneOf(exiting!);
+            const fill = cell === 'h' ? mix(tone, '#fff', 55) : cell === 'd' ? mix(tone, '#000', 30) : cell === 'x' ? tone : null;
+            return fill ? [{ x: EXIT_PATH.start[0] - 3 + x, y: EXIT_PATH.start[1] - 3 + y, fill }] : [];
+          }),
+        ),
+  );
 </script>
 
-{#if size === 'large' && drum}
-  <span class={['drum', 'large', { spinning: spinning && spin }]} aria-hidden="true">
-    {#if spin}
-      <span class="spin" style:background-image={`url(${spin})`}></span>
+<svg
+  class={['drum', size, { spinning, drawing: exiting !== null && !spinning }]}
+  viewBox="0 0 {DRUM_WIDTH} {DRUM_HEIGHT}"
+  shape-rendering="crispEdges"
+  aria-hidden="true"
+>
+  {#each DRUM_BACK as { key, path } (key)}
+    <path d={path} class={key} style:fill={fillOf(key)} />
+  {/each}
+  <g class="rest">
+    {#each DRUM_REST as { key, path } (key)}
+      <path d={path} style:fill={fillOf(key)} />
+    {/each}
+  </g>
+  {#each DRUM_FRAMES as frame, index (index)}
+    <g class="frame" style:--frame={index}>
+      {#each frame as { key, path } (key)}
+        <path d={path} style:fill={fillOf(key)} />
+      {/each}
+    </g>
+  {/each}
+  {#each DRUM_FRONT as { key, path } (key)}
+    <path d={path} style:fill={fillOf(key)} />
+  {/each}
+  {#key exiting}
+    {#if exiting !== null}
+      <g class="exit" style:--drop="{EXIT_PATH.drop[1] - EXIT_PATH.start[1]}px"
+        style:--run="{EXIT_PATH.end[0] - EXIT_PATH.drop[0]}px"
+>
+        {#each exitCells as cell, index (index)}
+          <rect x={cell.x} y={cell.y} width="1" height="1" style:fill={cell.fill} />
+        {/each}
+      </g>
     {/if}
-    <img class="still" src={drum} alt="" />
-    {#if lights}
-      <img class="lights" src={lights} alt="" />
-    {/if}
-    <span class="sign">Bingo</span>
-  </span>
-{:else if size === 'small' && spin}
-  <span class={['drum', 'small', { spinning }]} style:background-image={`url(${spin})`} aria-hidden="true"></span>
-{/if}
+  {/key}
+</svg>
 
 <style>
   .drum {
-    display: inline-grid;
+    --drum-glass: var(--blue-500);
+    --drum-metal: var(--gold-500);
+    --drum-steel: var(--ink-200);
+    --drum-base: var(--red-500);
+    --spin: 0.4s;
+    display: block;
     flex: none;
+    width: calc(80 * var(--drum-px));
+    height: calc(96 * var(--drum-px));
+    overflow: visible;
   }
 
   .large {
-    position: relative;
-    width: calc(80 * var(--drum-px, var(--px)));
-    height: calc(96 * var(--drum-px, var(--px)));
-  }
-
-  .large img {
-    grid-area: 1 / 1;
-    width: 100%;
-    height: 100%;
-  }
-
-  .sign {
-    position: relative;
-    z-index: 1;
-    grid-area: 1 / 1;
-    place-self: start;
-    display: grid;
-    place-items: center;
-    width: calc(41 * var(--drum-px, var(--px)));
-    height: calc(11 * var(--drum-px, var(--px)));
-    margin: calc(79 * var(--drum-px, var(--px))) 0 0 calc(20 * var(--drum-px, var(--px)));
-    color: var(--gold-300);
-    font-family: var(--font-pixel);
-    font-size: calc(9 * var(--drum-px, var(--px)));
-    font-weight: 700;
-    line-height: 1;
-    text-shadow: var(--drum-px, var(--px)) var(--drum-px, var(--px)) 0 var(--ink-900);
-  }
-
-  .spin {
-    display: none;
-    grid-area: 1 / 1;
-    place-self: center;
-    width: calc(96 * var(--drum-px, var(--px)));
-    height: calc(96 * var(--drum-px, var(--px)));
-    background-size: 500% 100%;
-    image-rendering: pixelated;
-    animation: spin 0.5s steps(5, jump-none) infinite;
-  }
-
-  .large.spinning .spin {
-    display: block;
-  }
-
-  .large.spinning :is(img, .sign) {
-    visibility: hidden;
-  }
-
-  .lights {
-    animation: blink 1.2s steps(1, end) infinite;
+    --drum-px: var(--art-px);
   }
 
   .small {
-    width: calc(32 * var(--px));
-    height: calc(32 * var(--px));
-    background-size: 500% 100%;
-    background-position: 0 0;
-    image-rendering: pixelated;
+    --drum-px: max(1px, round(down, calc(var(--art-px) / 2), 1px));
   }
 
-  .spinning {
-    animation: spin 0.5s steps(5, jump-none) infinite;
+  .frame,
+  .exit {
+    visibility: hidden;
+  }
+
+  .lightA {
+    animation: blink 1.2s steps(1, end) infinite;
+  }
+
+  .lightB {
+    animation: blink 1.2s steps(1, end) infinite reverse;
+  }
+
+  .spinning .rest {
+    visibility: hidden;
+  }
+
+  .spinning .frame {
+    animation: frame var(--spin) steps(1, end) calc(var(--frame) * var(--spin) / 8) infinite;
+  }
+
+  .drawing .rest {
+    animation: hide calc(3 * var(--spin)) steps(1, end) 1;
+  }
+
+  .drawing .frame {
+    animation: frame var(--spin) steps(1, end) calc(var(--frame) * var(--spin) / 8) 3;
+  }
+
+  .drawing .exit {
+    animation: exit 0.7s linear 1s 1;
+  }
+
+  @keyframes frame {
+    0% {
+      visibility: visible;
+    }
+    12.5%,
+    100% {
+      visibility: hidden;
+    }
+  }
+
+  @keyframes hide {
+    0%,
+    100% {
+      visibility: hidden;
+    }
+  }
+
+  @keyframes exit {
+    0% {
+      visibility: visible;
+      transform: translate(0, 0);
+      animation-timing-function: steps(10, end);
+    }
+    20% {
+      transform: translate(0, var(--drop));
+      animation-timing-function: steps(40, end);
+    }
+    100% {
+      visibility: visible;
+      transform: translate(var(--run), var(--drop));
+    }
   }
 
   @keyframes blink {
     50% {
-      opacity: 0;
-    }
-  }
-
-  @keyframes spin {
-    to {
-      background-position: 100% 0;
+      fill: var(--ink-700);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .lights,
-    .spinning {
+    .lightA,
+    .lightB,
+    .spinning .frame,
+    .drawing .frame,
+    .drawing .rest,
+    .drawing .exit {
       animation: none;
     }
 
-    .large.spinning .spin {
-      display: none;
-    }
-
-    .large.spinning :is(img, .sign) {
+    .spinning .rest {
       visibility: visible;
     }
   }

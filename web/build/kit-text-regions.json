@@ -146,21 +146,6 @@
   },
   {
     "pieces": [
-      "main_lottery_drum",
-      "main_lottery_drum_lights"
-    ],
-    "regions": [
-      {
-        "x": 20,
-        "y": 79,
-        "width": 41,
-        "height": 11,
-        "sample": 18
-      }
-    ]
-  },
-  {
-    "pieces": [
       "main_payout_panel"
     ],
     "regions": [
@@ -177,27 +162,6 @@
         "width": 36,
         "height": 69,
         "sample": 6
-      }
-    ]
-  },
-  {
-    "pieces": [
-      "main_keno_table"
-    ],
-    "regions": [
-      {
-        "x": 47,
-        "y": 9,
-        "width": 34,
-        "height": 11,
-        "sample": 46
-      },
-      {
-        "x": 14,
-        "y": 21,
-        "width": 101,
-        "height": 57,
-        "sample": 13
       }
     ]
   }

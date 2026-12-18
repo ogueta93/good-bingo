@@ -50,16 +50,10 @@
   "leave_device_title": "Leave the game on this device?",
   "leave_device_text": "The game goes on. You can come back with the game code.",
   "leave_device_confirm": "Leave",
-  "summary_game": "Game {number}",
-  "summary_players": "Players: {count}",
-  "summary_me": "Playing as {nickname}",
   "phase_cardSelection": "Card selection",
   "phase_drawing": "Drawing",
   "phase_paused": "Paused",
   "phase_finished": "Game finished",
-  "placeholder_display": "The game display is coming in a future version.",
-  "placeholder_host": "Host controls are coming in a future version.",
-  "placeholder_player": "Your cards are coming in a future version.",
   "error_connection": "Cannot reach the server. Check your connection and try again.",
   "error_invalid_value": "Some value is not valid.",
   "error_invalid_card": "That card is not valid.",
@@ -181,6 +175,7 @@
   "add_series_hint": "{cards} new cards will be created.",
   "invalid_series_count": "Enter a number from 1 to 100.",
   "add_series_button": "Add series",
+  "series_added": "{cards} new cards added.",
   "auto_draw_title": "Automatic drawing",
   "auto_draw_on": "One ball every {seconds} s",
   "auto_draw_waiting": "Paused: it continues when you resume.",
@@ -507,5 +502,57 @@
   "leave_session_text": "Your digital cards will become free and you cannot come back with this access.",
   "leave_session_unavailable": "You can only leave the game while no game is being drawn.",
   "balance_spent": "Spent",
-  "balance_won": "Won"
+  "balance_won": "Won",
+  "display_join_title": "Join from your phone!",
+  "display_join_hint": "Scan the QR code or open the site and enter the game code.",
+  "display_game_code": "Game code",
+  "display_players_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 player",
+        "countPlural=other": "{count} players"
+      }
+    }
+  ],
+  "display_no_players": "No players yet.",
+  "display_player_cards": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 card",
+        "countPlural=other": "{count} cards"
+      }
+    }
+  ],
+  "hud_price": "Price",
+  "display_claims_label": "Pending claims",
+  "display_claims_line": "{nickname} claims line!",
+  "display_standings_title": "Live standings",
+  "display_standings_label": "Live standings: {figure}",
+  "display_claims_bingo": "{nickname} claims bingo!",
+  "display_winners_label": "Winning cards",
+  "display_winner": "{nickname} · card {card}",
+  "voice_on_button": "Turn the voice on",
+  "voice_off_button": "Mute the voice",
+  "voice_activate_button": "Tap here to turn the voice on",
+  "voice_unavailable": "The voice is not available on this device.",
+  "voice_ready": "Voice on.",
+  "call_ball": "{number}. {digits}",
+  "call_claim_line": "{nickname} claims line",
+  "call_claim_bingo": "{nickname} claims bingo",
+  "call_won_line": "The line goes to {names}",
+  "call_won_bingo": "Bingo goes to {names}"
 }

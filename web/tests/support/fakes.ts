@@ -7,8 +7,10 @@ import type {
   RealtimeHandlers,
   RealtimeSocket,
   RealtimeTransport,
+  Speaker,
   Timer,
   TimerHandle,
+  VoicePreference,
 } from '../../src/application/ports';
 import { forgetAccess, rememberAccess, type StoredAccess } from '../../src/domain/access';
 import transcripts from '../fixtures/session-transcript.json';
@@ -164,4 +166,49 @@ export function access(overrides: Partial<StoredAccess> = {}): StoredAccess {
     savedAt: 0,
     ...overrides,
   };
+}
+
+export class FakeSpeaker implements Speaker {
+  readonly spoken: { text: string; lang: string }[] = [];
+  cancelled = 0;
+  activated: boolean;
+  private finish: (() => void)[] = [];
+
+  constructor(
+    readonly available = true,
+    activated = true,
+    private readonly holdSpeech = false,
+  ) {
+    this.activated = activated;
+  }
+
+  needsActivation(): boolean {
+    return !this.activated;
+  }
+
+  speak(text: string, lang: string): Promise<void> {
+    this.spoken.push({ text, lang });
+    if (!this.holdSpeech) return Promise.resolve();
+    return new Promise((resolve) => this.finish.push(resolve));
+  }
+
+  finishSpeaking(): void {
+    this.finish.shift()?.();
+  }
+
+  cancel(): void {
+    this.cancelled += 1;
+  }
+}
+
+export class MemoryVoicePreference implements VoicePreference {
+  constructor(public on = true) {}
+
+  load(): boolean {
+    return this.on;
+  }
+
+  save(on: boolean): void {
+    this.on = on;
+  }
 }

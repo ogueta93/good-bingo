@@ -1,6 +1,7 @@
 <script lang="ts">
   import { kitPiece } from '../../adapters/asset-kit';
   import { m } from '../../paraglide/messages';
+  import PixelNumber from './PixelNumber.svelte';
 
   type Layout = readonly (readonly (number | null)[])[];
 
@@ -93,7 +94,7 @@
             tabindex={number === tabStop ? 0 : -1}
             onfocus={() => (focused = number)}
             onkeydown={(event) => move(event, number)}
-            onclick={() => onnumber(number)}>{number}</button
+            onclick={() => onnumber(number)}><PixelNumber value={number} /></button
           >
         {/if}
       {/each}
@@ -103,7 +104,9 @@
   <div class="card" role="img" aria-label={description} style:--marker={marker ? `url(${marker})` : undefined}>
     {#each layout as row, rowIndex (rowIndex)}
       {#each row as number, column (column)}
-        <span aria-hidden="true" class={cellClasses(number, rowIndex, column)}>{number ?? ''}</span>
+        <span aria-hidden="true" class={cellClasses(number, rowIndex, column)}
+          >{#if number !== null}<PixelNumber value={number} />{/if}</span
+        >
       {/each}
     {/each}
   </div>
@@ -132,10 +135,12 @@
     place-items: center;
     min-height: 2rem;
     background: var(--ink-000) no-repeat center / contain;
+    container-type: inline-size;
     color: var(--ink-900);
-    font-family: var(--font-pixel);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+  }
+
+  .cell > :global(.pixel-number) {
+    --dot: max(1px, round(down, calc(100cqi / 16), 1px));
   }
 
   button.cell {
@@ -145,7 +150,6 @@
     padding: 0;
     border: 0;
     box-shadow: inset 0 0 0 1px var(--sand-200);
-    font-size: 1rem;
     cursor: pointer;
     touch-action: manipulation;
   }

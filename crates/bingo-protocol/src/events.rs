@@ -75,6 +75,7 @@ pub enum Event {
     FigureResolved {
         figure: Figure,
         claims: Vec<ClaimView>,
+        winning_cards: Vec<CardView>,
     },
     GameFinished {
         settlement: SettlementView,
@@ -114,5 +115,6 @@ pub enum Event {
     GameCorrected {
         settlement: SettlementView,
         stats: StatsView,
+        winning_cards: Vec<CardView>,
     },
 }
