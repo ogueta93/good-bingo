@@ -31,8 +31,8 @@
     {@render controls?.()}
     <DrawStage drawn={game.drawn} featured />
     <div class="counters">
-      <HudCounter icon="sym_ball_blank" label={m.hud_balls()} value={`${game.drawn.length}/${TOTAL_BALLS}`} />
-      <HudCounter icon="sym_money_bag" tone="green" label={m.hud_pool()} value={formatMoney(game.prizePoolCents, locale.current)} />
+      <HudCounter icon="ball" label={m.hud_balls()} value={`${game.drawn.length}/${TOTAL_BALLS}`} />
+      <HudCounter icon="bag" tone="green" label={m.hud_pool()} value={formatMoney(game.prizePoolCents, locale.current)} />
     </div>
     {#if game.phase === 'paused'}
       <p class="notice">{m.paused_notice()}</p>

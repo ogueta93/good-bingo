@@ -45,8 +45,8 @@
 <Panel title={m.game_title({ number: view.public.game.number })} tone="green">
   <p class="phase">{phaseName(view.public.game.phase)}</p>
   <div class="counters">
-    <HudCounter icon="sym_ticket" label={m.hud_cards()} value={view.ownCards.length} />
-    <HudCounter icon="cur_coin" tone="red" label={m.hud_owed()} value={money(owedCents(view))} />
+    <HudCounter icon="ticket" label={m.hud_cards()} value={view.ownCards.length} />
+    <HudCounter icon="coin" tone="red" label={m.hud_owed()} value={money(owedCents(view))} />
   </div>
   <p class="hint">{m.player_price({ price: money(view.public.config.priceCents) })}</p>
 
@@ -57,9 +57,9 @@
   {#if context.can('quickPick')}
     <div class="pick">
       <NumberField id="{id}-count" label={m.quick_pick_label()} bind:value={count} min={1} {max} />
-      <ActionButton icon="sym_ticket" action={() => context.commands.quickPick(count, max)}>{m.quick_pick_button()}</ActionButton>
+      <ActionButton icon="ticket" action={() => context.commands.quickPick(count, max)}>{m.quick_pick_button()}</ActionButton>
     </div>
-    <Button variant="info" icon="sym_scratch_card" onclick={onbrowse}>{m.choose_cards_button()}</Button>
+    <Button variant="info" icon="scratch" onclick={onbrowse}>{m.choose_cards_button()}</Button>
   {:else if isAtCardLimit(view)}
     <p class="hint">{m.card_limit_reached()}</p>
   {:else if view.public.availableCards.length === 0}

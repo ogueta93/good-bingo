@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { IconPiece } from '../../adapters/asset-kit';
+  import type { IconName } from './pixel-icons';
   import { Submission } from '../submission.svelte';
   import Button, { type ButtonVariant } from './Button.svelte';
   import ErrorMessage from './ErrorMessage.svelte';
@@ -8,7 +8,7 @@
   interface Props {
     action: () => Promise<void>;
     variant?: ButtonVariant;
-    icon?: IconPiece;
+    icon?: IconName;
     disabled?: boolean;
     wide?: boolean;
     busy?: boolean;

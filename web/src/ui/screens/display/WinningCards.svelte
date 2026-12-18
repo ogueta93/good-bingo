@@ -4,7 +4,7 @@
   import { numbersOf } from '../../../domain/card-filters';
   import { winningCardsByFigure } from '../../../domain/display';
   import CardGrid from '../../components/CardGrid.svelte';
-  import KitIcon from '../../components/KitIcon.svelte';
+  import PixelIcon from '../../components/PixelIcon.svelte';
   import Panel from '../../components/Panel.svelte';
   import { figureName } from '../shared/figure-names';
 
@@ -26,7 +26,7 @@
           {#each cards as winner (winner.card.id)}
             {@const label = m.display_winner({ nickname: winner.nickname, card: winner.card.id })}
             <li>
-              <p class="winner"><KitIcon name="sym_ticket_winner" />{label}</p>
+              <p class="winner"><PixelIcon name="winner" />{label}</p>
               <CardGrid
                 layout={winner.card.layout}
                 {label}

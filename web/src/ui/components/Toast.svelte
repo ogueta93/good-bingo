@@ -35,17 +35,36 @@
   .toast {
     max-width: 32rem;
     padding: var(--space-3) var(--space-5);
-    border: 2px solid var(--success);
-    border-radius: var(--radius-m);
-    background: var(--surface-panel);
-    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 50%);
-    color: var(--text-strong);
-    font: inherit;
+    border: var(--px) solid var(--neon-green);
+    border-radius: 0;
+    background: var(--ink-900);
+    box-shadow:
+      0 0 0 var(--px) var(--neon-green-deep),
+      0 0 calc(6 * var(--px)) var(--px) var(--neon-green-glow),
+      inset 0 0 calc(6 * var(--px)) var(--neon-green-glow),
+      0 0.5rem 1.5rem rgb(0 0 0 / 50%);
+    color: var(--neon-green);
+    font-family: var(--font-pixel);
+    font-size: var(--text-m);
     font-weight: 700;
+    text-shadow: 0 0 calc(2 * var(--px)) var(--neon-green-glow);
     text-align: center;
     cursor: pointer;
     pointer-events: auto;
-    animation: rise 200ms ease-out;
+    animation:
+      rise 200ms ease-out,
+      flicker 600ms steps(1) 1;
+  }
+
+  @keyframes flicker {
+    0%,
+    30% {
+      filter: brightness(1);
+    }
+    15%,
+    45% {
+      filter: brightness(0.5);
+    }
   }
 
   @keyframes rise {

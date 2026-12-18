@@ -2,8 +2,8 @@
   import { m } from '../../../paraglide/messages';
   import type { SessionView } from '../../../lib/protocol/SessionView';
   import { pendingClaimants } from '../../../domain/display';
-  import KitFrame from '../../components/KitFrame.svelte';
-  import KitIcon from '../../components/KitIcon.svelte';
+  import NeonFrame from '../../components/NeonFrame.svelte';
+  import PixelIcon from '../../components/PixelIcon.svelte';
 
   interface Props {
     view: SessionView;
@@ -16,8 +16,8 @@
 
 <div class="live" aria-live="assertive">
   {#if claimants.length > 0}
-    <KitFrame as="section" tone="orange" class="claim-announcement" aria-label={m.display_claims_label()}>
-      <KitIcon name="sym_pick_marker" />
+    <NeonFrame as="section" tone="pink" fill="face" class="claim-announcement" aria-label={m.display_claims_label()}>
+      <PixelIcon name="star" tone="gold" />
       <ul>
         {#each claimants as { claim, nickname } (claim.id)}
           <li>
@@ -25,7 +25,7 @@
           </li>
         {/each}
       </ul>
-    </KitFrame>
+    </NeonFrame>
   {/if}
 </div>
 
@@ -38,7 +38,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    color: var(--plate-ink);
+    padding: var(--space-3) var(--space-5);
+    text-shadow: 0 0 calc(3 * var(--px)) var(--neon-pink);
     font-family: var(--font-pixel);
     font-size: clamp(1.5rem, 4vw, 4rem);
     font-weight: 700;

@@ -5,7 +5,7 @@
   import type { ClaimStatus } from '../../../../lib/protocol/ClaimStatus';
   import type { OwnCardView } from '../../../../lib/protocol/OwnCardView';
   import CardGrid from '../../../components/CardGrid.svelte';
-  import KitIcon from '../../../components/KitIcon.svelte';
+  import PixelIcon from '../../../components/PixelIcon.svelte';
   import StatusBadge from '../../../components/StatusBadge.svelte';
   import { figureName } from '../../shared/figure-names';
 
@@ -35,7 +35,7 @@
 <article class={['own-card', { muted, won }]} id="card-{card.id}" aria-label={label}>
   <header class="head">
     <h3 class="title">
-      {#if won}<KitIcon name="sym_ticket_winner" />{/if}
+      {#if won}<PixelIcon name="winner" />{/if}
       {label}
     </h3>
     {#if card.series !== null}

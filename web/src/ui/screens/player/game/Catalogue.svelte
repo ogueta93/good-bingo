@@ -164,7 +164,7 @@
         highlights={numbersOf(entry.card).filter((number) => favourites.has(number))}
       />
       {#if context.can('reserve') && quickPickMax(context.view) > 0}
-        <ActionButton icon="sym_ticket" action={() => context.commands.reserve(entry.card.id)}>{m.reserve_button()}</ActionButton>
+        <ActionButton icon="ticket" action={() => context.commands.reserve(entry.card.id)}>{m.reserve_button()}</ActionButton>
       {/if}
     </li>
   {/each}

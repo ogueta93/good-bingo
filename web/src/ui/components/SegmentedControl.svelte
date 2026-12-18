@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends string">
-  import KitFrame from './KitFrame.svelte';
+  import NeonFrame from './NeonFrame.svelte';
 
   interface Option {
     value: T;
@@ -19,15 +19,16 @@
 <fieldset class="segmented">
   <legend class="visually-hidden">{label}</legend>
   {#each options as option (option.value)}
-    <KitFrame
+    <NeonFrame
       as="label"
-      tone={option.value === value ? 'blue' : 'gray'}
-      hollow={option.value !== value}
-      class={['option', 'plate-text', { selected: option.value === value }]}
+      tone={option.value === value ? 'cyan' : 'steel'}
+      fill={option.value === value ? 'face' : 'dark'}
+      glow={option.value === value}
+      class={['option', { selected: option.value === value }]}
     >
       <input type="radio" {name} value={option.value} bind:group={value} />
       <span>{option.label}</span>
-    </KitFrame>
+    </NeonFrame>
   {/each}
 </fieldset>
 
@@ -42,6 +43,8 @@
   }
 
   .segmented :global(.option) {
+    font-family: var(--font-pixel);
+    font-weight: 700;
     flex: 1 1 7rem;
     display: flex;
     align-items: center;

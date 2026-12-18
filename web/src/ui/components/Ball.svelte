@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  const DECADE_TONES = ['#f7c531', '#2f80ed', '#3fa34d', '#8e4ec6', '#e2453c', '#f28c28', '#1fb5c9', '#e05fa3', '#5b6b8c'];
+  const DECADE_TONES = ['#ffd23f', '#1fb8ff', '#2ee87e', '#a05cff', '#ff3d5e', '#ff8a1f', '#14e0c8', '#ff4fc8', '#7b86ff'];
 
   export function toneOf(number: number): string {
     return DECADE_TONES[Math.min(Math.floor(number / 10), DECADE_TONES.length - 1)]!;

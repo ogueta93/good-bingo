@@ -17,7 +17,7 @@
     wire: mix(GLASS, '#fff', 45),
     metal: METAL,
     metalLight: mix(METAL, '#fff', 45),
-    metalShade: mix(METAL, '#c2410c', 45),
+    metalShade: mix(METAL, '#000', 45),
     steel: STEEL,
     steelLight: mix(STEEL, '#fff', 70),
     steelShade: mix(STEEL, '#000', 30),
@@ -25,12 +25,12 @@
     baseLight: mix(BASE, '#fff', 30),
     baseShade: mix(BASE, '#000', 30),
     signBody: mix(BASE, '#000', 50),
-    signText: 'var(--gold-300)',
+    signText: 'var(--neon-pink)',
     signShadow: 'var(--ink-900)',
     lightA: 'var(--gold-300)',
-    lightB: 'var(--ink-000)',
-    knob: 'var(--red-500)',
-    knobLight: mix('var(--red-500)', '#fff', 60),
+    lightB: 'var(--neon-cyan)',
+    knob: 'var(--neon-pink)',
+    knobLight: mix('var(--neon-pink)', '#fff', 60),
   };
 
   for (let decade = 0; decade < 9; decade += 1) {
@@ -106,10 +106,10 @@
 
 <style>
   .drum {
-    --drum-glass: var(--blue-500);
-    --drum-metal: var(--gold-500);
-    --drum-steel: var(--ink-200);
-    --drum-base: var(--red-500);
+    --drum-glass: #2a3fd6;
+    --drum-metal: var(--neon-cyan);
+    --drum-steel: var(--neon-steel);
+    --drum-base: var(--neon-violet-face);
     --spin: 0.4s;
     display: block;
     flex: none;

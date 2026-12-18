@@ -2,8 +2,8 @@
   import { m } from '../../../../paraglide/messages';
   import { lastAnnouncement, type FigureAnnouncement } from '../../../../domain/claim-outcomes';
   import { nicknameOf } from '../../../../domain/nickname';
-  import KitFrame from '../../../components/KitFrame.svelte';
-  import KitIcon from '../../../components/KitIcon.svelte';
+  import NeonFrame from '../../../components/NeonFrame.svelte';
+  import PixelIcon from '../../../components/PixelIcon.svelte';
   import { player } from '../player-context';
 
   const context = player();
@@ -22,10 +22,10 @@
 
 <div class="live" aria-live="polite">
   {#if announcement}
-    <KitFrame tone={announcement.won ? 'green' : 'orange'} class="figure-banner">
-      <KitIcon name="sym_ticket_winner" />
+    <NeonFrame tone={announcement.won ? 'green' : 'gold'} fill="face" class="figure-banner">
+      <PixelIcon name="winner" tone={announcement.won ? 'gold' : 'pink'} />
       <p>{text(announcement)}</p>
-    </KitFrame>
+    </NeonFrame>
   {/if}
 </div>
 
@@ -38,7 +38,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    color: var(--plate-ink);
+    padding: var(--space-2) var(--space-3);
+    font-family: var(--font-pixel);
     font-weight: 700;
   }
 </style>

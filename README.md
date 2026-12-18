@@ -96,7 +96,6 @@ Then open `http://192.168.1.20:7069` on the computer, not `localhost`, so the QR
 | Variable | Default | Description |
 | --- | --- | --- |
 | `VITE_SERVER_URL` | `http://localhost:8080` | Server address used for HTTP and WebSocket (`https` becomes `wss`) |
-| `VITE_ASSET_KIT` | (on) | Set to `off` to ignore the local asset kit |
 
 Variables can be set in the environment or in `web/.env.local`.
 
@@ -143,23 +142,17 @@ UPDATE_WEB_FIXTURES=1 cargo test -p bingo-application --test web_transcripts
 
 Without the variable, that test fails if the stored transcripts are out of date.
 
-### Asset kit
+### Art
 
-The look is built around the licensed `lottery-keno-kit-32-pro` pixel-art kit. Put the kit folder at the repository root to use it. Buttons, HUD panels, the drum, the payout panel, the board frame, balls, coins and tickets then come from the kit. They are drawn at a whole-number pixel scale: 2 on phones, 3 on tablets, 4 from 1440 px wide.
+The look is the project's own "neon night" casino pixel art.
 
-Some kit pieces have English text drawn into them (button labels, MATCH, PICKS, PRIZE, LOTTO, PAYS, KENO). The Vite plugin in `web/build/kit-pieces.ts` makes copies of those pieces without the text, so the app can write translated text on top:
-- the rectangles to erase are listed in `web/build/kit-text-regions.json`;
-- the copies go to `web/.kit-pieces/`;
-- a copy is made again only when its source file or its regions change;
-- editing the regions file during `npm run dev` regenerates the copies and reloads the page.
+- **Drawn in code:** the board, the drum, the balls, the icons and the pixel digits are SVG generated in code (`web/src/ui/components/*-art.ts`, `pixel-icons.ts`, `pixel-digits.ts`). There are no image files.
+- **CSS:** frames, buttons, counters and the payout panel are drawn in CSS.
+- **Colors:** every color comes from the tokens in `web/src/ui/styles/tokens.css`, so a tone changes everywhere at once.
+- **Pixel scale:** pixels are drawn at a whole-number scale: 2 on phones, 3 on tablets, and from 1440 px wide 3 for frames and 4 for the board, drum and balls.
+- **Font:** titles and buttons use Pixelify Sans, bundled from npm under the SIL Open Font License.
 
-The kit and `web/.kit-pieces/` are ignored by git and must never be committed or uploaded. The license forbids redistributing the kit, even modified. Automated builds never download it.
-
-Without the kit, the app draws the same HUD style with CSS and the bundled Pixelify Sans font. The GitHub Pages build always looks like that. To preview that look locally while the kit is present, set `VITE_ASSET_KIT=off`:
-
-```sh
-VITE_ASSET_KIT=off npm run dev
-```
+Earlier versions used a licensed asset kit. It is no longer used. Its folder names stay in `.gitignore` so a leftover local copy is never committed.
 
 ### Publishing to GitHub Pages
 
