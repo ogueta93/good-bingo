@@ -67,6 +67,9 @@ pub enum Command {
         card: u32,
         figure: Figure,
     },
+    RejectClaim {
+        claim: u32,
+    },
     Resolve {
         figure: Figure,
         claims: Vec<u32>,

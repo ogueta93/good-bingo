@@ -282,7 +282,7 @@ fn a_second_claim_at_the_same_ball_keeps_the_game_paused() {
         .unwrap();
     table.host(Command::Claim {
         card: other.value(),
-        figure: Figure::Bingo,
+        figure: Figure::Line,
     });
     assert_eq!(phase(&table), GamePhase::Paused);
     assert_eq!(table.service.session().claims().len(), 2);

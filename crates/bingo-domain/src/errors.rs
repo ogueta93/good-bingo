@@ -47,8 +47,6 @@ pub enum SessionError {
     GamePaused,
     #[error("the game must be paused to resolve claims")]
     GameNotPaused,
-    #[error("the number has not been drawn")]
-    NumberNotDrawn,
     #[error("the number is not on the card")]
     NumberNotOnCard,
     #[error("cards held on paper are marked on paper")]
@@ -59,8 +57,12 @@ pub enum SessionError {
     FigureClosed,
     #[error("at least one winner must be selected")]
     NoWinnersSelected,
-    #[error("the selected claim is not a valid pending claim of this figure")]
+    #[error("the selected claim is not a pending claim of this figure")]
     InvalidClaim,
+    #[error("the selected claim does not have the figure complete")]
+    ClaimNotCorrect,
+    #[error("bingo can only be claimed once the line is resolved")]
+    LineStillOpen,
     #[error("a player name must have between 1 and 20 characters")]
     InvalidName,
     #[error("the name is already used by another player")]

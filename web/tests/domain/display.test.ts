@@ -9,7 +9,7 @@ const LEO = player(2, 'Leo', { progress: { line: 60, bingo: 10 } });
 const MIA = player(3, 'Mia', { progress: { line: 40, bingo: 30 } });
 
 function claim(id: number, playerId: number, card: number, figure: ClaimView['figure'], status: ClaimView['status']): ClaimView {
-  return { id, card, player: playerId, figure, position: 10, status };
+  return { id, card, player: playerId, figure, position: 10, status, correct: true };
 }
 
 function card(id: number, rows = DIGITAL_ROWS): CardView {

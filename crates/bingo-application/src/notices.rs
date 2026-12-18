@@ -125,6 +125,13 @@ impl SessionService {
                 notices.extend(self.suggestion_notice(claim.figure));
                 notices
             }
+            SessionEvent::ClaimRejected { claim } => {
+                let mut notices = vec![Notice::all(Event::ClaimRejected {
+                    claim: claim_view(claim),
+                })];
+                notices.extend(self.suggestion_notice(claim.figure));
+                notices
+            }
             SessionEvent::FigureResolved {
                 figure: resolved, ..
             } => {

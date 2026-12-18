@@ -7,7 +7,7 @@ const PLAYERS = [player(1, 'Ana'), player(2, 'Leo')];
 const CARD = { id: 11, origin: 'pool' as const, onPaper: false, series: 1, layout: layoutOf(DIGITAL_ROWS), marks: [] };
 
 function claim(id: number, playerId: number, status: ClaimView['status']): ClaimView {
-  return { id, card: 11, player: playerId, figure: 'line', position: 5, status };
+  return { id, card: 11, player: playerId, figure: 'line', position: 5, status, correct: status !== 'rejected' };
 }
 
 function drawing(drawn: number[], claims: ClaimView[] = [], number = 1) {
@@ -35,6 +35,14 @@ describe('callouts', () => {
 
     expect(callouts(before, claimed)).toEqual([{ kind: 'claim', nickname: 'Leo', figure: 'line' }]);
     expect(callouts(claimed, claimed)).toEqual([]);
+  });
+
+  it('calls a claim the host rejects, once', () => {
+    const waiting = drawing([4], [claim(1, 1, 'pending')]);
+    const rejected = drawing([4], [claim(1, 1, 'rejected')]);
+
+    expect(callouts(waiting, rejected)).toEqual([{ kind: 'rejected', nickname: 'Ana', figure: 'line' }]);
+    expect(callouts(rejected, rejected)).toEqual([]);
   });
 
   it('calls a figure once it is won, naming the winners', () => {

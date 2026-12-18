@@ -48,8 +48,8 @@ const button = (name: string) => screen.getByRole('button', { name });
 const tab = (name: string) => screen.getByRole('tab', { name });
 
 const LINE_CLAIMS: ClaimView[] = [
-  { id: 1, card: 11, player: 1, figure: 'line', position: 5, status: 'pending' },
-  { id: 2, card: 61, player: 2, figure: 'line', position: 5, status: 'pending' },
+  { id: 1, card: 11, player: 1, figure: 'line', position: 5, status: 'pending', correct: true },
+  { id: 2, card: 61, player: 2, figure: 'line', position: 5, status: 'pending', correct: true },
 ];
 
 describe('host screen', () => {
@@ -124,7 +124,26 @@ describe('host screen', () => {
     expect(lastCommand(app).command).toEqual({ type: 'resolve', figure: 'line', claims: [2, 1] });
   });
 
-  it('claims bingo for a paper card and says when the card does not have it', async () => {
+  it('shows the verdict of each waiting claim in the banner', async () => {
+    const wrong: ClaimView = { ...LINE_CLAIMS[0]!, correct: false };
+    await hostApp(hostView({ game: { phase: 'drawing', drawn: [3, 25], claims: [wrong, LINE_CLAIMS[1]!] } }));
+    const banner = screen.getByRole('region', { name: m.claims_banner_label() });
+    expect(within(banner).getByText(m.claim_verdict_incorrect())).toBeInTheDocument();
+    expect(within(banner).getByText(m.claim_verdict_correct())).toBeInTheDocument();
+  });
+
+  it('lets the host only discard an incorrect claim', async () => {
+    const user = userEvent.setup();
+    const wrong: ClaimView = { ...LINE_CLAIMS[0]!, correct: false };
+    const app = await hostApp(hostView({ game: { phase: 'paused', drawn: [3, 25], claims: [wrong] } }));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByText(m.claim_cannot_win())).toBeInTheDocument();
+    expect(button(m.resolve_button({ figure: m.figure_line() }))).toBeDisabled();
+    await user.click(button(m.discard_claim_button()));
+    expect(lastCommand(app).command).toEqual({ type: 'rejectClaim', claim: 1 });
+  });
+
+  it('claims bingo for a paper card and shows its verdict', async () => {
     const user = userEvent.setup();
     const app = await hostApp(hostView({ game: { phase: 'paused', drawn: [3, 25], lineOpen: false } }), 'players');
     await user.click(screen.getByRole('button', { name: /Carmen/ }));
@@ -136,12 +155,13 @@ describe('host screen', () => {
         type: 'event',
         event: {
           type: 'claimSubmitted',
-          claim: { id: 9, card: 61, player: 2, figure: 'bingo', position: 2, status: 'rejected' },
+          claim: { id: 9, card: 61, player: 2, figure: 'bingo', position: 2, status: 'pending', correct: false },
         },
       }),
     );
     await accept(app);
-    expect(await screen.findByText(m.claim_invalid_bingo())).toBeInTheDocument();
+    const outcome = await screen.findByText(m.claim_recorded(), { exact: false });
+    expect(within(outcome).getByText(m.claim_verdict_incorrect())).toBeInTheDocument();
   });
 
   it('registers a paper card typed row by row', async () => {

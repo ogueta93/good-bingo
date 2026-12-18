@@ -289,6 +289,9 @@ impl Table {
     }
 
     pub fn win(&mut self, figure: Figure) -> CardId {
+        if figure == Figure::Bingo && self.service.session().is_figure_open(DomainFigure::Line) {
+            self.win(Figure::Line);
+        }
         let domain = match figure {
             Figure::Line => DomainFigure::Line,
             Figure::Bingo => DomainFigure::Bingo,

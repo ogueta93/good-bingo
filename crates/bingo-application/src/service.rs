@@ -608,6 +608,9 @@ impl SessionService {
                     .claim_as_host(CardId::new(*card), domain_figure(*figure))?
                     .events
             }
+            (Role::Host, Command::RejectClaim { claim }) => {
+                self.session.reject_claim(ClaimId::new(*claim))?.events
+            }
             (Role::Host, Command::Resolve { figure, claims }) => {
                 let claims: Vec<ClaimId> = claims.iter().map(|id| ClaimId::new(*id)).collect();
                 self.session

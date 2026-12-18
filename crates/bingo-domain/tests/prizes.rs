@@ -82,7 +82,8 @@ fn bingo_before_any_line_takes_the_line_prize() {
     session.quick_pick(player, 2, &mut random).unwrap();
     session.start_drawing().unwrap();
 
-    win(&mut session, &mut random, Figure::Bingo);
+    let bingo_card = win(&mut session, &mut random, Figure::Bingo);
+    session.correct_winners(&[], &[bingo_card]).unwrap();
 
     let settlement = session.settlement().unwrap();
     assert_eq!(settlement.payouts.len(), 1);

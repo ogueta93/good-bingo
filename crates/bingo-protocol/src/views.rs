@@ -167,6 +167,7 @@ pub struct ClaimView {
     pub player: u32,
     pub figure: Figure,
     pub position: u8,
+    pub correct: bool,
     pub status: ClaimStatus,
 }
 

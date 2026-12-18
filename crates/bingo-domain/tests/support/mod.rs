@@ -101,6 +101,9 @@ pub fn claim(session: &mut Session, card: CardId, figure: Figure) -> ClaimId {
 }
 
 pub fn win(session: &mut Session, random: &mut SeededRandom, figure: Figure) -> CardId {
+    if figure == Figure::Bingo && session.is_figure_open(Figure::Line) {
+        win(session, random, Figure::Line);
+    }
     draw_until(session, random, |s| first_card_with(s, figure).is_some());
     let card = first_card_with(session, figure).unwrap();
     mark_drawn_numbers(session, card);

@@ -2,8 +2,10 @@
   import { m } from '../../../../paraglide/messages';
   import type { Figure } from '../../../../lib/protocol/Figure';
   import { pendingClaims, suggestedWinners } from '../../../../domain/host-selectors';
+  import ActionButton from '../../../components/ActionButton.svelte';
   import Button from '../../../components/Button.svelte';
   import CardGrid from '../../../components/CardGrid.svelte';
+  import ClaimVerdict from '../../../components/ClaimVerdict.svelte';
   import ErrorMessage from '../../../components/ErrorMessage.svelte';
   import Panel from '../../../components/Panel.svelte';
   import { Submission } from '../../../submission.svelte';
@@ -27,6 +29,13 @@
     selected = [...suggested];
   });
 
+  $effect(() => {
+    const waiting = new Set(claims.map((claim) => claim.id));
+    if (selected.some((id) => !waiting.has(id))) {
+      selected = selected.filter((id) => waiting.has(id));
+    }
+  });
+
   function layoutOf(card: number) {
     return context.view.host?.heldCards.find((held) => held.card.id === card)?.card.layout ?? [];
   }
@@ -46,24 +55,37 @@
     {#each claims as claim (claim.id)}
       {@const nickname = nicknameOf(context.view, claim.player)}
       <li>
-        <label class="choice">
-          <input
-            type="checkbox"
-            checked={selected.includes(claim.id)}
-            onchange={(event) => toggle(claim.id, event.currentTarget.checked)}
-          />
-          <span>
-            {m.claim_choice({ nickname, card: claim.card, position: claim.position })}
-            {#if suggested.includes(claim.id)}
-              <strong class="suggested">{m.suggested_winner()}</strong>
-            {/if}
-          </span>
-        </label>
+        <div class="head">
+          {#if claim.correct}
+            <label class="choice">
+              <input
+                type="checkbox"
+                checked={selected.includes(claim.id)}
+                onchange={(event) => toggle(claim.id, event.currentTarget.checked)}
+              />
+              <span>
+                {m.claim_choice({ nickname, card: claim.card, position: claim.position })}
+                {#if suggested.includes(claim.id)}
+                  <strong class="suggested">{m.suggested_winner()}</strong>
+                {/if}
+              </span>
+            </label>
+          {:else}
+            <p class="choice">{m.claim_choice({ nickname, card: claim.card, position: claim.position })}</p>
+          {/if}
+          <ClaimVerdict correct={claim.correct} />
+        </div>
+        {#if !claim.correct}
+          <p class="cannot-win">{m.claim_cannot_win()}</p>
+        {/if}
         <CardGrid
           layout={layoutOf(claim.card)}
           label={m.card_label({ card: claim.card, nickname })}
           drawn={context.view.public.game.drawn.slice(0, claim.position)}
         />
+        <ActionButton variant="danger" action={() => context.commands.rejectClaim(claim.id)}>
+          {m.discard_claim_button()}
+        </ActionButton>
       </li>
     {/each}
   </ul>
@@ -90,6 +112,22 @@
   li {
     display: grid;
     gap: var(--space-2);
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .cannot-win {
+    color: var(--danger-text);
+    font-weight: 700;
+  }
+
+  li > :global(.button) {
+    justify-self: start;
   }
 
   .choice {

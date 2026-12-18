@@ -1,3 +1,4 @@
+import type { Figure } from '../lib/protocol/Figure';
 import type { OwnCardView } from '../lib/protocol/OwnCardView';
 import type { PlayerSummary } from '../lib/protocol/PlayerSummary';
 import type { SessionView } from '../lib/protocol/SessionView';
@@ -41,6 +42,12 @@ export function isTakingPart(view: SessionView): boolean {
   return Boolean(player) && !player!.resting && view.ownCards.length > 0;
 }
 
+export function claimableFigure(view: SessionView): Figure | null {
+  const game = view.public.game;
+  if (game.lineOpen) return 'line';
+  return game.bingoOpen ? 'bingo' : null;
+}
+
 export function allowedPlayerActions(view: SessionView): ReadonlySet<PlayerAction> {
   if (view.public.closed || !me(view)) {
     return new Set();
@@ -58,8 +65,9 @@ export function allowedPlayerActions(view: SessionView): ReadonlySet<PlayerActio
     case 'paused':
       if (isTakingPart(view) && digitalCards(view).length > 0) {
         actions.add('mark');
-        if (game.lineOpen) actions.add('claimLine');
-        if (game.bingoOpen) actions.add('claimBingo');
+        const figure = claimableFigure(view);
+        if (figure === 'line') actions.add('claimLine');
+        if (figure === 'bingo') actions.add('claimBingo');
       }
       break;
     case 'finished':
