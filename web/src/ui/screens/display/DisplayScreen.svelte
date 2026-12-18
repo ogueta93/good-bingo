@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { SessionState } from '../../../domain/session-state';
   import type { SessionView } from '../../../lib/protocol/SessionView';
   import { callouts } from '../../../domain/callouts';
+  import type { Rejection } from './ClaimAnnouncement.svelte';
   import { m } from '../../../paraglide/messages';
   import SettlementPanel from '../shared/SettlementPanel.svelte';
   import { nicknameOf } from '../../../domain/nickname';
@@ -24,7 +26,10 @@
   const caller = services().ballCaller;
   const view = $derived(session.view);
   const game = $derived(view.public.game);
+  const REJECTION_SHOWN_MS = 6000;
+
   let previous: SessionView | null = null;
+  let rejections = $state.raw<Rejection[]>([]);
 
   $effect(() => {
     const next = view;
@@ -33,9 +38,19 @@
       return;
     }
     const lang = locale.current;
-    caller.call(callouts(previous, next).map((callout) => phraseOf(callout, lang)));
+    const fresh = callouts(previous, next);
+    caller.call(fresh.map((callout) => phraseOf(callout, lang)));
+    fresh.filter((callout): callout is Rejection => callout.kind === 'rejected').forEach(showRejection);
     previous = next;
   });
+
+  function showRejection(rejection: Rejection) {
+    rejections = [...untrack(() => rejections), rejection];
+    setTimeout(() => {
+      rejections = rejections.filter((shown) => shown !== rejection);
+    }, REJECTION_SHOWN_MS);
+  }
+
   const drawing = $derived(
     !view.public.closed && game.phase !== 'cardSelection' && !(game.phase === 'finished' && game.settlement),
   );
@@ -45,7 +60,7 @@
   {#if !drawing}
     <VoiceControl />
   {/if}
-  <ClaimAnnouncement {view} />
+  <ClaimAnnouncement {view} {rejections} />
 
   {#if view.public.closed}
     <p class="closed">{m.session_closed()}</p>

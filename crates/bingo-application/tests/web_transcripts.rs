@@ -329,6 +329,18 @@ fn record_session() -> Vec<Transcript> {
     recorder.host(Command::SetAutoDraw {
         interval_seconds: None,
     });
+    recorder.host(Command::DrawBall);
+    let early = recorder.table.service.session().cards_of(diego)[0];
+    recorder.run(
+        &diego_token,
+        Command::Claim {
+            card: early.value(),
+            figure: Figure::Line,
+        },
+    );
+    recorder.host(Command::Pause);
+    recorder.host(Command::RejectClaim { claim: 1 });
+    recorder.host(Command::Resume);
     let line = recorder.draw_until_digital(DomainFigure::Line);
     let paper = recorder.table.service.session().cards_of(carmen)[0];
     recorder.host(Command::Claim {

@@ -5,7 +5,6 @@
   import { TOTAL_BALLS } from '../../../../domain/host-controls';
   import { markingPlan } from '../../../../domain/marking';
   import { isTakingPart } from '../../../../domain/player-controls';
-  import ActionButton from '../../../components/ActionButton.svelte';
   import HudCounter from '../../../components/HudCounter.svelte';
   import NumberBoard from '../../../components/NumberBoard.svelte';
   import Panel from '../../../components/Panel.svelte';
@@ -30,10 +29,6 @@
 
   async function tap(card: number, number: number) {
     const plan = markingPlan(view, card, number);
-    if (plan.kind === 'notDrawn') {
-      notices[card] = m.not_drawn_yet({ number });
-      return;
-    }
     delete notices[card];
     if (toggling.has(number)) return;
     toggling.add(number);
@@ -87,18 +82,7 @@
         claims={claimsOfCard(view, card.id)}
         notice={notices[card.id] ?? null}
         onnumber={context.can('mark') ? (number) => tap(card.id, number) : undefined}
-      >
-        {#snippet actions()}
-          {#if !card.onPaper}
-            {#if context.can('claimLine')}
-              <ActionButton variant="claim" action={() => context.commands.claim(card.id, 'line')}>{m.claim_line_button()}</ActionButton>
-            {/if}
-            {#if context.can('claimBingo')}
-              <ActionButton variant="claim" action={() => context.commands.claim(card.id, 'bingo')}>{m.claim_bingo_button()}</ActionButton>
-            {/if}
-          {/if}
-        {/snippet}
-      </OwnCard>
+      />
     {/each}
   </section>
 {/if}

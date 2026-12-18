@@ -4,6 +4,7 @@
   import type { PlayerSender } from '../../../application/player-commands';
   import type { SessionState } from '../../../domain/session-state';
   import { allowedPlayerActions } from '../../../domain/player-controls';
+  import ClaimBar from './game/ClaimBar.svelte';
   import TabBar, { panelId, tabId } from '../../components/TabBar.svelte';
   import { router } from '../../router/router.svelte';
   import { services } from '../../services';
@@ -71,7 +72,9 @@
     {/if}
   </div>
 
-  <div class="tab-bar">
+  <div class="dock">
+    <ClaimBar />
+    <div class="tab-bar">
     <TabBar
       {id}
       label={m.player_sections_label()}
@@ -82,6 +85,7 @@
         { value: 'me', label: m.player_tab_me() },
       ]}
     />
+    </div>
   </div>
 </div>
 
@@ -97,27 +101,36 @@
     gap: var(--space-4);
   }
 
-  .tab-bar {
+  .dock {
     position: sticky;
     bottom: 0;
     z-index: 1;
+    display: grid;
+    gap: var(--space-2);
     margin: 0 calc(-1 * var(--space-4));
+  }
+
+  .tab-bar {
     border-top: var(--border-width) solid var(--border-subtle);
   }
 
   @media (min-width: 64rem), (max-height: 30rem) {
-    .tab-bar {
+    .dock {
       order: -1;
       top: 0;
       bottom: auto;
       margin: 0;
+    }
+
+    .tab-bar {
+      order: -1;
       border: var(--border-width) solid var(--border-subtle);
       border-radius: var(--radius-m);
     }
   }
 
   @media (max-height: 30rem) {
-    .tab-bar {
+    .dock {
       position: static;
     }
   }

@@ -68,6 +68,9 @@ pub enum Event {
     ClaimSubmitted {
         claim: ClaimView,
     },
+    ClaimRejected {
+        claim: ClaimView,
+    },
     SuggestedWinners {
         figure: Figure,
         claims: Vec<u32>,

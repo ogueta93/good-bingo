@@ -110,6 +110,10 @@ function projectEvent(view: SessionView, event: Event): SessionView {
       return updateMarks(view, event.card, (marks) => marks.filter((n) => n !== event.number));
     case 'claimSubmitted':
       return withGame(view, { claims: [...view.public.game.claims, event.claim] });
+    case 'claimRejected':
+      return withGame(view, {
+        claims: view.public.game.claims.map((claim) => (claim.id === event.claim.id ? event.claim : claim)),
+      });
     case 'suggestedWinners':
       return withHost(view, () => suggestionsFor(event.figure, event.claims));
     case 'figureResolved':

@@ -32,7 +32,7 @@ function drawing(players: PlayerSummary[], game: Partial<GameView> = {}): Sessio
 }
 
 function claim(id: number, card: number, playerId: number, figure: ClaimView['figure'], status: ClaimView['status']): ClaimView {
-  return { id, card, player: playerId, figure, position: 3, status };
+  return { id, card, player: playerId, figure, position: 3, status, correct: status !== 'rejected' };
 }
 
 async function displayApp(view: SessionView, speaker = new FakeSpeaker(), voice = new MemoryVoicePreference(false)) {
@@ -150,6 +150,21 @@ describe('display while drawing', () => {
     await update(app, drawing([ANA, LUIS], { claims: [claim(1, 21, 2, 'line', 'won')], lineOpen: false }));
     expect(screen.queryByRole('region', { name: m.display_claims_label() })).not.toBeInTheDocument();
   });
+
+  describe('with a rejected claim', () => {
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => vi.useRealTimers());
+
+    it('says for a while that the claim was not correct', async () => {
+      const app = await displayApp(drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 21, 2, 'line', 'pending')] }));
+      await update(app, drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 21, 2, 'line', 'rejected')] }));
+      expect(screen.queryByRole('region', { name: m.display_claims_label() })).not.toBeInTheDocument();
+      expect(screen.getByText(m.display_rejected_line({ nickname: 'Luis' }))).toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTime(6000));
+      expect(screen.queryByText(m.display_rejected_line({ nickname: 'Luis' }))).not.toBeInTheDocument();
+    });
+  });
 });
 
 describe('display when the game is finished', () => {
@@ -202,6 +217,17 @@ describe('display voice', () => {
     const app = await displayApp(drawing([ANA, LUIS]), speaker, new MemoryVoicePreference(true));
     await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 7] }));
     expect(speaker.spoken.at(-1)).toEqual({ text: '7', lang: 'es-ES' });
+  });
+
+  it('says out loud that a rejected claim was not correct', async () => {
+    const speaker = new FakeSpeaker();
+    const app = await displayApp(
+      drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 22, 2, 'bingo', 'pending')], lineOpen: false }),
+      speaker,
+      new MemoryVoicePreference(true),
+    );
+    await update(app, drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 22, 2, 'bingo', 'rejected')], lineOpen: false }));
+    expect(speaker.spoken.at(-1)).toEqual({ text: m.call_rejected_bingo({ nickname: 'Luis' }), lang: 'es-ES' });
   });
 
   it('asks for a tap when the browser needs one first', async () => {

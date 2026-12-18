@@ -30,6 +30,9 @@ fn is_drawn(session: &Session, numbers: bingo_domain::NumberSet) -> bool {
 }
 
 fn finish_with_diego_bingo(t: &mut Table, also_complete: Option<CardId>) {
+    if t.session.is_figure_open(Figure::Line) {
+        win(&mut t.session, &mut t.random, Figure::Line);
+    }
     let diego_card = t.diego_card;
     draw_until(&mut t.session, &mut t.random, |s| {
         s.card_progress(diego_card).unwrap().bingo == 100
@@ -127,7 +130,7 @@ fn late_card_is_checked_against_balls_drawn_before_it() {
 
     assert_eq!(card, late);
     assert_eq!(t.session.card_progress(card).unwrap().line, 100);
-    assert!(claim.is_valid());
+    assert!(claim.correct);
 }
 
 #[test]
@@ -147,7 +150,7 @@ fn forgotten_card_after_the_bingo_recalculates_the_settlement() {
     assert_eq!(settlement.pool, euros(200));
     assert_eq!(
         bingo_payouts(&t.session),
-        vec![(t.diego_card, t.diego, 180)]
+        vec![(t.diego_card, t.diego, 140)]
     );
     let records = t.session.game_records();
     assert_eq!(records.len(), 1);

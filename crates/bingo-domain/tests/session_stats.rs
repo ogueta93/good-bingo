@@ -3,11 +3,8 @@ mod support;
 use bingo_domain::{CardId, Figure, PlayerId, Session};
 use support::*;
 
-fn play_single_card_game(session: &mut Session, random: &mut SeededRandom, with_line: bool) {
+fn play_single_card_game(session: &mut Session, random: &mut SeededRandom) {
     session.start_drawing().unwrap();
-    if with_line {
-        win(session, random, Figure::Line);
-    }
     win(session, random, Figure::Bingo);
 }
 
@@ -24,9 +21,9 @@ fn session_with_one_card(seed: u64) -> (Session, SeededRandom, PlayerId, PlayerI
 #[test]
 fn finished_games_are_recorded() {
     let (mut session, mut random, diego, _, card) = session_with_one_card(1);
-    play_single_card_game(&mut session, &mut random, true);
+    play_single_card_game(&mut session, &mut random);
     session.open_next_game().unwrap();
-    play_single_card_game(&mut session, &mut random, false);
+    play_single_card_game(&mut session, &mut random);
 
     let records = session.game_records();
     assert_eq!(records.len(), 2);
@@ -35,26 +32,26 @@ fn finished_games_are_recorded() {
     assert_eq!(second.prize_pool, euros(100));
     assert_eq!(second.cards, vec![(card, diego)]);
     assert!(!second.draw_history.is_empty());
-    assert_eq!(second.payouts.len(), 1);
+    assert_eq!(second.payouts.len(), 2);
     assert_eq!(second.host_share, euros(10));
 }
 
 #[test]
 fn card_statistics_span_different_holders() {
     let (mut session, mut random, diego, alejandro, card) = session_with_one_card(2);
-    play_single_card_game(&mut session, &mut random, true);
+    play_single_card_game(&mut session, &mut random);
     session.open_next_game().unwrap();
     session.release(diego, card).unwrap();
     session.reserve(alejandro, card).unwrap();
-    play_single_card_game(&mut session, &mut random, false);
+    play_single_card_game(&mut session, &mut random);
     session.open_next_game().unwrap();
     session.release(alejandro, card).unwrap();
 
     let stats = session.card_stats_of(card);
     assert_eq!(stats.games_played, 2);
-    assert_eq!(stats.lines_won, 1);
+    assert_eq!(stats.lines_won, 2);
     assert_eq!(stats.bingos_won, 2);
-    assert_eq!(stats.total_won, euros(20 + 70 + 90));
+    assert_eq!(stats.total_won, euros(20 + 70 + 20 + 70));
     assert_eq!(session.player_stats_of(diego).total_won, euros(90));
     assert_eq!(session.player_stats_of(alejandro).total_won, euros(90));
 }
@@ -67,7 +64,7 @@ fn re_registered_physical_card_keeps_statistics() {
     let player = join(&mut session, "Paper");
     let layout = donor.card(donor.available_cards()[0]).unwrap().layout();
     let card = session.register_physical(player, layout).unwrap().value;
-    play_single_card_game(&mut session, &mut random, false);
+    play_single_card_game(&mut session, &mut random);
     session.open_next_game().unwrap();
     session.release(player, card).unwrap();
 
@@ -153,7 +150,7 @@ fn session_totals_and_rankings() {
 fn statistics_only_include_finished_games() {
     let (mut session, mut random, _, _, _) = session_with_one_card(6);
     for _ in 0..2 {
-        play_single_card_game(&mut session, &mut random, false);
+        play_single_card_game(&mut session, &mut random);
         session.open_next_game().unwrap();
     }
     session.start_drawing().unwrap();

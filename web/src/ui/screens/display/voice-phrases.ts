@@ -27,6 +27,14 @@ export function phraseOf(callout: Callout, locale: Locale): Phrase {
             : m.call_claim_bingo({ nickname: callout.nickname }, options),
         lang,
       };
+    case 'rejected':
+      return {
+        text:
+          callout.figure === 'line'
+            ? m.call_rejected_line({ nickname: callout.nickname }, options)
+            : m.call_rejected_bingo({ nickname: callout.nickname }, options),
+        lang,
+      };
     case 'won': {
       const names = new Intl.ListFormat(locale, { type: 'conjunction' }).format(callout.nicknames);
       return {

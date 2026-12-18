@@ -7,6 +7,7 @@
   import ActionButton from '../../../components/ActionButton.svelte';
   import Button from '../../../components/Button.svelte';
   import CardGrid from '../../../components/CardGrid.svelte';
+  import ClaimVerdict from '../../../components/ClaimVerdict.svelte';
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';
   import { host } from '../host-context';
 
@@ -28,7 +29,7 @@
   const claimOutcome = $derived(claimedFigure && lastClaimStatus(claimedFigure));
 
   function lastClaimStatus(figure: Figure) {
-    return game.claims.findLast((claim) => claim.card === card.id && claim.figure === figure)?.status;
+    return game.claims.findLast((claim) => claim.card === card.id && claim.figure === figure);
   }
 
   async function claim(figure: Figure) {
@@ -65,17 +66,19 @@
           {m.claim_line_for_card()}
         </ActionButton>
       {/if}
-      <ActionButton variant="secondary" action={() => claim('bingo')}>
-        {m.claim_bingo_for_card()}
-      </ActionButton>
+      {#if !game.lineOpen && game.bingoOpen}
+        <ActionButton variant="secondary" action={() => claim('bingo')}>
+          {m.claim_bingo_for_card()}
+        </ActionButton>
+      {/if}
     {/if}
     {#if context.can('releasePaperCard') && card.onPaper}
       <Button variant="secondary" onclick={() => (confirmingRelease = true)}>{m.release_paper_card_button()}</Button>
     {/if}
   </div>
-  {#if claimedFigure && claimOutcome === 'pending'}
-    <p class="outcome" role="status">{m.claim_recorded()}</p>
-  {:else if claimedFigure && claimOutcome === 'rejected'}
+  {#if claimedFigure && claimOutcome?.status === 'pending'}
+    <p class="outcome" role="status">{m.claim_recorded()} <ClaimVerdict correct={claimOutcome.correct} /></p>
+  {:else if claimedFigure && claimOutcome?.status === 'rejected'}
     <p class="outcome invalid" role="status">{INVALID_CLAIM[claimedFigure]()}</p>
   {/if}
 </article>

@@ -72,7 +72,7 @@ fn marking_a_drawn_number_on_own_card() {
 }
 
 #[test]
-fn marking_an_undrawn_number_is_rejected() {
+fn marking_an_undrawn_number() {
     let mut t = table(2);
     let undrawn = t
         .session
@@ -82,10 +82,8 @@ fn marking_an_undrawn_number_is_rejected() {
         .iter()
         .next()
         .unwrap();
-    assert_eq!(
-        t.session.mark(t.diego, t.diego_card, undrawn),
-        Err(SessionError::NumberNotDrawn)
-    );
+    t.session.mark(t.diego, t.diego_card, undrawn).unwrap();
+    assert!(t.session.marks_of(t.diego_card).contains(undrawn));
 }
 
 #[test]
@@ -182,9 +180,10 @@ fn claim_records_the_current_ball() {
 #[test]
 fn host_claims_for_a_physical_card() {
     let (mut session, mut random, card) = physical_table(10);
-    session.draw(&mut random).unwrap();
+    win(&mut session, &mut random, Figure::Line);
     let claim = session.claim_as_host(card, Figure::Bingo).unwrap().value;
     assert_eq!(claim.card, card);
+    assert_eq!(claim.status, ClaimStatus::Pending);
 }
 
 #[test]
@@ -227,40 +226,89 @@ fn valid_line_claim_with_drawn_and_marked_row() {
     mark_drawn_numbers(&mut t.session, card);
     let claim = t.session.claim(t.diego, card, Figure::Line).unwrap().value;
     assert_eq!(claim.status, ClaimStatus::Pending);
+    assert!(claim.correct);
 }
 
 #[test]
-fn complete_but_unmarked_row_is_invalid() {
+fn complete_but_unmarked_row_is_correct() {
     let mut t = table(15);
     let card = t.diego_card;
     draw_until(&mut t.session, &mut t.random, |s| {
         s.card_progress(card).unwrap().line == 100
     });
     let claim = t.session.claim(t.diego, card, Figure::Line).unwrap().value;
-    assert_eq!(claim.status, ClaimStatus::Rejected);
+    assert_eq!(claim.status, ClaimStatus::Pending);
+    assert!(claim.correct);
 }
 
 #[test]
-fn incomplete_bingo_is_invalid() {
+fn incomplete_bingo_marked_with_an_undrawn_number_is_incorrect() {
     let mut t = table(16);
     let card = t.diego_card;
     let numbers = t.session.card(card).unwrap().numbers();
-    draw_until(&mut t.session, &mut t.random, |s| {
-        numbers.intersection(s.drum().drawn()).len() == 14
-    });
-    mark_drawn_numbers(&mut t.session, card);
+    t.session.draw(&mut t.random).unwrap();
+    let line = t.session.claim(t.diego, card, Figure::Line).unwrap().value;
+    t.session.pause().unwrap();
+    t.session.reject_claim(line.id).unwrap();
+    t.session.resume().unwrap();
+    win(&mut t.session, &mut t.random, Figure::Line);
+    assert!(numbers.intersection(t.session.drum().drawn()).len() < 15);
+    for number in numbers.iter() {
+        t.session.mark(t.diego, card, number).unwrap();
+    }
     let claim = t.session.claim(t.diego, card, Figure::Bingo).unwrap().value;
-    assert_eq!(claim.status, ClaimStatus::Rejected);
+    assert_eq!(claim.status, ClaimStatus::Pending);
+    assert!(!claim.correct);
 }
 
 #[test]
-fn physical_claim_is_valid_without_marks() {
+fn bingo_claimed_before_the_line_is_rejected() {
+    let mut t = table(30);
+    t.session.draw(&mut t.random).unwrap();
+    assert_eq!(
+        t.session.claim(t.diego, t.diego_card, Figure::Bingo),
+        Err(SessionError::LineStillOpen)
+    );
+    assert_eq!(
+        t.session.claim_as_host(t.diego_card, Figure::Bingo),
+        Err(SessionError::LineStillOpen)
+    );
+    assert!(t.session.claims().is_empty());
+}
+
+#[test]
+fn host_rejects_a_wrong_line() {
+    let mut t = table(31);
+    t.session.draw(&mut t.random).unwrap();
+    let claim = t
+        .session
+        .claim(t.diego, t.diego_card, Figure::Line)
+        .unwrap()
+        .value;
+    assert!(!claim.correct);
+    t.session.pause().unwrap();
+    assert_eq!(
+        t.session.resolve(Figure::Line, &[claim.id]),
+        Err(SessionError::ClaimNotCorrect)
+    );
+    let outcome = t.session.reject_claim(claim.id).unwrap();
+    assert_eq!(outcome.value.status, ClaimStatus::Rejected);
+    assert!(t.session.is_figure_open(Figure::Line));
+    assert!(t.session.resume().is_ok());
+    assert_eq!(
+        t.session.reject_claim(claim.id),
+        Err(SessionError::InvalidClaim)
+    );
+}
+
+#[test]
+fn physical_claim_is_correct_without_marks() {
     let (mut session, mut random, card) = physical_table(17);
     draw_until(&mut session, &mut random, |s| {
         s.card_progress(card).unwrap().line == 100
     });
     let claim = session.claim_as_host(card, Figure::Line).unwrap().value;
-    assert_eq!(claim.status, ClaimStatus::Pending);
+    assert!(claim.correct);
 }
 
 #[test]
@@ -268,12 +316,12 @@ fn invalid_claim_has_no_effect_on_the_game() {
     let mut t = table(18);
     t.session.draw(&mut t.random).unwrap();
     t.session
-        .claim(t.diego, t.diego_card, Figure::Bingo)
+        .claim(t.diego, t.diego_card, Figure::Line)
         .unwrap();
     assert_eq!(t.session.game_phase(), GamePhase::Drawing);
     assert!(t.session.is_figure_open(Figure::Line));
     assert!(t.session.is_figure_open(Figure::Bingo));
-    assert!(t.session.suggested_winners(Figure::Bingo).is_empty());
+    assert!(t.session.suggested_winners(Figure::Line).is_empty());
 }
 
 #[test]
@@ -378,6 +426,7 @@ fn win_probabilities_follow_the_drum() {
 #[test]
 fn certain_win_without_claim_awards_nothing() {
     let mut t = table(24);
+    win(&mut t.session, &mut t.random, Figure::Line);
     let card = t.diego_card;
     draw_until(&mut t.session, &mut t.random, |s| {
         s.card_progress(card).unwrap().bingo == 100
@@ -459,5 +508,5 @@ fn only_the_host_claims_for_a_paper_held_pool_card() {
     });
     let claim = session.claim_as_host(card, Figure::Line).unwrap().value;
     assert_eq!(claim.status, ClaimStatus::Pending);
-    assert!(claim.is_valid());
+    assert!(claim.correct);
 }

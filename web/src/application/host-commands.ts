@@ -50,6 +50,10 @@ export class HostCommands {
     return this.sender.send({ type: 'claim', card, figure });
   }
 
+  rejectClaim(claim: number): Promise<void> {
+    return this.sender.send({ type: 'rejectClaim', claim });
+  }
+
   resolve(figure: Figure, claims: readonly number[]): Promise<void> {
     return this.checked(claims.length > 0, { type: 'resolve', figure, claims: [...claims] });
   }
