@@ -60,7 +60,7 @@ Players SHALL be able to reserve, keep or release cards only while card selectio
 - **THEN** the operation is rejected with a selection closed error
 
 ### Requirement: Card reservation
-A player SHALL be able to reserve specific available pool cards, or request a quick pick of N random available cards. A reserved card SHALL belong to exactly one player and stop being available to others.
+A player SHALL be able to reserve specific available pool cards, or request a quick pick of N random available cards. The host SHALL be able to request the same quick pick on behalf of any player, so a player without a phone can be given random cards. A reserved card SHALL belong to exactly one player and stop being available to others.
 
 #### Scenario: Player reserves an available card
 - **WHEN** a player reserves an available pool card
@@ -73,6 +73,10 @@ A player SHALL be able to reserve specific available pool cards, or request a qu
 #### Scenario: Quick pick
 - **WHEN** a player requests a quick pick of 3 cards and at least 3 cards are available
 - **THEN** 3 available cards are reserved for that player
+
+#### Scenario: Quick pick by the host
+- **WHEN** the host requests a quick pick of 2 cards for Carmen during card selection
+- **THEN** 2 available cards are reserved for Carmen, as if she had asked for them
 
 #### Scenario: Not enough available cards
 - **WHEN** a player requests more cards than are available
@@ -105,7 +109,7 @@ Each player SHALL hold between 1 and 24 cards to take part in a game, counting b
 - **THEN** players holding no cards do not take part in that game
 
 ### Requirement: Physical card registration
-The host SHALL be able to register a physical card for a player by providing its numbers, either typed in or read from a photo. The numbers SHALL be validated with the card structure rules. The registered card is held on paper by that player. Registration is allowed while card selection is open, and in the current game as defined by game corrections.
+The host SHALL be able to register a physical card for a player by providing its numbers, either typed in or read from a photo. The numbers SHALL be validated with the card structure rules. The registered card is held on paper by that player. Registration is only allowed while card selection is open.
 
 #### Scenario: Valid physical card is registered
 - **WHEN** the host registers a valid physical card for a player
@@ -114,6 +118,10 @@ The host SHALL be able to register a physical card for a player by providing its
 #### Scenario: Invalid physical card
 - **WHEN** the host registers a physical card that breaks the card structure rules
 - **THEN** the registration is rejected with the corresponding validation error
+
+#### Scenario: Registering after drawing started
+- **WHEN** the host registers a physical card while the game is drawing, paused or finished
+- **THEN** the registration is rejected with a selection closed error
 
 ### Requirement: Physical card uniqueness
 Registering a physical card SHALL look up its 15 numbers among the cards of the session. If they match an available pool card, that same card SHALL be assigned to the player and held on paper. If they match no card, a new card with paper origin SHALL be created. If they match a card held by any player, the registration SHALL be rejected so the person can pick another paper card.

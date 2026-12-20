@@ -132,11 +132,11 @@
 
 ## 2. Review
 
-- [ ] 2.1 Owner approves the whole set of corrections
+- [x] 2.1 Owner approves the whole set of corrections
 
 ## 3. Closing (after approval)
 
 - [x] 3.1 Tests for every correction
 - [x] 3.2 Bug hunt over the changed code, and fixes for what it finds: session totals counted the carried-over extra pot twice (`Game::card_takings`); the extra pot field kept a stale value (`ExtraPotForm` remounted on open); a line closed by the bingo showed as claimed (`isLineClaimed`); the frozen card order was lost on tab change (`cardRanking`); finished games kept stale probabilities on the client; won-claim shares before the settlement ignored rounding
 - [x] 3.3 Run `cargo test`, `cargo clippy --all-targets`, `npm test` and `npm run check`
-- [ ] 3.4 Commit, merge into `develop` and `main`, and archive the change
+- [x] 3.4 Commit, merge into `develop` and `main`, and archive the change
