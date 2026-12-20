@@ -1,12 +1,14 @@
 <script lang="ts" module>
   import type { NeonTone } from './NeonFrame.svelte';
 
-  export type PanelTone = 'green' | 'blue' | 'red';
+  export type PanelTone = 'green' | 'blue' | 'red' | 'gold' | 'violet';
 
   export const PANEL_TONES: Record<PanelTone, NeonTone> = {
     green: 'green',
     blue: 'cyan',
     red: 'pink',
+    gold: 'gold',
+    violet: 'violet',
   };
 </script>
 
@@ -19,19 +21,45 @@
     titleId?: string;
     headingLevel?: 2 | 3;
     tone?: PanelTone;
+    collapsible?: boolean;
+    open?: boolean;
+    aside?: Snippet;
     children: Snippet;
   }
 
-  let { title, titleId, headingLevel = 2, tone = 'blue', children }: Props = $props();
+  let {
+    title,
+    titleId,
+    headingLevel = 2,
+    tone = 'blue',
+    collapsible = false,
+    open = $bindable(true),
+    aside,
+    children,
+  }: Props = $props();
+
+  const contentId = $props.id();
 </script>
 
 <NeonFrame as="section" tone={PANEL_TONES[tone]} class="panel">
   {#if title}
-    <div class="band">
-      <svelte:element this={`h${headingLevel}`} id={titleId} class="title neon-text">{title}</svelte:element>
+    <div class={['band', { collapsible, 'with-aside': Boolean(aside), closed: !open }]}>
+      <svelte:element this={`h${headingLevel}`} id={titleId} class="title neon-text">
+        {#if collapsible}
+          <button type="button" class="toggle" aria-expanded={open} aria-controls={contentId} onclick={() => (open = !open)}>
+            <span class="chevron" aria-hidden="true"></span>
+            {title}
+          </button>
+        {:else}
+          {title}
+        {/if}
+      </svelte:element>
+      {#if aside}
+        <div class="aside">{@render aside()}</div>
+      {/if}
     </div>
   {/if}
-  <div class="content">
+  <div class="content" id={contentId} hidden={!open}>
     {@render children()}
   </div>
 </NeonFrame>
@@ -50,6 +78,65 @@
     padding: var(--space-2) var(--space-4);
     border-bottom: var(--px) solid var(--tone-deep);
     background: linear-gradient(to bottom, color-mix(in srgb, var(--tone-deep) 70%, transparent), transparent);
+  }
+
+  .band.collapsible {
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-block: var(--px);
+  }
+
+  .band.with-aside {
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block: var(--space-1);
+  }
+
+  .band.closed {
+    border-bottom: 0;
+  }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--touch-target);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+  }
+
+  .chevron {
+    width: 0;
+    height: 0;
+    border-block: calc(3 * var(--px)) solid transparent;
+    border-left: calc(4 * var(--px)) solid currentColor;
+    transition: rotate 120ms steps(2);
+  }
+
+  [aria-expanded='true'] > .chevron {
+    rotate: 90deg;
+  }
+
+  .aside {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .content[hidden] {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chevron {
+      transition: none;
+    }
   }
 
   .title {

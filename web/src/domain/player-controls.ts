@@ -14,6 +14,7 @@ export type PlayerAction =
   | 'claimBingo'
   | 'rest'
   | 'rename'
+  | 'changeCardStyle'
   | 'leaveSession';
 
 export function me(view: SessionView): PlayerSummary | undefined {
@@ -39,7 +40,11 @@ export function owedCents(view: SessionView): number {
 
 export function isTakingPart(view: SessionView): boolean {
   const player = me(view);
-  return Boolean(player) && !player!.resting && view.ownCards.length > 0;
+  return Boolean(player?.paid) && view.ownCards.length > 0;
+}
+
+export function hasPaid(view: SessionView): boolean {
+  return me(view)?.paid ?? false;
 }
 
 export function claimableFigure(view: SessionView): Figure | null {
@@ -53,10 +58,12 @@ export function allowedPlayerActions(view: SessionView): ReadonlySet<PlayerActio
     return new Set();
   }
   const game = view.public.game;
-  const actions = new Set<PlayerAction>(['rename']);
+  const actions = new Set<PlayerAction>();
   switch (game.phase) {
     case 'cardSelection':
-      actions.add('release').add('rest').add('leaveSession');
+      actions.add('leaveSession').add('rename').add('changeCardStyle');
+      if (hasPaid(view)) break;
+      actions.add('release').add('rest');
       if (quickPickMax(view) > 0) {
         actions.add('reserve').add('quickPick');
       }
@@ -71,7 +78,7 @@ export function allowedPlayerActions(view: SessionView): ReadonlySet<PlayerActio
       }
       break;
     case 'finished':
-      actions.add('leaveSession');
+      actions.add('leaveSession').add('rename').add('changeCardStyle');
       break;
   }
   return actions;

@@ -33,14 +33,16 @@ describe('player commands', () => {
     await commands.release(14);
     await commands.claim(21, 'line');
     await commands.rename('  Ana María ');
+    await commands.setCardStyle('arcade');
     await commands.setResting(true);
     await commands.leaveSession();
     expect(sender.sent).toEqual([
-      { type: 'quickPick', count: 2 },
+      { type: 'quickPick', player: null, count: 2 },
       { type: 'reserveCard', card: 14 },
       { type: 'releaseCard', card: 14 },
       { type: 'claim', card: 21, figure: 'line' },
       { type: 'renamePlayer', player: 3, nickname: 'Ana María' },
+      { type: 'setCardStyle', player: 3, style: 'arcade' },
       { type: 'setResting', player: 3, resting: true },
     ]);
     expect(sender.left).toEqual([{ type: 'removePlayer', player: 3 }]);

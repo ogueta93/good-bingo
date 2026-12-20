@@ -147,7 +147,7 @@ fn a_reconnecting_player_recovers_cards_and_marks() {
     let mut table = Table::new();
     let (diego, player) = table.player("Diego");
     table.quick_pick(player, 2);
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     let card = table.view(&diego).own_cards[0].id;
     let number = loop {
         table.host(Command::DrawBall);

@@ -7,16 +7,19 @@ mod views;
 
 pub use commands::{Command, Figure, Layout};
 pub use errors::ErrorCode;
-pub use events::Event;
+pub use events::{Event, HostChange};
 pub use http::{
     CreateSessionRequest, CreateSessionResponse, ErrorBody, JoinRequest, JoinResponse, JoinRole,
 };
 pub use messages::{ClientMessage, ServerMessage};
 pub use views::{
-    AutoDrawView, CardOrigin, CardStatsView, CardView, ClaimStatus, ClaimView, ConfigView,
-    GamePhase, GameView, HeldCardView, HostView, LinkCodeView, OwnCardView, PayoutView,
-    PlayerProbability, PlayerProgressView, PlayerStatsView, PlayerSummary, ProbabilitiesView,
-    ProgressView, PublicView, SessionView, SettlementView, StatsView, ViewRole,
+    AutoDrawView, CardOrigin, CardStatsView, CardStyle, CardView, ClaimStatus, ClaimView,
+    ConfigView, Currency, GamePhase, GameView, HeldCardView, HostView, LinkCodeView, OwnCardView,
+    PayoutView, PlayerProbability, PlayerProgressView, PlayerStatsView, PlayerSummary,
+    ProbabilitiesView, ProgressView, PublicView, SessionView, SettlementView, StatsView, ViewRole,
 };
 
-pub const PROTOCOL_VERSION: u32 = 5;
+pub const PROTOCOL_VERSION: u32 = 7;
+
+/// Time from a ball being drawn until every screen shows it; the automatic interval starts then.
+pub const BALL_SHOWN_MS: u64 = 2_150;

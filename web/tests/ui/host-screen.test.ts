@@ -1,10 +1,12 @@
-import { act, screen, waitFor, within } from '@testing-library/svelte';
+import { act, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
 import type { Command } from '../../src/lib/protocol/Command';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
 import { m } from '../../src/paraglide/messages';
+import { formatMoney } from '../../src/ui/i18n/format';
+import PrizeCounters from '../../src/ui/screens/shared/PrizeCounters.svelte';
 import { renderApp } from '../support/app';
 import { access } from '../support/fakes';
 import { CARMEN, DIEGO, PAPER_ROWS, held, hostView, layoutOf } from '../support/host-view';
@@ -48,8 +50,8 @@ const button = (name: string) => screen.getByRole('button', { name });
 const tab = (name: string) => screen.getByRole('tab', { name });
 
 const LINE_CLAIMS: ClaimView[] = [
-  { id: 1, card: 11, player: 1, figure: 'line', position: 5, status: 'pending', correct: true },
-  { id: 2, card: 61, player: 2, figure: 'line', position: 5, status: 'pending', correct: true },
+  { id: 1, card: 11, player: 1, figure: 'line', position: 5, status: 'pending', correct: true, marks: [] },
+  { id: 2, card: 61, player: 2, figure: 'line', position: 5, status: 'pending', correct: true, marks: [] },
 ];
 
 describe('host screen', () => {
@@ -60,11 +62,27 @@ describe('host screen', () => {
     expect(tab(m.host_tab_game())).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('offers drawing and pausing while drawing', async () => {
+  it('offers drawing, and pausing only with automatic drawing on', async () => {
     await hostApp(hostView({ game: { phase: 'drawing', drawn: [42] } }));
     expect(button(m.draw_ball_button())).toBeInTheDocument();
-    expect(button(m.pause_button())).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.pause_button() })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: m.start_drawing_button() })).not.toBeInTheDocument();
+  });
+
+  it('offers pausing while automatic drawing is on', async () => {
+    await hostApp(
+      hostView({
+        game: { phase: 'drawing', drawn: [42] },
+        public: { autoDraw: { intervalSeconds: 8, nextDrawAt: null } },
+      }),
+    );
+    expect(button(m.pause_button())).toBeInTheDocument();
+  });
+
+  it('does not offer drawing while a claim waits', async () => {
+    await hostApp(hostView({ game: { phase: 'drawing', drawn: [3, 25, 41, 60, 88], claims: [LINE_CLAIMS[1]!] } }));
+    expect(screen.queryByRole('button', { name: m.draw_ball_button() })).not.toBeInTheDocument();
+    expect(screen.getByText(m.claims_block_draw_notice())).toBeInTheDocument();
   });
 
   it('keeps the draw button busy until the server answers', async () => {
@@ -79,7 +97,7 @@ describe('host screen', () => {
 
   it('shows a rejected command next to its control', async () => {
     const user = userEvent.setup();
-    const app = await hostApp(hostView());
+    const app = await hostApp(hostView({ public: { players: [{ ...DIEGO, paid: true }, CARMEN] } }));
     await user.click(button(m.start_drawing_button()));
     await reject(app, 'no_cards_sold');
     expect(screen.getByText(m.error_no_cards_sold())).toBeInTheDocument();
@@ -93,7 +111,7 @@ describe('host screen', () => {
     expect(screen.getByRole('heading', { name: m.players_title({ count: 2 }) })).toBeInTheDocument();
   });
 
-  it('announces a pending claim on every section and pauses with one tap', async () => {
+  it('announces a pending claim on every section and opens the review with one tap', async () => {
     const user = userEvent.setup();
     const app = await hostApp(
       hostView({ game: { phase: 'drawing', drawn: [3, 25, 41, 60, 88], claims: [LINE_CLAIMS[1]!] } }),
@@ -103,8 +121,10 @@ describe('host screen', () => {
     expect(
       within(banner).getByText(m.claim_announcement({ nickname: 'Carmen', figure: m.figure_line(), position: 5 })),
     ).toBeInTheDocument();
-    await user.click(within(banner).getByRole('button', { name: m.pause_and_review_button() }));
-    expect(lastCommand(app).command).toEqual({ type: 'pause' });
+    await user.click(within(banner).getByRole('button', { name: m.review_claims_button() }));
+    const dialog = screen.getByRole('dialog', { name: m.arbitration_title() });
+    expect(within(dialog).getByText(m.claim_choice({ nickname: 'Carmen', card: 61, position: 5 }))).toBeInTheDocument();
+    expect(sentCommands(app)).toEqual([]);
   });
 
   it('preselects the suggested winners and resolves with them', async () => {
@@ -115,6 +135,7 @@ describe('host screen', () => {
         host: { suggestedLine: [2] },
       }),
     );
+    await user.click(button(m.review_claims_button()));
     const diego = screen.getByRole('checkbox', { name: new RegExp(m.claim_choice({ nickname: 'Diego', card: 11, position: 5 })) });
     const carmen = screen.getByRole('checkbox', { name: new RegExp(m.claim_choice({ nickname: 'Carmen', card: 61, position: 5 })) });
     expect(diego).not.toBeChecked();
@@ -136,6 +157,7 @@ describe('host screen', () => {
     const user = userEvent.setup();
     const wrong: ClaimView = { ...LINE_CLAIMS[0]!, correct: false };
     const app = await hostApp(hostView({ game: { phase: 'paused', drawn: [3, 25], claims: [wrong] } }));
+    await user.click(button(m.review_claims_button()));
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.getByText(m.claim_cannot_win())).toBeInTheDocument();
     expect(button(m.resolve_button({ figure: m.figure_line() }))).toBeDisabled();
@@ -155,7 +177,7 @@ describe('host screen', () => {
         type: 'event',
         event: {
           type: 'claimSubmitted',
-          claim: { id: 9, card: 61, player: 2, figure: 'bingo', position: 2, status: 'pending', correct: false },
+          claim: { id: 9, card: 61, player: 2, figure: 'bingo', position: 2, status: 'pending', correct: false, marks: [] },
         },
       }),
     );
@@ -186,7 +208,9 @@ describe('host screen', () => {
 
   it('shows a link code as text and as a QR code with the join link', async () => {
     await hostApp(hostView({ host: { linkCodes: [{ player: 2, code: 'X7K9P2QA' }] } }), 'players');
-    await userEvent.setup().click(screen.getByRole('button', { name: /Carmen/ }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Carmen/ }));
+    await user.click(button(m.show_link_code_button()));
     expect(screen.getByRole('img', { name: m.link_code_qr_label({ nickname: 'Carmen' }) })).toBeInTheDocument();
     expect(screen.getByText(m.link_code_text({ gameCode: 'ABC123', code: 'X7K9P2QA' }))).toBeInTheDocument();
   });
@@ -218,6 +242,7 @@ describe('host screen', () => {
           settlement: {
             poolCents: 2000,
             hostShareCents: 200,
+            carryOverCents: 0,
             payouts: [
               { card: 11, player: 1, figure: 'line', amountCents: 400 },
               { card: 61, player: 2, figure: 'bingo', amountCents: 1400 },
@@ -237,18 +262,20 @@ describe('host screen', () => {
 describe('host settings feedback', () => {
   const toast = () => screen.getAllByRole('status').find((slot) => slot.querySelector('.toast'));
 
-  it('confirms added series in a floating notice', async () => {
+  it('confirms added series inside the settings', async () => {
     const user = userEvent.setup();
     const app = await hostApp(hostView());
+    await user.click(button(m.settings_button()));
     await user.click(button(m.add_series_button()));
     expect(lastCommand(app).command).toEqual({ type: 'addSeries', count: 1 });
     await accept(app);
-    expect(toast()).toHaveTextContent(m.series_added({ cards: 6 }));
+    expect(within(screen.getByRole('dialog')).getByText(m.series_added({ cards: 6 }))).toBeInTheDocument();
   });
 
   it('confirms saved settings and closes the notice on tap', async () => {
     const user = userEvent.setup();
     const app = await hostApp(hostView());
+    await user.click(button(m.settings_button()));
     await user.click(button(m.save_settings_button()));
     await accept(app);
     expect(toast()).toHaveTextContent(m.settings_saved());
@@ -278,5 +305,168 @@ describe('secret join links', () => {
     expect(screen.getByLabelText(m.field_game_code())).toHaveValue('ABC123');
     expect(screen.getByLabelText(m.field_host_code())).toHaveValue('HOSTCODE');
     expect(await screen.findByText(m.error_connection())).toBeInTheDocument();
+  });
+});
+
+describe('host payments', () => {
+  const rowOf = (nickname: string) => {
+    const payments = screen.getByRole('region', { name: m.payments_title() });
+    const row = within(payments)
+      .getAllByRole('listitem')
+      .find((item) => item.textContent?.includes(nickname));
+    if (!row) throw new Error(`no payment row for ${nickname}`);
+    return row;
+  };
+
+  it('keeps the drawing from starting until a player has paid', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView());
+    expect(button(m.start_drawing_button())).toBeDisabled();
+    expect(screen.getByText(m.start_needs_payment())).toBeInTheDocument();
+
+    await user.click(within(rowOf('Diego')).getByRole('button', { name: m.mark_paid_button() }));
+    expect(lastCommand(app).command).toEqual({ type: 'setPaid', player: 1, paid: true });
+    await accept(app);
+    await act(() =>
+      app.transport.latest.receive({ type: 'event', event: { type: 'playerPaidChanged', player: 1, paid: true } }),
+    );
+
+    expect(button(m.start_drawing_button())).toBeEnabled();
+    expect(screen.queryByText(m.start_needs_payment())).not.toBeInTheDocument();
+    expect(within(rowOf('Diego')).getByRole('button', { name: new RegExp(m.paid_badge()) })).toBeInTheDocument();
+  });
+
+  it('undoes a payment from the paid button', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView({ public: { players: [{ ...DIEGO, paid: true }, CARMEN] } }));
+    await user.click(within(rowOf('Diego')).getByRole('button', { name: new RegExp(m.paid_badge()) }));
+    expect(lastCommand(app).command).toEqual({ type: 'setPaid', player: 1, paid: false });
+  });
+});
+
+describe('host prize settings', () => {
+  it('saves the rounding with the other settings', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView());
+    await user.click(button(m.settings_button()));
+    const rounding = screen.getByRole('checkbox', { name: m.field_rounding() });
+    expect(rounding).not.toBeChecked();
+    await user.click(rounding);
+    await user.click(button(m.save_settings_button()));
+    expect(lastCommand(app).command).toEqual({
+      type: 'changeConfiguration',
+      priceCents: 100,
+      linePercentage: 20,
+      bingoPercentage: 70,
+      currency: 'eur',
+      rounding: true,
+    });
+  });
+
+  it('sets the extra pot for this game from the settings', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView({ game: { extraPotCents: 150 } }));
+    await user.click(button(m.settings_button()));
+    const field = screen.getByLabelText(m.field_extra_pot());
+    expect(field).toHaveValue('1,50');
+    await user.clear(field);
+    await user.type(field, '2,35');
+    await user.click(button(m.save_extra_pot_button()));
+    expect(lastCommand(app).command).toEqual({ type: 'setExtraPot', amountCents: 235 });
+    await accept(app);
+    expect(screen.getByText(m.extra_pot_saved())).toBeInTheDocument();
+  });
+
+  it('shows the current extra pot each time the settings open', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView());
+    await user.click(button(m.settings_button()));
+    expect(screen.getByLabelText(m.field_extra_pot())).toHaveValue('0,00');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: m.close_button() }));
+
+    await act(() =>
+      app.transport.latest.receive({ type: 'event', event: { type: 'extraPotChanged', amountCents: 150 } }),
+    );
+    await user.click(button(m.settings_button()));
+    expect(screen.getByLabelText(m.field_extra_pot())).toHaveValue('1,50');
+  });
+
+  it('shows the extra pot beside the pool during card selection', async () => {
+    await hostApp(hostView({ game: { extraPotCents: 150 } }));
+    const badge = m.extra_pot_badge({ amount: formatMoney(150, 'es') }).replace(/\s+/g, ' ');
+    expect(screen.getByText(badge)).toBeInTheDocument();
+  });
+
+  it('offers no settings nor extra pot once the drawing starts', async () => {
+    await hostApp(hostView({ game: { phase: 'drawing', drawn: [5], extraPotCents: 150 } }));
+    expect(screen.queryByRole('button', { name: m.settings_button() })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(m.field_extra_pot())).not.toBeInTheDocument();
+  });
+});
+
+describe('claimed line prize', () => {
+  const claimedLabel = () => screen.queryByText(new RegExp(m.hud_line_claimed()));
+  const WON_LINE: ClaimView = { ...LINE_CLAIMS[0]!, status: 'won' };
+
+  it('marks the line as claimed on the strip once a line claim is won', async () => {
+    await hostApp(hostView({ game: { phase: 'drawing', drawn: [3, 25, 41, 60, 88], lineOpen: false, claims: [WON_LINE] } }));
+    expect(claimedLabel()).toBeInTheDocument();
+  });
+
+  it('does not mark the line while it is only pending', async () => {
+    await hostApp(hostView({ game: { phase: 'drawing', drawn: [3, 25, 41, 60, 88], claims: [LINE_CLAIMS[0]!] } }));
+    expect(claimedLabel()).not.toBeInTheDocument();
+  });
+
+  it('does not mark the line closed by a bingo without a line winner', async () => {
+    await hostApp(
+      hostView({
+        game: {
+          phase: 'finished',
+          lineOpen: false,
+          bingoOpen: false,
+          settlement: {
+            poolCents: 1000,
+            hostShareCents: 100,
+            carryOverCents: 0,
+            payouts: [{ card: 61, player: 2, figure: 'bingo', amountCents: 700 }],
+          },
+        },
+      }),
+    );
+    expect(claimedLabel()).not.toBeInTheDocument();
+  });
+
+  it('marks the line claimed by a line payout in the settlement', async () => {
+    await hostApp(
+      hostView({
+        game: {
+          phase: 'finished',
+          lineOpen: false,
+          bingoOpen: false,
+          settlement: {
+            poolCents: 1000,
+            hostShareCents: 100,
+            carryOverCents: 0,
+            payouts: [
+              { card: 11, player: 1, figure: 'line', amountCents: 200 },
+              { card: 61, player: 2, figure: 'bingo', amountCents: 700 },
+            ],
+          },
+        },
+      }),
+    );
+    expect(claimedLabel()).toBeInTheDocument();
+  });
+
+  it('stamps the line prize counter as claimed', () => {
+    const won = hostView({ game: { phase: 'drawing', lineOpen: false, claims: [WON_LINE] } });
+    const { unmount } = render(PrizeCounters, { view: won });
+    expect(screen.getByText(m.hud_line_claimed())).toBeInTheDocument();
+    unmount();
+
+    const closedByBingo = hostView({ game: { phase: 'drawing', lineOpen: false, bingoOpen: false } });
+    render(PrizeCounters, { view: closedByBingo });
+    expect(screen.queryByText(m.hud_line_claimed())).not.toBeInTheDocument();
   });
 });

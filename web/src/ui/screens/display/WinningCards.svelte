@@ -1,12 +1,10 @@
 <script lang="ts">
   import { m } from '../../../paraglide/messages';
   import type { SessionView } from '../../../lib/protocol/SessionView';
-  import { numbersOf } from '../../../domain/card-filters';
   import { winningCardsByFigure } from '../../../domain/display';
-  import CardGrid from '../../components/CardGrid.svelte';
-  import PixelIcon from '../../components/PixelIcon.svelte';
   import Panel from '../../components/Panel.svelte';
   import { figureName } from '../shared/figure-names';
+  import FittedCards from './FittedCards.svelte';
 
   interface Props {
     view: SessionView;
@@ -15,26 +13,13 @@
   let { view }: Props = $props();
 
   const figures = $derived(winningCardsByFigure(view));
-  const drawn = $derived(new Set(view.public.game.drawn));
 </script>
 
 {#if figures.length > 0}
   <section class="winners" aria-label={m.display_winners_label()}>
     {#each figures as { figure, cards } (figure)}
       <Panel title={figureName(figure)} tone="red">
-        <ul class="cards">
-          {#each cards as winner (winner.card.id)}
-            {@const label = m.display_winner({ nickname: winner.nickname, card: winner.card.id })}
-            <li>
-              <p class="winner"><PixelIcon name="winner" />{label}</p>
-              <CardGrid
-                layout={winner.card.layout}
-                {label}
-                marks={numbersOf(winner.card).filter((number) => drawn.has(number))}
-              />
-            </li>
-          {/each}
-        </ul>
+        <FittedCards {view} {figure} {cards} labelled />
       </Panel>
     {/each}
   </section>
@@ -43,30 +28,20 @@
 <style>
   .winners {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    grid-auto-rows: minmax(0, 1fr);
     gap: var(--space-4);
+    height: 100%;
+    min-height: 0;
   }
 
-  .cards {
-    display: grid;
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  .winners > :global(.panel) {
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
   }
 
-  li {
-    display: grid;
-    gap: var(--space-2);
-  }
-
-  .winner {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--text-strong);
-    font-family: var(--font-pixel);
-    font-size: var(--text-l);
-    font-weight: 700;
+  .winners > :global(.panel > .content) {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
   }
 </style>

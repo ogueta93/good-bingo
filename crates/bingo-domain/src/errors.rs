@@ -45,12 +45,14 @@ pub enum SessionError {
     DrumEmpty,
     #[error("the game is paused")]
     GamePaused,
-    #[error("the game must be paused to resolve claims")]
-    GameNotPaused,
+    #[error("no ball can be drawn while claims are waiting for review")]
+    ClaimsPending,
     #[error("the number is not on the card")]
     NumberNotOnCard,
     #[error("cards held on paper are marked on paper")]
     PhysicalCardNotMarkable,
+    #[error("card {0:?} is waiting for its claim to be checked")]
+    CardUnderReview(CardId),
     #[error("only the host can claim for a card held on paper")]
     HostOnlyClaim,
     #[error("the figure is already resolved")]
@@ -69,6 +71,14 @@ pub enum SessionError {
     NameTaken,
     #[error("player {0:?} is not resting")]
     PlayerNotResting(PlayerId),
+    #[error("player {0:?} has paid and cannot change their cards")]
+    PlayerPaid(PlayerId),
+    #[error("player {0:?} has no cards to pay for")]
+    NothingToPay(PlayerId),
+    #[error("a resting player does not pay")]
+    PlayerResting(PlayerId),
+    #[error("no player has paid for this game")]
+    NoPlayersPaid,
     #[error("card {0:?} cannot win that figure in this game")]
     InvalidWinner(CardId),
 }

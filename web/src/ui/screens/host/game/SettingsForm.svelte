@@ -1,31 +1,44 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { m } from '../../../../paraglide/messages';
-  import { exceedsPool, hostSharePercentage, isValidSeriesCount } from '../../../../domain/host-inputs';
+  import { bingoPercentageOf, CARDS_PER_SERIES, isValidSeriesCount, splitExceedsPool, splitOf } from '../../../../domain/host-inputs';
   import Button from '../../../components/Button.svelte';
+  import CheckField from '../../../components/CheckField.svelte';
+  import CurrencyField from '../../../components/CurrencyField.svelte';
   import ErrorMessage from '../../../components/ErrorMessage.svelte';
+  import ExtraPotForm from './ExtraPotForm.svelte';
   import MoneyField from '../../../components/MoneyField.svelte';
   import NumberField from '../../../components/NumberField.svelte';
-  import Panel from '../../../components/Panel.svelte';
+  import Dialog from '../../../components/Dialog.svelte';
+  import PrizeSplitFields from '../../../components/PrizeSplitFields.svelte';
   import Toast from '../../../components/Toast.svelte';
-  import { formatPercent } from '../../../i18n/format';
-  import { locale } from '../../../i18n/locale.svelte';
   import { Submission } from '../../../submission.svelte';
   import { host } from '../host-context';
+
+  interface Props {
+    open: boolean;
+  }
+
+  let { open = $bindable() }: Props = $props();
 
   const context = host();
   const id = $props.id();
   const config = untrack(() => context.view.public.config);
 
   let priceCents = $state<number | null>(config.priceCents);
-  let linePercentage = $state(config.linePercentage);
-  let bingoPercentage = $state(config.bingoPercentage);
+  let currency = $state(config.currency);
+  let rounding = $state(config.rounding);
+  const split = splitOf(config);
+  let linePercentage = $state(split.linePercentage);
+  let hostPercentage = $state(split.hostPercentage);
   let series = $state(1);
   let notice = $state<string | null>(null);
+  let seriesNotice = $state<string | null>(null);
 
   const settings = new Submission();
   const adding = new Submission();
-  const tooHigh = $derived(exceedsPool({ linePercentage, bingoPercentage }));
+
+  const tooHigh = $derived(splitExceedsPool({ linePercentage, hostPercentage }));
   const invalidPrice = $derived(priceCents === null || priceCents <= 0);
 
   function save(event: SubmitEvent) {
@@ -35,8 +48,15 @@
     }
     const price = priceCents;
     settings.run(async () => {
-      await context.commands.changeSettings({ priceCents: price, linePercentage, bingoPercentage });
+      await context.commands.changeSettings({
+        priceCents: price,
+        linePercentage,
+        bingoPercentage: bingoPercentageOf({ linePercentage, hostPercentage }),
+        currency,
+        rounding,
+      });
       notice = m.settings_saved();
+      open = false;
     });
   }
 
@@ -46,54 +66,56 @@
       const count = series;
       adding.run(async () => {
         await context.commands.addSeries(count);
-        notice = m.series_added({ cards: count * 6 });
+        seriesNotice = m.series_added({ cards: count * CARDS_PER_SERIES });
       });
     }
   }
 </script>
 
-<Panel title={m.settings_title()}>
-  <form class="form" onsubmit={save} novalidate>
+<Dialog bind:open title={m.settings_title()} sheet wide>
+  <form id="{id}-settings" class="form" onsubmit={save} novalidate>
+    <CurrencyField bind:value={currency} />
     <MoneyField
       id="{id}-price"
       label={m.field_price()}
       bind:cents={priceCents}
+      {currency}
       required
       error={invalidPrice ? m.invalid_amount() : undefined}
     />
     <div class="pair">
-      <NumberField id="{id}-line" label={m.field_line_percentage()} bind:value={linePercentage} min={0} max={100} required />
-      <NumberField
-        id="{id}-bingo"
-        label={m.field_bingo_percentage()}
-        bind:value={bingoPercentage}
-        min={0}
-        max={100}
-        required
-        error={tooHigh ? m.distribution_too_high() : undefined}
-        hint={tooHigh
-          ? undefined
-          : m.host_share_hint({ percent: formatPercent(hostSharePercentage({ linePercentage, bingoPercentage }), locale.current) })}
-      />
+      <PrizeSplitFields {id} bind:linePercentage bind:hostPercentage />
     </div>
-    <ErrorMessage failure={settings.failure} />
-    <Button type="submit" busy={settings.busy}>{m.save_settings_button()}</Button>
+    <CheckField id="{id}-rounding" label={m.field_rounding()} hint={m.rounding_hint()} bind:checked={rounding} />
   </form>
 
-  <form class="form" onsubmit={addSeries} novalidate>
+  {#if context.can('setExtraPot')}
+    {#key open}<ExtraPotForm {currency} />{/key}
+  {/if}
+
+  <form class="form series section" onsubmit={addSeries} novalidate>
     <NumberField
       id="{id}-series"
       label={m.field_add_series()}
       bind:value={series}
       min={1}
       max={100}
-      hint={m.add_series_hint({ cards: (isValidSeriesCount(series) ? series : 0) * 6 })}
+      hint={m.add_series_hint({ cards: (isValidSeriesCount(series) ? series : 0) * CARDS_PER_SERIES })}
       error={isValidSeriesCount(series) ? undefined : m.invalid_series_count()}
     />
     <ErrorMessage failure={adding.failure} />
-    <Button type="submit" variant="secondary" busy={adding.busy}>{m.add_series_button()}</Button>
+    {#if seriesNotice}<p class="added" role="status">{seriesNotice}</p>{/if}
+    <Button type="submit" variant="secondary" icon="plus" busy={adding.busy} onclick={() => (seriesNotice = null)}>{m.add_series_button()}</Button>
   </form>
-</Panel>
+
+  {#snippet actions()}
+    <ErrorMessage failure={settings.failure} />
+    <div class="buttons">
+      <Button variant="secondary" onclick={() => (open = false)}>{m.close_button()}</Button>
+      <Button type="submit" form="{id}-settings" icon="check" busy={settings.busy}>{m.save_settings_button()}</Button>
+    </div>
+  {/snippet}
+</Dialog>
 
 <Toast bind:message={notice} />
 
@@ -101,6 +123,22 @@
   .form {
     display: grid;
     gap: var(--space-4);
+  }
+
+  .section {
+    padding-top: var(--space-4);
+    border-top: var(--px) solid var(--neon-violet-deep);
+  }
+
+  .added {
+    color: var(--success);
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
   }
 
   .pair {

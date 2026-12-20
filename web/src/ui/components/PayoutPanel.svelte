@@ -10,14 +10,19 @@
     icon?: IconName;
   }
 
+  interface Section {
+    title?: string;
+    rows: readonly Row[];
+  }
+
   interface Props {
     title: string;
     sign: string;
-    rows: readonly Row[];
+    sections: readonly Section[];
     headingLevel?: 2 | 3;
   }
 
-  let { title, sign, rows, headingLevel = 2 }: Props = $props();
+  let { title, sign, sections, headingLevel = 2 }: Props = $props();
 </script>
 
 <NeonFrame tone="gold" fill="dark" class="payout">
@@ -25,17 +30,24 @@
   <svelte:element this={`h${headingLevel}`} class="sign neon-text tone-pink"
     ><span aria-hidden="true">{sign}</span><span class="visually-hidden">{title}</span></svelte:element
   >
-  <dl class="rows">
-    {#each rows as row (row.label)}
-      <div class={['row', { highlight: row.highlight }]}>
-        <dt>
-          {#if row.icon}<PixelIcon name={row.icon} />{/if}
-          {row.label}
-        </dt>
-        <dd>{row.amount}</dd>
-      </div>
-    {/each}
-  </dl>
+  {#each sections as section, index (section.title ?? index)}
+    <section class="section">
+      {#if section.title}
+        <svelte:element this={`h${headingLevel + 1}`} class="section-title">{section.title}</svelte:element>
+      {/if}
+      <dl class="rows">
+        {#each section.rows as row (row.label)}
+          <div class={['row', { highlight: row.highlight }]}>
+            <dt>
+              {#if row.icon}<PixelIcon name={row.icon} />{/if}
+              <span class="label">{row.label}</span>
+            </dt>
+            <dd>{row.amount}</dd>
+          </div>
+        {/each}
+      </dl>
+    </section>
+  {/each}
 </NeonFrame>
 
 <style>
@@ -54,32 +66,34 @@
     position: absolute;
     inset: var(--px);
     pointer-events: none;
-    --on: radial-gradient(circle, var(--gold-300) 0 calc(var(--bulb) / 2), transparent calc(var(--bulb) / 2 + 0.5px));
-    --off: radial-gradient(circle, var(--neon-gold-deep) 0 calc(var(--bulb) / 2), transparent calc(var(--bulb) / 2 + 0.5px));
-    background:
-      var(--on) 0 0 / calc(2 * var(--bulb-pitch)) var(--bulb-pitch) repeat-x,
-      var(--off) var(--bulb-pitch) 0 / calc(2 * var(--bulb-pitch)) var(--bulb-pitch) repeat-x,
-      var(--on) var(--bulb-pitch) 100% / calc(2 * var(--bulb-pitch)) var(--bulb-pitch) repeat-x,
-      var(--off) 0 100% / calc(2 * var(--bulb-pitch)) var(--bulb-pitch) repeat-x,
-      var(--on) 0 0 / var(--bulb-pitch) calc(2 * var(--bulb-pitch)) repeat-y,
-      var(--off) 0 var(--bulb-pitch) / var(--bulb-pitch) calc(2 * var(--bulb-pitch)) repeat-y,
-      var(--on) 100% var(--bulb-pitch) / var(--bulb-pitch) calc(2 * var(--bulb-pitch)) repeat-y,
-      var(--off) 100% 0 / var(--bulb-pitch) calc(2 * var(--bulb-pitch)) repeat-y;
+    --r: calc(var(--bulb) / 2);
+    --row-lit-a: radial-gradient(circle at 25% 50%, var(--gold-300) 0 var(--r), transparent calc(var(--r) + 0.5px));
+    --row-lit-b: radial-gradient(circle at 75% 50%, var(--gold-300) 0 var(--r), transparent calc(var(--r) + 0.5px));
+    --row-dim-a: radial-gradient(circle at 25% 50%, var(--neon-gold-deep) 0 var(--r), transparent calc(var(--r) + 0.5px));
+    --row-dim-b: radial-gradient(circle at 75% 50%, var(--neon-gold-deep) 0 var(--r), transparent calc(var(--r) + 0.5px));
+    --column-lit-a: radial-gradient(circle at 50% 25%, var(--gold-300) 0 var(--r), transparent calc(var(--r) + 0.5px));
+    --column-lit-b: radial-gradient(circle at 50% 75%, var(--gold-300) 0 var(--r), transparent calc(var(--r) + 0.5px));
+    --column-dim-a: radial-gradient(circle at 50% 25%, var(--neon-gold-deep) 0 var(--r), transparent calc(var(--r) + 0.5px));
+    --column-dim-b: radial-gradient(circle at 50% 75%, var(--neon-gold-deep) 0 var(--r), transparent calc(var(--r) + 0.5px));
+    --row: calc(2 * var(--bulb-pitch)) var(--bulb-pitch);
+    --column: var(--bulb-pitch) calc(2 * var(--bulb-pitch));
+    background-image:
+      var(--row-lit-a), var(--row-dim-b), var(--row-lit-a), var(--row-dim-b),
+      var(--column-lit-a), var(--column-dim-b), var(--column-lit-a), var(--column-dim-b);
+    background-position: 0 0, 0 0, 0 100%, 0 100%, 0 0, 0 0, 100% 0, 100% 0;
+    background-size: var(--row), var(--row), var(--row), var(--row), var(--column), var(--column), var(--column), var(--column);
+    background-repeat:
+      space no-repeat, space no-repeat, space no-repeat, space no-repeat,
+      no-repeat space, no-repeat space, no-repeat space, no-repeat space;
     filter: drop-shadow(0 0 var(--px) var(--neon-gold-glow));
     animation: chase 0.8s steps(1) infinite;
   }
 
   @keyframes chase {
     50% {
-      background-position:
-        var(--bulb-pitch) 0,
-        0 0,
-        0 100%,
-        var(--bulb-pitch) 100%,
-        0 var(--bulb-pitch),
-        0 0,
-        100% 0,
-        100% var(--bulb-pitch);
+      background-image:
+        var(--row-dim-a), var(--row-lit-b), var(--row-dim-a), var(--row-lit-b),
+        var(--column-dim-a), var(--column-lit-b), var(--column-dim-a), var(--column-lit-b);
     }
   }
 
@@ -97,6 +111,25 @@
     overflow-wrap: anywhere;
   }
 
+  .section {
+    display: grid;
+  }
+
+  .section-title {
+    justify-self: start;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: var(--px) solid var(--neon-gold-deep);
+    border-bottom: none;
+    background: var(--neon-violet-deep);
+    color: var(--gold-300);
+    font-family: var(--font-pixel);
+    font-size: var(--text-s);
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
   .rows {
     display: grid;
     margin: 0;
@@ -108,12 +141,10 @@
   }
 
   .row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0 var(--space-2);
-    padding: var(--space-1) var(--space-2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    padding: 0;
     color: var(--text-strong);
   }
 
@@ -132,19 +163,35 @@
   }
 
   dt {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .label {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   dt :global(.pixel-icon) {
+    flex: none;
     width: calc(8 * var(--px));
     height: calc(8 * var(--px));
   }
 
   dd {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 5.5em;
+    padding: var(--space-1) var(--space-2);
+    border-left: var(--px) solid var(--neon-gold-deep);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
   }
 
   @media (prefers-reduced-motion: reduce) {

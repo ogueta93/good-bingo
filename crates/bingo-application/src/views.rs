@@ -1,12 +1,13 @@
 use bingo_domain::{
-    CardId, CardOrigin as DomainOrigin, CardStats, Claim, ClaimStatus as DomainClaimStatus,
-    Figure as DomainFigure, GamePhase as DomainPhase, Money, PlayerId, PlayerStats, Settlement,
+    CardId, CardOrigin as DomainOrigin, CardStats, CardStyle as DomainCardStyle, Claim,
+    ClaimStatus as DomainClaimStatus, Currency as DomainCurrency, Figure as DomainFigure,
+    GamePhase as DomainPhase, Money, PlayerId, PlayerStats, Settlement,
 };
 use bingo_protocol::{
-    CardOrigin, CardStatsView, CardView, ClaimStatus, ClaimView, ConfigView, Figure, GamePhase,
-    GameView, HeldCardView, HostView, Layout, OwnCardView, PayoutView, PlayerProgressView,
-    PlayerStatsView, PlayerSummary, ProgressView, PublicView, SessionView, SettlementView,
-    StatsView, ViewRole,
+    CardOrigin, CardStatsView, CardStyle, CardView, ClaimStatus, ClaimView, ConfigView, Currency,
+    Figure, GamePhase, GameView, HeldCardView, HostView, Layout, OwnCardView, PayoutView,
+    PlayerProgressView, PlayerStatsView, PlayerSummary, ProgressView, PublicView, SessionView,
+    SettlementView, StatsView, ViewRole,
 };
 
 use crate::access::{Role, TokenHash};
@@ -62,6 +63,8 @@ impl SessionService {
             price_cents: cents(config.price()),
             line_percentage: config.distribution().line().value(),
             bingo_percentage: config.distribution().bingo().value(),
+            currency: currency(config.currency()),
+            rounding: config.rounding(),
         }
     }
 
@@ -70,6 +73,7 @@ impl SessionService {
             number: self.session.game_number().value(),
             phase: phase(self.session.game_phase()),
             prize_pool_cents: cents(self.session.prize_pool()),
+            extra_pot_cents: cents(self.session.extra_pot()),
             drawn: self
                 .session
                 .drum()
@@ -118,8 +122,10 @@ impl SessionService {
             cards: self.session.cards_of(player).len() as u32,
             connected: self.is_player_connected(player),
             resting: known.is_some_and(|known| known.is_resting()),
+            paid: self.session.has_paid(player),
             linked: self.is_linked(player),
             progress: self.progress_of(player),
+            card_style: card_style(known.map(|known| known.card_style).unwrap_or_default()),
         }
     }
 
@@ -269,6 +275,56 @@ pub(crate) fn figure(figure: DomainFigure) -> Figure {
     }
 }
 
+pub(crate) fn card_style(style: DomainCardStyle) -> CardStyle {
+    match style {
+        DomainCardStyle::NeonSign => CardStyle::NeonSign,
+        DomainCardStyle::Marquee => CardStyle::Marquee,
+        DomainCardStyle::SlotMachine => CardStyle::SlotMachine,
+        DomainCardStyle::Arcade => CardStyle::Arcade,
+        DomainCardStyle::DeckOfCards => CardStyle::DeckOfCards,
+        DomainCardStyle::VipTicket => CardStyle::VipTicket,
+        DomainCardStyle::Synthwave => CardStyle::Synthwave,
+        DomainCardStyle::LuckyTable => CardStyle::LuckyTable,
+        DomainCardStyle::VipJewel => CardStyle::VipJewel,
+        DomainCardStyle::Roulette => CardStyle::Roulette,
+        DomainCardStyle::Jukebox => CardStyle::Jukebox,
+        DomainCardStyle::Cabaret => CardStyle::Cabaret,
+    }
+}
+
+pub(crate) fn currency(currency: DomainCurrency) -> Currency {
+    match currency {
+        DomainCurrency::Euro => Currency::Eur,
+        DomainCurrency::Dollar => Currency::Usd,
+        DomainCurrency::Pound => Currency::Gbp,
+    }
+}
+
+pub(crate) fn domain_currency(currency: Currency) -> DomainCurrency {
+    match currency {
+        Currency::Eur => DomainCurrency::Euro,
+        Currency::Usd => DomainCurrency::Dollar,
+        Currency::Gbp => DomainCurrency::Pound,
+    }
+}
+
+pub(crate) fn domain_card_style(style: CardStyle) -> DomainCardStyle {
+    match style {
+        CardStyle::NeonSign => DomainCardStyle::NeonSign,
+        CardStyle::Marquee => DomainCardStyle::Marquee,
+        CardStyle::SlotMachine => DomainCardStyle::SlotMachine,
+        CardStyle::Arcade => DomainCardStyle::Arcade,
+        CardStyle::DeckOfCards => DomainCardStyle::DeckOfCards,
+        CardStyle::VipTicket => DomainCardStyle::VipTicket,
+        CardStyle::Synthwave => DomainCardStyle::Synthwave,
+        CardStyle::LuckyTable => DomainCardStyle::LuckyTable,
+        CardStyle::VipJewel => DomainCardStyle::VipJewel,
+        CardStyle::Roulette => DomainCardStyle::Roulette,
+        CardStyle::Jukebox => DomainCardStyle::Jukebox,
+        CardStyle::Cabaret => DomainCardStyle::Cabaret,
+    }
+}
+
 pub(crate) fn domain_figure(figure: Figure) -> DomainFigure {
     match figure {
         Figure::Line => DomainFigure::Line,
@@ -290,6 +346,7 @@ pub(crate) fn claim_view(claim: &Claim) -> ClaimView {
             DomainClaimStatus::Won => ClaimStatus::Won,
             DomainClaimStatus::Discarded => ClaimStatus::Discarded,
         },
+        marks: claim.marks.iter().map(|number| number.value()).collect(),
     }
 }
 
@@ -307,6 +364,7 @@ pub(crate) fn settlement_view(settlement: &Settlement) -> SettlementView {
             })
             .collect(),
         host_share_cents: cents(settlement.host_share),
+        carry_over_cents: cents(settlement.carry_over),
     }
 }
 

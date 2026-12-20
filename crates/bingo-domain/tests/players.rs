@@ -1,6 +1,6 @@
 mod support;
 
-use bingo_domain::{CardState, GamePhase, PlayerStatus, SessionError};
+use bingo_domain::{CardState, CardStyle, Figure, GamePhase, PlayerStatus, SessionError};
 use support::*;
 
 fn selection_session(seed: u64) -> (bingo_domain::Session, SeededRandom) {
@@ -34,14 +34,14 @@ fn names_are_unique_regardless_of_case() {
 }
 
 #[test]
-fn names_must_have_between_1_and_20_characters() {
+fn names_must_have_between_1_and_14_characters() {
     let (mut session, _) = selection_session(4);
     assert_eq!(session.join("   "), Err(SessionError::InvalidName));
     assert_eq!(
-        session.join(&"a".repeat(21)),
+        session.join("Maximiliano Gil"),
         Err(SessionError::InvalidName)
     );
-    assert!(session.join(&"ñ".repeat(20)).is_ok());
+    assert!(session.join(&"ñ".repeat(14)).is_ok());
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn a_resting_player_keeps_cards_but_does_not_play() {
     session.quick_pick(alejandro, 1, &mut random).unwrap();
     session.set_resting(diego, true).unwrap();
 
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
 
     assert!(session.game_cards().all(|played| played.holder != diego));
     assert_eq!(session.cards_of(diego), cards);
@@ -97,7 +97,7 @@ fn a_player_who_stops_resting_plays_again() {
     session.quick_pick(diego, 2, &mut random).unwrap();
     session.set_resting(diego, true).unwrap();
     session.set_resting(diego, false).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     assert_eq!(session.game_cards().count(), 2);
 }
 
@@ -106,7 +106,7 @@ fn resting_cannot_change_during_a_game() {
     let (mut session, mut random) = selection_session(10);
     let diego = join(&mut session, "Diego");
     session.quick_pick(diego, 1, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     assert_eq!(
         session.set_resting(diego, true),
         Err(SessionError::InvalidSessionState)
@@ -170,7 +170,7 @@ fn a_player_who_left_keeps_statistics() {
     let (mut session, mut random) = selection_session(14);
     let diego = join(&mut session, "Diego");
     session.quick_pick(diego, 3, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     win(&mut session, &mut random, bingo_domain::Figure::Bingo);
     assert_eq!(session.game_phase(), GamePhase::Finished);
 
@@ -187,7 +187,7 @@ fn players_cannot_leave_during_a_game() {
     let (mut session, mut random) = selection_session(15);
     let diego = join(&mut session, "Diego");
     session.quick_pick(diego, 1, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     assert_eq!(session.leave(diego), Err(SessionError::InvalidSessionState));
 }
 
@@ -204,4 +204,156 @@ fn players_who_left_cannot_be_acted_on() {
         session.rename(diego, "Ghost"),
         Err(SessionError::UnknownPlayer(diego))
     );
+}
+
+#[test]
+fn new_players_use_the_neon_sign_style() {
+    let (mut session, _) = selection_session(17);
+    let diego = join(&mut session, "Diego");
+    assert_eq!(
+        session.player(diego).unwrap().card_style,
+        CardStyle::NeonSign
+    );
+}
+
+#[test]
+fn card_style_changes_only_between_games() {
+    let (mut session, mut random) = selection_session(18);
+    let diego = join(&mut session, "Diego");
+    session.quick_pick(diego, 2, &mut random).unwrap();
+    let cards = session.cards_of(diego);
+    session
+        .set_card_style(diego, CardStyle::SlotMachine)
+        .unwrap();
+    assert_eq!(
+        session.player(diego).unwrap().card_style,
+        CardStyle::SlotMachine
+    );
+    assert_eq!(session.cards_of(diego), cards);
+
+    start_drawing(&mut session);
+    assert_eq!(
+        session.set_card_style(diego, CardStyle::Arcade),
+        Err(SessionError::InvalidSessionState)
+    );
+    session.pause().unwrap();
+    assert_eq!(
+        session.set_card_style(diego, CardStyle::Arcade),
+        Err(SessionError::InvalidSessionState)
+    );
+    session.resume().unwrap();
+    win(&mut session, &mut random, Figure::Bingo);
+    session.set_card_style(diego, CardStyle::Arcade).unwrap();
+    session.close().unwrap();
+    assert_eq!(
+        session.set_card_style(diego, CardStyle::Marquee),
+        Err(SessionError::SessionClosed)
+    );
+}
+
+#[test]
+fn renaming_during_a_game_is_rejected() {
+    let (mut session, mut random) = selection_session(19);
+    let diego = join(&mut session, "Diego");
+    session.quick_pick(diego, 1, &mut random).unwrap();
+    start_drawing(&mut session);
+    assert_eq!(
+        session.rename(diego, "Diego G."),
+        Err(SessionError::InvalidSessionState)
+    );
+    assert_eq!(session.player(diego).unwrap().name.as_str(), "Diego");
+}
+
+#[test]
+fn drawing_does_not_start_until_someone_paid() {
+    let (mut session, mut random) = selection_session(20);
+    let ana = join(&mut session, "Ana");
+    session.quick_pick(ana, 2, &mut random).unwrap();
+    assert_eq!(session.start_drawing(), Err(SessionError::NoPlayersPaid));
+    assert_eq!(session.game_phase(), GamePhase::CardSelection);
+}
+
+#[test]
+fn players_without_cards_or_resting_cannot_pay() {
+    let (mut session, mut random) = selection_session(21);
+    let ana = join(&mut session, "Ana");
+    assert_eq!(
+        session.set_paid(ana, true),
+        Err(SessionError::NothingToPay(ana))
+    );
+    session.quick_pick(ana, 1, &mut random).unwrap();
+    session.set_resting(ana, true).unwrap();
+    assert_eq!(
+        session.set_paid(ana, true),
+        Err(SessionError::PlayerResting(ana))
+    );
+    assert!(!session.has_paid(ana));
+}
+
+#[test]
+fn a_paid_player_cannot_change_cards_until_the_payment_is_undone() {
+    let (mut session, mut random) = selection_session(22);
+    let ana = join(&mut session, "Ana");
+    session.quick_pick(ana, 1, &mut random).unwrap();
+    let held = session.cards_of(ana)[0];
+    session.set_paid(ana, true).unwrap();
+    let free = session.available_cards()[0];
+
+    assert_eq!(
+        session.reserve(ana, free),
+        Err(SessionError::PlayerPaid(ana))
+    );
+    assert_eq!(
+        session.quick_pick(ana, 1, &mut random),
+        Err(SessionError::PlayerPaid(ana))
+    );
+    assert_eq!(
+        session.release(ana, held),
+        Err(SessionError::PlayerPaid(ana))
+    );
+    assert_eq!(
+        session.register_physical(ana, paper_layout(&mut random)),
+        Err(SessionError::PlayerPaid(ana))
+    );
+    assert_eq!(
+        session.set_resting(ana, true),
+        Err(SessionError::PlayerPaid(ana))
+    );
+
+    session.set_paid(ana, false).unwrap();
+    session.reserve(ana, free).unwrap();
+    assert_eq!(session.cards_of(ana).len(), 2);
+}
+
+#[test]
+fn only_paid_players_cards_play_and_unpaid_keep_theirs() {
+    let (mut session, mut random) = selection_session(23);
+    let ana = join(&mut session, "Ana");
+    let bea = join(&mut session, "Bea");
+    session.quick_pick(ana, 7, &mut random).unwrap();
+    session.quick_pick(bea, 3, &mut random).unwrap();
+    let bea_cards = session.cards_of(bea);
+    session.set_paid(ana, true).unwrap();
+
+    let pool = session.start_drawing().unwrap().value;
+
+    assert_eq!(pool, euros(700));
+    assert!(session.game_cards().all(|played| played.holder == ana));
+    assert_eq!(session.cards_of(bea), bea_cards);
+}
+
+#[test]
+fn opening_the_next_game_clears_every_payment() {
+    let (mut session, mut random) = selection_session(24);
+    let ana = join(&mut session, "Ana");
+    session.quick_pick(ana, 1, &mut random).unwrap();
+    start_drawing(&mut session);
+    assert!(session.has_paid(ana));
+    assert_eq!(
+        session.set_paid(ana, false),
+        Err(SessionError::SelectionClosed)
+    );
+    win(&mut session, &mut random, Figure::Bingo);
+    session.open_next_game().unwrap();
+    assert!(!session.has_paid(ana));
 }

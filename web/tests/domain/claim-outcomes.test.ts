@@ -11,7 +11,7 @@ function claim(
   status: ClaimView['status'],
   correct = true,
 ): ClaimView {
-  return { id, card, player, figure, position: 10 + id, status, correct };
+  return { id, card, player, figure, position: 10 + id, status, correct, marks: [] };
 }
 
 describe('claim outcomes', () => {

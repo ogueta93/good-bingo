@@ -1,10 +1,10 @@
-use bingo_protocol::Command;
+use bingo_protocol::{Command, Currency};
 use serde::{Deserialize, Serialize};
 
 use crate::access::{GameCode, HostCode, LinkCode, TokenHash};
 use crate::ports::Timestamp;
 
-pub const JOURNAL_VERSION: u32 = 3;
+pub const JOURNAL_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +27,10 @@ pub enum RecordedCommand {
         line_percentage: u8,
         bingo_percentage: u8,
         series: u32,
+        #[serde(default)]
+        currency: Currency,
+        #[serde(default)]
+        rounding: bool,
         game_code: GameCode,
         host_code: HostCode,
         host_token: TokenHash,

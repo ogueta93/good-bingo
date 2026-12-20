@@ -22,7 +22,7 @@ function setup() {
 describe('SessionEntry', () => {
   it('remembers the host access of a created session', async () => {
     const { entry, accesses } = setup();
-    const created = await entry.create({ priceCents: 100, linePercentage: 20, bingoPercentage: 70, series: 10 });
+    const created = await entry.create({ priceCents: 100, linePercentage: 20, bingoPercentage: 70, series: 10, currency: 'eur', rounding: true });
     expect(created).toEqual({ gameCode: 'NEW001', role: 'host', token: 'host-token', player: null, savedAt: 42 });
     expect(accesses.all()).toEqual([created]);
   });

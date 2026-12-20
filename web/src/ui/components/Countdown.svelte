@@ -1,20 +1,28 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { m } from '../../paraglide/messages';
+  import { BALL_SHOWN_MS } from '../../lib/protocol/ballTiming';
 
   interface Props {
     intervalSeconds: number;
     nextDrawAt: number;
+    drawnCount: number;
   }
 
-  let { intervalSeconds, nextDrawAt }: Props = $props();
+  let { intervalSeconds, nextDrawAt, drawnCount }: Props = $props();
 
-  const initialRemaining = untrack(() =>
-    Math.min(Math.max(nextDrawAt - Date.now(), 0), intervalSeconds * 1000),
-  );
+  const initialRemaining = untrack(() => Math.max(nextDrawAt - Date.now(), 0));
   let deadline = $state(Date.now() + initialRemaining);
   let now = $state(Date.now());
   let firstDeadline = true;
+  let ballShownAt = 0;
+  let previousCount = untrack(() => drawnCount);
+
+  $effect.pre(() => {
+    const count = drawnCount;
+    if (count > previousCount) ballShownAt = Date.now() + BALL_SHOWN_MS;
+    previousCount = count;
+  });
 
   $effect(() => {
     void nextDrawAt;
@@ -23,7 +31,9 @@
       firstDeadline = false;
       return;
     }
-    deadline = Date.now() + interval * 1000;
+    const reset = Date.now();
+    now = reset;
+    deadline = Math.max(reset, ballShownAt) + interval * 1000;
   });
 
   $effect(() => {
@@ -31,7 +41,7 @@
     return () => clearInterval(ticker);
   });
 
-  const seconds = $derived(Math.max(0, Math.ceil((deadline - now) / 1000)));
+  const seconds = $derived(Math.min(intervalSeconds, Math.max(0, Math.ceil((deadline - now) / 1000))));
 </script>
 
 <span class="countdown" role="timer" aria-label={m.countdown_label({ seconds })}>{seconds}</span>

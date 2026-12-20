@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use bingo_protocol::{
-    ClientMessage, CreateSessionRequest, CreateSessionResponse, ErrorBody, JoinRequest,
-    JoinResponse, PROTOCOL_VERSION, ServerMessage,
+    BALL_SHOWN_MS, ClientMessage, CreateSessionRequest, CreateSessionResponse, ErrorBody,
+    JoinRequest, JoinResponse, PROTOCOL_VERSION, ServerMessage,
 };
 use ts_rs::{ExportError, TS};
 
@@ -29,5 +29,7 @@ fn main() -> Result<(), ExportError> {
 fn export_protocol_version(out_dir: &Path) -> Result<(), ExportError> {
     let contents = format!("{HEADER}\nexport const PROTOCOL_VERSION = {PROTOCOL_VERSION};\n");
     std::fs::write(out_dir.join("protocolVersion.ts"), contents)?;
+    let timing = format!("{HEADER}\nexport const BALL_SHOWN_MS = {BALL_SHOWN_MS};\n");
+    std::fs::write(out_dir.join("ballTiming.ts"), timing)?;
     Ok(())
 }

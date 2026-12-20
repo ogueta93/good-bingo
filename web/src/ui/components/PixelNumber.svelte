@@ -12,7 +12,7 @@
 </script>
 
 {#if hasGlyphs(text)}
-<span class="pixel-number" style:--columns={width}>
+<span class="pixel-number" style:--columns={width} style:--rows={GLYPH_HEIGHT}>
   <svg viewBox="0 0 {width} {GLYPH_HEIGHT}" shape-rendering="crispEdges" aria-hidden="true">
     {#each digitRuns(text) as cell, index (index)}
       <rect x={cell.x} y={cell.y} width={cell.width} height="1" />
@@ -28,13 +28,13 @@
   .pixel-number {
     display: inline-block;
     width: calc(var(--columns) * var(--dot));
-    height: calc(7 * var(--dot));
+    height: calc(var(--rows) * var(--dot));
     line-height: 0;
   }
 
   .pixel-fallback {
     font-family: var(--font-pixel);
-    font-size: calc(9 * var(--dot));
+    font-size: calc(13 * var(--dot));
     font-weight: 700;
     line-height: 1;
   }

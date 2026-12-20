@@ -3,7 +3,8 @@ mod support;
 use bingo_application::{AppError, Audience, ProbabilityResult, Role};
 use bingo_domain::{PlayerId, WinProbabilityEstimator};
 use bingo_protocol::{
-    Command, ErrorCode, Event, Figure, GamePhase, JoinRole, PlayerProbability, ProbabilitiesView,
+    Command, Currency, ErrorCode, Event, Figure, GamePhase, HostChange, JoinRole,
+    PlayerProbability, ProbabilitiesView,
 };
 use support::*;
 
@@ -13,6 +14,13 @@ fn host_commands() -> Vec<Command> {
             price_cents: 200,
             line_percentage: 20,
             bingo_percentage: 70,
+            currency: Currency::Usd,
+            rounding: true,
+        },
+        Command::SetExtraPot { amount_cents: 150 },
+        Command::SetPaid {
+            player: 1,
+            paid: true,
         },
         Command::AddSeries { count: 1 },
         Command::RegisterPhysicalCard {
@@ -40,7 +48,10 @@ fn host_commands() -> Vec<Command> {
 fn player_commands() -> Vec<Command> {
     vec![
         Command::ReserveCard { card: 1 },
-        Command::QuickPick { count: 1 },
+        Command::QuickPick {
+            player: None,
+            count: 1,
+        },
         Command::ReleaseCard { card: 1 },
         Command::Mark { card: 1, number: 1 },
         Command::Unmark { card: 1, number: 1 },
@@ -86,7 +97,12 @@ fn players_and_displays_cannot_send_host_commands() {
 fn hosts_and_displays_cannot_send_player_commands() {
     let mut game = game();
     for command in player_commands() {
-        for token in [game.table.host.clone(), game.display.clone()] {
+        let host_may_send = matches!(command, Command::ReleaseCard { .. });
+        let mut tokens = vec![game.display.clone()];
+        if !host_may_send {
+            tokens.push(game.table.host.clone());
+        }
+        for token in tokens {
             let error = game.table.run(&token, command.clone()).unwrap_err();
             assert_eq!(error, AppError::Forbidden, "{command:?}");
         }
@@ -94,9 +110,87 @@ fn hosts_and_displays_cannot_send_player_commands() {
 }
 
 #[test]
+fn the_host_releases_any_held_card_and_tells_its_holder() {
+    let mut game = game();
+    let (_, diego) = game.diego.clone();
+    let card = game.table.service.session().cards_of(diego)[0];
+
+    let applied = game.table.host(Command::ReleaseCard { card: card.value() });
+
+    assert!(!game.table.service.session().cards_of(diego).contains(&card));
+    assert!(
+        game.table
+            .service
+            .session()
+            .available_cards()
+            .contains(&card)
+    );
+    assert_eq!(
+        seen_by(&applied, Role::Player(diego))
+            .into_iter()
+            .filter(|event| matches!(event, Event::ChangedByHost { .. }))
+            .collect::<Vec<_>>(),
+        vec![Event::ChangedByHost {
+            change: HostChange::CardsReleased {
+                cards: vec![card.value()],
+            },
+        }]
+    );
+    assert!(
+        !seen_by(&applied, Role::Player(game.alejandro.1))
+            .iter()
+            .any(|event| matches!(event, Event::ChangedByHost { .. }))
+    );
+}
+
+#[test]
+fn the_host_quick_picks_for_a_player() {
+    let mut game = game();
+    let alejandro = game.alejandro.1;
+
+    let applied = game.table.host(Command::QuickPick {
+        player: Some(alejandro.value()),
+        count: 2,
+    });
+
+    assert_eq!(game.table.service.session().cards_of(alejandro).len(), 4);
+    assert!(
+        seen_by(&applied, Role::Player(alejandro))
+            .iter()
+            .any(|event| matches!(
+                event,
+                Event::ChangedByHost {
+                    change: HostChange::CardsAdded { cards }
+                } if cards.len() == 2
+            ))
+    );
+}
+
+#[test]
+fn players_changing_their_own_cards_are_not_told_by_the_host() {
+    let mut game = game();
+    let token = game.diego.0.clone();
+    let applied = game
+        .table
+        .run(
+            &token,
+            Command::QuickPick {
+                player: None,
+                count: 1,
+            },
+        )
+        .unwrap();
+    assert!(
+        !events(&applied)
+            .iter()
+            .any(|event| matches!(event, Event::ChangedByHost { .. }))
+    );
+}
+
+#[test]
 fn a_player_drawing_a_ball_changes_nothing() {
     let mut game = game();
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     let before = game.table.service.public_view();
     let error = game
         .table
@@ -180,7 +274,7 @@ fn reserving_a_card_held_by_another_player_is_rejected() {
 #[test]
 fn every_role_sees_the_public_view() {
     let mut game = game();
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     for _ in 0..5 {
         game.table.host(Command::DrawBall);
     }
@@ -205,7 +299,7 @@ fn available_cards_are_listed_only_during_card_selection() {
     let available = game.table.view(&game.display).public.available_cards;
     assert_eq!(available.len(), 12 - 5);
     assert!(available.iter().all(|card| card.layout.len() == 3));
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     assert!(
         game.table
             .view(&game.display)
@@ -248,13 +342,29 @@ fn hosts_see_every_held_card() {
 }
 
 #[test]
-fn hosts_see_suggested_winners_when_paused_with_pending_claims() {
+fn hosts_see_suggested_winners_of_pending_claims() {
     let mut game = game();
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     let card = game.table.draw_until(bingo_domain::Figure::Line);
     game.table.mark_drawn(card);
-    let claim = game.table.claim(card, Figure::Line);
-    let applied = game.table.host(Command::Pause);
+    let token = game.table.holder_token(card);
+    let applied = game
+        .table
+        .run(
+            &token,
+            Command::Claim {
+                card: card.value(),
+                figure: Figure::Line,
+            },
+        )
+        .unwrap();
+    let claim = events(&applied)
+        .into_iter()
+        .find_map(|event| match event {
+            Event::ClaimSubmitted { claim } => Some(claim.id),
+            _ => None,
+        })
+        .unwrap();
 
     let suggested = game
         .table
@@ -278,7 +388,7 @@ fn hosts_see_suggested_winners_when_paused_with_pending_claims() {
 #[test]
 fn a_drawn_ball_reaches_every_role() {
     let mut game = game();
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     let applied = game.table.host(Command::DrawBall);
     for role in [
         Role::Host,
@@ -297,7 +407,7 @@ fn a_drawn_ball_reaches_every_role() {
 #[test]
 fn marks_reach_only_the_holder_and_hosts() {
     let mut game = game();
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     let card = game.table.view(&game.diego.0).own_cards[0].id;
     let applied = loop {
         game.table.host(Command::DrawBall);
@@ -349,7 +459,7 @@ fn rejected_commands_are_not_recorded() {
 #[test]
 fn opening_the_next_game_asks_for_a_resync() {
     let mut game = game();
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     game.table.win(Figure::Line);
     game.table.win(Figure::Bingo);
     let applied = game.table.host(Command::OpenNextGame);
@@ -392,7 +502,7 @@ fn connection_status_follows_the_last_connection_of_a_player() {
 fn probabilities_are_estimated_while_drawing_and_stale_results_are_discarded() {
     let mut game = game();
     assert!(game.table.service.probability_job().is_none());
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     game.table.host(Command::DrawBall);
     let job = game.table.service.probability_job().unwrap();
     let result = job
@@ -429,7 +539,7 @@ fn probabilities_are_estimated_while_drawing_and_stale_results_are_discarded() {
 #[test]
 fn probabilities_disappear_when_the_game_finishes() {
     let mut game = game();
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     game.table.host(Command::DrawBall);
     let result = ProbabilityResult {
         game: 1,
@@ -461,7 +571,7 @@ fn physical_cards_cannot_be_marked_by_players() {
         player: game.diego.1.value(),
         layout: physical_layout(),
     });
-    game.table.host(Command::StartDrawing);
+    game.table.start_drawing();
     let physical = game
         .table
         .view(&game.diego.0)

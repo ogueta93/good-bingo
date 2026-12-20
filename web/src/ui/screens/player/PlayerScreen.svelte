@@ -2,27 +2,39 @@
   import { untrack } from 'svelte';
   import { m } from '../../../paraglide/messages';
   import type { PlayerSender } from '../../../application/player-commands';
+  import type { ConnectionStatus } from '../../../application/session-connection';
   import type { SessionState } from '../../../domain/session-state';
-  import { allowedPlayerActions } from '../../../domain/player-controls';
-  import ClaimBar from './game/ClaimBar.svelte';
+  import { allowedPlayerActions, isTakingPart } from '../../../domain/player-controls';
+  import LanguageSelector from '../../components/LanguageSelector.svelte';
+  import StatusBadge from '../../components/StatusBadge.svelte';
   import TabBar, { panelId, tabId } from '../../components/TabBar.svelte';
   import { router } from '../../router/router.svelte';
   import { services } from '../../services';
+  import SessionBar from '../role/SessionBar.svelte';
+  import ClaimBar from './game/ClaimBar.svelte';
+  import { settledClaimKeys } from '../../../domain/claim-outcomes';
+  import { flash, markSeen } from './game/claim-flash.svelte';
+  import FigureBanner from './game/FigureBanner.svelte';
+  import GameHud from '../shared/GameHud.svelte';
   import GameTab from './game/GameTab.svelte';
   import MeTab from './me/MeTab.svelte';
+  import PlayerNotice from './PlayerNotice.svelte';
+  import PlayerActions from './PlayerActions.svelte';
   import ResultsTab from './results/ResultsTab.svelte';
-  import { providePlayer, type PlayerTab } from './player-context';
+  import { providePlayer, type CardFocus, type PlayerTab } from './player-context';
 
   const TABS: readonly PlayerTab[] = ['game', 'results', 'me'];
 
   interface Props {
+    gameCode: string;
+    status: ConnectionStatus;
     sender: PlayerSender;
     session: SessionState;
     onleft: () => void;
     onleavedevice: () => void;
   }
 
-  let { sender, session, onleft, onleavedevice }: Props = $props();
+  let { gameCode, status, sender, session, onleft, onleavedevice }: Props = $props();
 
   const view = $derived(session.view);
   const commands = services().playerCommands(
@@ -30,6 +42,9 @@
     () => view.me,
   );
   const actions = $derived(allowedPlayerActions(view));
+  const playing = $derived(view.public.game.phase !== 'cardSelection' && !view.public.closed);
+  const paused = $derived(playing && view.public.game.phase === 'paused');
+  const reviewing = $derived(view.public.game.claims.some((claim) => claim.status === 'pending'));
   const id = $props.id();
 
   function tabFromRoute(): PlayerTab {
@@ -39,11 +54,35 @@
   }
 
   let tab = $state<PlayerTab>(tabFromRoute());
+  let dockHeight = $state(0);
+  let barHeight = $state(0);
+  let cardFocus = $state<CardFocus | null>(null);
 
   $effect(() => {
     const current = untrack(() => router.current);
     if (current.name === 'role' && current.tab !== tab) {
       router.replace({ ...current, tab });
+    }
+  });
+
+  let claimsSeeded = false;
+  $effect(() => {
+    const settled = settledClaimKeys(view);
+    untrack(() => {
+      if (claimsSeeded) {
+        flash(settled);
+      } else {
+        markSeen(settled);
+        claimsSeeded = true;
+      }
+    });
+  });
+
+  let shownTab = untrack(() => tab);
+  $effect(() => {
+    if (tab !== shownTab) {
+      shownTab = tab;
+      window.scrollTo({ top: 0 });
     }
   });
 
@@ -56,35 +95,63 @@
     showTab: (next) => {
       tab = next;
     },
+    get cardFocus() {
+      return cardFocus;
+    },
+    showCard: (card) => {
+      tab = 'game';
+      cardFocus = { card };
+    },
     onleft: () => onleft(),
     leaveDevice: () => onleavedevice(),
   });
 </script>
 
-<div class="player">
-  <div class="panel" role="tabpanel" id={panelId(id, tab)} aria-labelledby={tabId(id, tab)}>
-    {#if tab === 'game'}
-      <GameTab />
-    {:else if tab === 'results'}
-      <ResultsTab />
-    {:else}
-      <MeTab />
+<div class="player" style:--dock-height="{dockHeight}px" style:--bar-height="{barHeight}px">
+  <div class="bar" bind:clientHeight={barHeight}>
+    <SessionBar code={gameCode} {status} compact>
+      <LanguageSelector compact />
+      <PlayerActions />
+    </SessionBar>
+    {#if playing}
+      <GameHud {view} />
     {/if}
   </div>
 
-  <div class="dock">
+  <main class="content">
+    <div class="panel" role="tabpanel" id={panelId(id, tab)} aria-labelledby={tabId(id, tab)}>
+      {#if tab === 'game'}
+        <GameTab />
+      {:else if tab === 'results'}
+        <ResultsTab />
+      {:else}
+        <MeTab />
+      {/if}
+    </div>
+  </main>
+
+  <div class="dock" bind:clientHeight={dockHeight}>
+    <div class="notices">
+      <PlayerNotice notice={session.notice} playing={isTakingPart(view)} />
+      {#if playing}
+        <FigureBanner />
+      {/if}
+      {#if paused}
+        <p class="paused"><StatusBadge tone="warning" label={reviewing ? m.paused_notice() : m.paused_plain_notice()} /></p>
+      {/if}
+    </div>
     <ClaimBar />
     <div class="tab-bar">
-    <TabBar
-      {id}
-      label={m.player_sections_label()}
-      bind:value={tab}
-      tabs={[
-        { value: 'game', label: m.player_tab_game() },
-        { value: 'results', label: m.player_tab_results() },
-        { value: 'me', label: m.player_tab_me() },
-      ]}
-    />
+      <TabBar
+        {id}
+        label={m.player_sections_label()}
+        bind:value={tab}
+        tabs={[
+          { value: 'game', label: m.player_tab_game(), icon: 'ticket' },
+          { value: 'results', label: m.player_tab_results(), icon: 'winner' },
+          { value: 'me', label: m.player_tab_me(), icon: 'person' },
+        ]}
+      />
     </div>
   </div>
 </div>
@@ -92,8 +159,33 @@
 <style>
   .player {
     display: flex;
+    flex: 1;
     flex-direction: column;
-    gap: var(--space-4);
+    padding-bottom: var(--dock-height);
+  }
+
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  .paused {
+    width: max-content;
+    max-width: calc(100% - 2 * var(--space-4));
+    margin: 0 auto;
+    filter: drop-shadow(0 0 calc(3 * var(--px)) var(--ink-900));
+    text-align: center;
+  }
+
+  .paused :global(.badge) {
+    white-space: normal;
+  }
+
+  .content {
+    width: min(60rem, 100%);
+    margin: 0 auto;
+    padding: var(--space-4);
   }
 
   .panel {
@@ -102,36 +194,48 @@
   }
 
   .dock {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2;
     display: grid;
     gap: var(--space-2);
-    margin: 0 calc(-1 * var(--space-4));
+    pointer-events: none;
+  }
+
+  .dock > :global(*) {
+    pointer-events: auto;
+  }
+
+  .dock > .notices {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    pointer-events: none;
+  }
+
+  .notices:empty {
+    display: none;
+  }
+
+  .notices :global(button) {
+    pointer-events: auto;
+  }
+
+  .dock > :global(.claim-bar) {
+    width: min(40rem, 100%);
+    margin: 0 auto;
   }
 
   .tab-bar {
-    border-top: var(--border-width) solid var(--border-subtle);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: var(--px) solid var(--neon-violet-deep);
+    background: rgb(10 7 22 / 96%);
   }
 
-  @media (min-width: 64rem), (max-height: 30rem) {
-    .dock {
-      order: -1;
-      top: 0;
-      bottom: auto;
-      margin: 0;
-    }
-
-    .tab-bar {
-      order: -1;
-      border: var(--border-width) solid var(--border-subtle);
-      border-radius: var(--radius-m);
-    }
-  }
-
-  @media (max-height: 30rem) {
-    .dock {
-      position: static;
-    }
+  .tab-bar :global(.tabs) {
+    width: min(40rem, 100%);
+    margin: 0 auto;
+    border-top: 0;
+    background: none;
   }
 </style>

@@ -2,6 +2,8 @@
   import Field from './Field.svelte';
   import { locale } from '../i18n/locale.svelte';
   import { formatAmount, parseAmount } from '../i18n/format';
+  import { CURRENCY_SYMBOLS, sessionCurrency } from '../i18n/currency.svelte';
+  import type { Currency } from '../../lib/protocol/Currency';
 
   interface Props {
     id: string;
@@ -10,9 +12,12 @@
     hint?: string | undefined;
     error?: string | undefined;
     required?: boolean;
+    currency?: Currency;
   }
 
-  let { id, label, cents = $bindable(), hint, error, required = false }: Props = $props();
+  let { id, label, cents = $bindable(), hint, error, required = false, currency }: Props = $props();
+
+  const symbol = $derived(CURRENCY_SYMBOLS[currency ?? sessionCurrency.current]);
 
   let text = $state(cents === null ? '' : formatAmount(cents, locale.current));
 
@@ -36,7 +41,7 @@
         aria-describedby={describedBy}
         aria-invalid={invalid}
       />
-      <span aria-hidden="true">€</span>
+      <span aria-hidden="true">{symbol}</span>
     </div>
   {/snippet}
 </Field>

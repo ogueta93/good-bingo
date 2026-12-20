@@ -21,7 +21,7 @@ describe('FetchSessionApi', () => {
     expect(calls[0]?.init?.method).toBe('POST');
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual(JOIN);
 
-    await api.create({ priceCents: 100, linePercentage: 20, bingoPercentage: 70, series: 10 }).catch(() => {});
+    await api.create({ priceCents: 100, linePercentage: 20, bingoPercentage: 70, series: 10, currency: 'eur', rounding: true }).catch(() => {});
     expect(calls[1]?.url).toBe('https://bingo.example.com/api/sessions');
   });
 

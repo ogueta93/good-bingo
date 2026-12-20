@@ -26,7 +26,7 @@ pub use errors::SessionError;
 pub use events::SessionEvent;
 pub use game::{GamePhase, PlayedCard};
 pub use number_set::NumberSet;
-pub use players::{Player, PlayerName, PlayerStatus};
+pub use players::{CardStyle, Player, PlayerName, PlayerStatus};
 pub use pool::{CardState, MAX_CARDS_PER_PLAYER};
 pub use prizes::{Payout, PrizeDistribution, Settlement};
 pub use probability::{WinProbabilities, WinProbabilityEstimator};
@@ -36,6 +36,6 @@ pub use series::Series;
 pub use session::{CommandOutcome, Session, SessionConfig};
 pub use stats::{CardStats, GameRecord, PlayerStats, SessionTotals};
 pub use values::{
-    Balance, BallNumber, CardId, DrawPosition, GameNumber, Money, Percentage, PlayerId, SeriesId,
-    ValueError,
+    Balance, BallNumber, CardId, Currency, DrawPosition, GameNumber, Money, Percentage, PlayerId,
+    SeriesId, ValueError,
 };

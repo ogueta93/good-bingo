@@ -1,38 +1,40 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { m } from '../../../../paraglide/messages';
   import type { Figure } from '../../../../lib/protocol/Figure';
   import { pendingClaims, suggestedWinners } from '../../../../domain/host-selectors';
   import ActionButton from '../../../components/ActionButton.svelte';
-  import Button from '../../../components/Button.svelte';
   import CardGrid from '../../../components/CardGrid.svelte';
   import ClaimVerdict from '../../../components/ClaimVerdict.svelte';
-  import ErrorMessage from '../../../components/ErrorMessage.svelte';
-  import Panel from '../../../components/Panel.svelte';
-  import { Submission } from '../../../submission.svelte';
   import { figureName } from '../../shared/figure-names';
   import { host } from '../host-context';
   import { nicknameOf } from '../../../../domain/nickname';
+  import { cardStyleOf } from '../../../../domain/card-styles';
+  import { wrongMarkCells } from '../../../../domain/claim-outcomes';
+  import type { ClaimSelection } from './claim-selection.svelte';
 
   interface Props {
     figure: Figure;
+    selection: ClaimSelection;
   }
 
-  let { figure }: Props = $props();
+  let { figure, selection }: Props = $props();
 
   const context = host();
   const claims = $derived(pendingClaims(context.view, figure));
   const suggested = $derived(suggestedWinners(context.view, figure));
-  let selected = $state<number[]>([]);
-  const submission = new Submission();
+  const selected = $derived(selection.of(figure));
+  const id = $props.id();
 
   $effect(() => {
-    selected = [...suggested];
+    const preselected = [...suggested];
+    untrack(() => selection.set(figure, preselected));
   });
 
   $effect(() => {
     const waiting = new Set(claims.map((claim) => claim.id));
     if (selected.some((id) => !waiting.has(id))) {
-      selected = selected.filter((id) => waiting.has(id));
+      selection.set(figure, selected.filter((id) => waiting.has(id)));
     }
   });
 
@@ -40,19 +42,13 @@
     return context.view.host?.heldCards.find((held) => held.card.id === card)?.card.layout ?? [];
   }
 
-  function toggle(claim: number, checked: boolean) {
-    selected = checked ? [...selected, claim] : selected.filter((id) => id !== claim);
-  }
-
-  async function resolve() {
-    await context.commands.resolve(figure, selected);
-    if (figure === 'bingo') context.showTab('results');
-  }
 </script>
 
-<Panel title={m.figure_claims_title({ figure: figureName(figure) })} tone="red">
+<section class="figure" aria-labelledby="{id}-title">
+  <h3 id="{id}-title" class="title">{m.figure_claims_title({ figure: figureName(figure) })}</h3>
   <ul class="claims">
     {#each claims as claim (claim.id)}
+      {@const drawnThen = context.view.public.game.drawn.slice(0, claim.position)}
       {@const nickname = nicknameOf(context.view, claim.player)}
       <li>
         <div class="head">
@@ -61,7 +57,7 @@
               <input
                 type="checkbox"
                 checked={selected.includes(claim.id)}
-                onchange={(event) => toggle(claim.id, event.currentTarget.checked)}
+                onchange={(event) => selection.toggle(figure, claim.id, event.currentTarget.checked)}
               />
               <span>
                 {m.claim_choice({ nickname, card: claim.card, position: claim.position })}
@@ -78,10 +74,16 @@
         {#if !claim.correct}
           <p class="cannot-win">{m.claim_cannot_win()}</p>
         {/if}
+        {#if claim.marks.length > 0}
+          <p class="marks-legend">{m.claim_marks_legend()}</p>
+        {/if}
         <CardGrid
           layout={layoutOf(claim.card)}
           label={m.card_label({ card: claim.card, nickname })}
-          drawn={context.view.public.game.drawn.slice(0, claim.position)}
+          drawn={drawnThen}
+          marks={claim.marks}
+          problemCells={wrongMarkCells(layoutOf(claim.card), claim.marks, drawnThen)}
+          cardStyle={cardStyleOf(context.view, claim.player)}
         />
         <ActionButton variant="danger" action={() => context.commands.rejectClaim(claim.id)}>
           {m.discard_claim_button()}
@@ -89,18 +91,21 @@
       </li>
     {/each}
   </ul>
-  <ErrorMessage failure={submission.failure} />
-  <Button
-    variant="claim"
-    disabled={selected.length === 0}
-    busy={submission.busy}
-    onclick={() => submission.run(resolve)}
-  >
-    {m.resolve_button({ figure: figureName(figure) })}
-  </Button>
-</Panel>
+</section>
 
 <style>
+  .figure {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .title {
+    margin: 0;
+    color: var(--neon-red);
+    font-family: var(--font-pixel);
+    font-size: var(--text-m);
+  }
+
   .claims {
     display: grid;
     gap: var(--space-4);
@@ -119,6 +124,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);
+  }
+
+  .marks-legend {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-s);
   }
 
   .cannot-win {

@@ -1,3 +1,4 @@
+import type { CardStyle } from '../lib/protocol/CardStyle';
 import type { Command } from '../lib/protocol/Command';
 import type { Figure } from '../lib/protocol/Figure';
 import type { MarkingPlan } from '../domain/marking';
@@ -16,7 +17,7 @@ export class PlayerCommands {
   ) {}
 
   quickPick(count: number, max: number): Promise<void> {
-    return this.checked(Number.isInteger(count) && count >= 1 && count <= max, { type: 'quickPick', count });
+    return this.checked(Number.isInteger(count) && count >= 1 && count <= max, { type: 'quickPick', player: null, count });
   }
 
   reserve(card: number): Promise<void> {
@@ -40,6 +41,10 @@ export class PlayerCommands {
     return this.forMe((player) =>
       this.checked(isValidNickname(nickname), { type: 'renamePlayer', player, nickname: cleanNickname(nickname) }),
     );
+  }
+
+  setCardStyle(style: CardStyle): Promise<void> {
+    return this.forMe((player) => this.sender.send({ type: 'setCardStyle', player, style }));
   }
 
   setResting(resting: boolean): Promise<void> {

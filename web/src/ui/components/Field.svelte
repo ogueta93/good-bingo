@@ -6,10 +6,11 @@
     label: string;
     hint?: string | undefined;
     error?: string | undefined;
+    inline?: boolean;
     control: Snippet<[{ describedBy: string | undefined; invalid: boolean }]>;
   }
 
-  let { id, label, hint, error, control }: Props = $props();
+  let { id, label, hint, error, inline = false, control }: Props = $props();
 
   const hintId = $derived(`${id}-hint`);
   const errorId = $derived(`${id}-error`);
@@ -18,7 +19,7 @@
   );
 </script>
 
-<div class="field">
+<div class={['field', { inline }]}>
   <label for={id}>{label}</label>
   {@render control({ describedBy, invalid: Boolean(error) })}
   {#if hint}
@@ -33,6 +34,17 @@
   .field {
     display: grid;
     gap: var(--space-1);
+  }
+
+  .inline {
+    grid-template-columns: auto 5rem;
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+
+  .inline .hint,
+  .inline .error {
+    grid-column: 1 / -1;
   }
 
   label {

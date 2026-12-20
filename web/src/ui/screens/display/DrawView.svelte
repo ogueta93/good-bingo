@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import { m } from '../../../paraglide/messages';
   import type { SessionView } from '../../../lib/protocol/SessionView';
   import { TOTAL_BALLS } from '../../../domain/host-controls';
@@ -9,39 +8,42 @@
   import { formatMoney } from '../../i18n/format';
   import { locale } from '../../i18n/locale.svelte';
   import DrawStage from '../shared/DrawStage.svelte';
-  import LiveStandings from './LiveStandings.svelte';
-  import WinningCards from './WinningCards.svelte';
+  import { revealedBalls } from '../shared/revealed-balls.svelte';
+  import BallRack from './BallRack.svelte';
+  import LiveStandings from '../shared/LiveStandings.svelte';
+  import PrizeCounters from '../shared/PrizeCounters.svelte';
 
   interface Props {
     view: SessionView;
-    controls?: Snippet;
   }
 
-  let { view, controls }: Props = $props();
+  let { view }: Props = $props();
+
+  const RACK_SLOTS = 6;
 
   const game = $derived(view.public.game);
   const autoDraw = $derived(view.public.autoDraw);
+  const revealed = revealedBalls(() => game.drawn);
+  const recent = $derived(game.drawn.slice(0, -1).slice(-RACK_SLOTS).reverse());
 </script>
 
 <div class="draw">
   <div class="board">
-    <NumberBoard drawn={game.drawn} />
+    <NumberBoard drawn={revealed.current} />
   </div>
   <div class="stage">
-    {@render controls?.()}
-    <DrawStage drawn={game.drawn} featured />
+    <BallRack balls={recent} slots={RACK_SLOTS} />
+    <DrawStage drawn={game.drawn} featured mirrored />
     <div class="counters">
       <HudCounter icon="ball" label={m.hud_balls()} value={`${game.drawn.length}/${TOTAL_BALLS}`} />
       <HudCounter icon="bag" tone="green" label={m.hud_pool()} value={formatMoney(game.prizePoolCents, locale.current)} />
+      <PrizeCounters {view} />
     </div>
-    {#if game.phase === 'paused'}
-      <p class="notice">{m.paused_notice()}</p>
-    {:else if autoDraw.intervalSeconds !== null && autoDraw.nextDrawAt !== null}
+    {#if game.phase !== 'paused' && autoDraw.intervalSeconds !== null && autoDraw.nextDrawAt !== null}
       <p class="countdown">
-        <Countdown intervalSeconds={autoDraw.intervalSeconds} nextDrawAt={autoDraw.nextDrawAt} />
+        <Countdown intervalSeconds={autoDraw.intervalSeconds} nextDrawAt={autoDraw.nextDrawAt} drawnCount={game.drawn.length} />
       </p>
     {/if}
-    <WinningCards {view} />
   </div>
   <div class="standings">
     <LiveStandings {view} />
@@ -53,6 +55,9 @@
     display: grid;
     grid-template-areas: 'board' 'stage' 'standings';
     gap: var(--space-4);
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .board {
@@ -64,8 +69,9 @@
     display: grid;
     grid-area: stage;
     align-content: start;
-    gap: var(--space-4);
+    gap: clamp(var(--space-2), 1.5dvh, var(--space-4));
     min-width: 0;
+    min-height: 0;
   }
 
   .standings {
@@ -74,17 +80,26 @@
   }
 
   .counters {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
+    width: 100%;
+    container-type: inline-size;
   }
 
-  .notice {
-    color: var(--warning);
-    font-family: var(--font-pixel);
-    font-size: var(--text-xl);
-    font-weight: 700;
+  .counters :global(.hud-counter .value) {
+    --dot: clamp(1px, round(down, 1cqi - 1.2px, 1px), var(--art-px));
   }
+
+  .counters > :global(.hud-counter) {
+    min-width: 0;
+  }
+
+  .counters :global(.hud-counter .screen) {
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+
 
   .countdown {
     font-size: var(--text-l);
@@ -93,7 +108,8 @@
   @media (min-width: 64rem) and (orientation: landscape) {
     .draw {
       grid-template-areas: 'standings board stage';
-      grid-template-columns: minmax(12rem, 17rem) auto minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(12rem, 22rem) auto minmax(0, 1fr);
       align-items: start;
     }
 
@@ -106,8 +122,8 @@
     }
 
     .standings {
-      position: sticky;
-      top: var(--space-4);
+      align-self: stretch;
+      min-height: 0;
     }
   }
 </style>

@@ -4,6 +4,8 @@
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';
   import Panel from '../../../components/Panel.svelte';
   import QrCode from '../../../components/QrCode.svelte';
+  import Reveal from '../../../components/Reveal.svelte';
+  import ShareLink from '../../../components/ShareLink.svelte';
   import { siteLink } from '../../../router/routes';
   import { host } from '../host-context';
 
@@ -19,29 +21,31 @@
 
 <Panel title={m.invite_title()}>
   <p class="hint">{m.invite_hint({ gameCode })}</p>
-  <div class="links">
-    <div class="link">
-      <QrCode value={playerLink} label={m.invite_players_qr_label({ gameCode })} />
-      <p>{m.invite_players()}</p>
+  <Reveal showLabel={m.show_invite_codes_button()}>
+    <div class="links">
+      <div class="link">
+        <QrCode value={playerLink} label={m.invite_players_qr_label({ gameCode })} />
+        <p>{m.invite_players()}</p>
+        <ShareLink url={playerLink} message={m.share_message_players({ gameCode })} />
+      </div>
+      <div class="link">
+        <QrCode value={displayLink} label={m.invite_display_qr_label({ gameCode })} />
+        <p>{m.invite_display()}</p>
+        <ShareLink url={displayLink} message={m.share_message_display({ gameCode })} />
+      </div>
     </div>
-    <div class="link">
-      <QrCode value={displayLink} label={m.invite_display_qr_label({ gameCode })} />
-      <p>{m.invite_display()}</p>
-    </div>
-  </div>
+  </Reveal>
 </Panel>
 
 <Panel title={m.host_access_title()}>
   <p class="hint">{m.host_access_hint()}</p>
-  {#if shown}
+  <Reveal bind:shown showLabel={m.show_host_code_button()}>
     <div class="link">
       <QrCode value={link} label={m.host_access_qr_label()} />
       <p class="code">{hostCode}</p>
+      <ShareLink url={link} message={m.share_message_host({ gameCode })} />
     </div>
-    <Button variant="secondary" onclick={() => (shown = false)}>{m.hide_host_code_button()}</Button>
-  {:else}
-    <Button variant="info" onclick={() => (shown = true)}>{m.show_host_code_button()}</Button>
-  {/if}
+  </Reveal>
 </Panel>
 
 {#if context.can('regenerateHostCode')}
@@ -77,8 +81,8 @@
 
   .code {
     color: var(--text-strong);
-    font-family: var(--font-mono);
-    font-size: var(--text-xl);
+    font-family: var(--font-code);
+    font-size: calc(1.25 * var(--text-xl));
     letter-spacing: 0.1em;
     overflow-wrap: anywhere;
   }

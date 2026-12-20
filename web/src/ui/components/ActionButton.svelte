@@ -12,6 +12,7 @@
     disabled?: boolean;
     wide?: boolean;
     busy?: boolean;
+    size?: 'normal' | 'small';
     children: Snippet;
   }
 
@@ -22,6 +23,7 @@
     disabled = false,
     wide = false,
     busy = $bindable(false),
+    size = 'normal',
     children,
   }: Props = $props();
 
@@ -33,7 +35,7 @@
 </script>
 
 <div class={['action', { wide }]}>
-  <Button {variant} {icon} {disabled} busy={submission.busy} onclick={() => submission.run(action)}>
+  <Button {variant} {icon} {size} {disabled} busy={submission.busy} onclick={() => submission.run(action)}>
     {@render children()}
   </Button>
   {#if submission.failure}

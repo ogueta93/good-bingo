@@ -21,6 +21,12 @@ pub enum GamePhase {
     Finished,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MarkCorrection {
+    pub marked: NumberSet,
+    pub unmarked: NumberSet,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayedCard {
     pub id: CardId,
@@ -46,6 +52,7 @@ pub(crate) struct Game {
     marks: Marks,
     claims: ClaimBook,
     prize_pool: Money,
+    extra_pot: Money,
     line_winners: Vec<Winner>,
     bingo_winners: Vec<Winner>,
     settlement: Option<Settlement>,
@@ -62,6 +69,7 @@ impl Game {
             marks: Marks::default(),
             claims: ClaimBook::default(),
             prize_pool: Money::ZERO,
+            extra_pot: Money::ZERO,
             line_winners: Vec::new(),
             bingo_winners: Vec::new(),
             settlement: None,
@@ -92,6 +100,10 @@ impl Game {
         &self.drum
     }
 
+    pub fn has_pending_claims(&self) -> bool {
+        self.claims.has_pending()
+    }
+
     pub fn claims(&self) -> &[Claim] {
         self.claims.claims()
     }
@@ -104,6 +116,10 @@ impl Game {
         self.prize_pool
     }
 
+    pub fn card_takings(&self) -> Money {
+        self.prize_pool - self.extra_pot
+    }
+
     pub fn settlement(&self) -> Option<&Settlement> {
         self.settlement.as_ref()
     }
@@ -112,12 +128,14 @@ impl Game {
         &mut self,
         config: SessionConfig,
         cards: Vec<PlayedCard>,
+        extra_pot: Money,
     ) -> Result<Money, SessionError> {
         self.ensure_phase(GamePhase::CardSelection)?;
         if cards.is_empty() {
             return Err(SessionError::NoCardsSold);
         }
-        self.prize_pool = config.price().times(cards.len() as u64);
+        self.prize_pool = config.price().times(cards.len() as u64) + extra_pot;
+        self.extra_pot = extra_pot;
         self.cards = cards
             .into_iter()
             .map(|played| (played.id, played))
@@ -132,6 +150,7 @@ impl Game {
         random: &mut R,
     ) -> Result<DrawnBall, SessionError> {
         match self.phase {
+            GamePhase::Drawing if self.claims.has_pending() => Err(SessionError::ClaimsPending),
             GamePhase::Drawing => self.drum.draw(random),
             GamePhase::Paused => Err(SessionError::GamePaused),
             _ => Err(SessionError::InvalidSessionState),
@@ -159,6 +178,7 @@ impl Game {
         self.ensure_in_play()?;
         let played = self.owned_digital_card(player, id, SessionError::PhysicalCardNotMarkable)?;
         let card = played.card.clone();
+        self.claims.ensure_not_under_review(id)?;
         self.marks.mark(id, &card, number)
     }
 
@@ -170,6 +190,7 @@ impl Game {
     ) -> Result<(), SessionError> {
         self.ensure_in_play()?;
         self.owned_digital_card(player, id, SessionError::PhysicalCardNotMarkable)?;
+        self.claims.ensure_not_under_review(id)?;
         self.marks.unmark(id, number);
         Ok(())
     }
@@ -194,13 +215,35 @@ impl Game {
         };
         let holder = played.holder;
         let correct = figure_complete(&played.card, figure, self.drum.drawn());
-        self.claims
-            .submit(id, holder, figure, self.drum.position(), correct)
+        self.claims.submit(
+            id,
+            holder,
+            figure,
+            self.drum.position(),
+            correct,
+            self.marks.of(id),
+        )
     }
 
-    pub fn reject_claim(&mut self, id: ClaimId) -> Result<Claim, SessionError> {
+    pub fn reject_claim(&mut self, id: ClaimId) -> Result<(Claim, MarkCorrection), SessionError> {
         self.ensure_in_play()?;
-        self.claims.reject(id)
+        let claim = self.claims.reject(id)?;
+        let correction = self.correct_marks(claim.card)?;
+        Ok((claim, correction))
+    }
+
+    fn correct_marks(&mut self, id: CardId) -> Result<MarkCorrection, SessionError> {
+        let played = self.played(id)?;
+        if played.on_paper {
+            return Ok(MarkCorrection::default());
+        }
+        let correct = played.card.numbers().intersection(self.drum.drawn());
+        let current = self.marks.of(id);
+        self.marks.replace(id, correct);
+        Ok(MarkCorrection {
+            marked: correct.difference(current),
+            unmarked: current.difference(correct),
+        })
     }
 
     pub fn suggested_winners(&self, figure: Figure) -> Vec<ClaimId> {
@@ -212,10 +255,8 @@ impl Game {
         figure: Figure,
         selected: &[ClaimId],
     ) -> Result<Vec<Claim>, SessionError> {
-        match self.phase {
-            GamePhase::Paused => {}
-            GamePhase::Drawing => return Err(SessionError::GameNotPaused),
-            _ => return Err(SessionError::InvalidSessionState),
+        if !self.is_in_play() {
+            return Err(SessionError::InvalidSessionState);
         }
         let winners = self.claims.resolve(figure, selected)?;
         let winner_cards: Vec<Winner> = winners
@@ -231,20 +272,6 @@ impl Game {
             }
         }
         Ok(winners)
-    }
-
-    pub fn add_card(&mut self, played: PlayedCard) -> Result<Money, SessionError> {
-        let price = match (self.phase, self.config) {
-            (GamePhase::Paused | GamePhase::Finished, Some(config)) => config.price(),
-            (GamePhase::Drawing, _) => return Err(SessionError::GameNotPaused),
-            _ => return Err(SessionError::InvalidSessionState),
-        };
-        self.cards.insert(played.id, played);
-        self.prize_pool += price;
-        if self.phase == GamePhase::Finished {
-            self.settle();
-        }
-        Ok(self.prize_pool)
     }
 
     pub fn correct_winners(
@@ -304,6 +331,7 @@ impl Game {
             self.settlement = Some(prizes::settle(
                 self.prize_pool,
                 config.distribution(),
+                config.rounding(),
                 &self.line_winners,
                 &self.bingo_winners,
             ));

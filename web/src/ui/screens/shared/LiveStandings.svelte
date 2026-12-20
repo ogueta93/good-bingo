@@ -1,14 +1,7 @@
 <script lang="ts" module>
-  import type { NeonTone } from '../../components/NeonFrame.svelte';
-
   type Move = 'up' | 'down';
 
-  const PODIUM: readonly NeonTone[] = ['gold', 'cyan', 'pink'];
   const MOVE_SECONDS = 2.5;
-
-  function badgeTone(position: number): NeonTone {
-    return PODIUM[position] ?? 'steel';
-  }
 
   const ARROW = ['..#..', '.###.', '#####'];
 </script>
@@ -19,9 +12,12 @@
   import { backOut } from 'svelte/easing';
   import { m } from '../../../paraglide/messages';
   import type { SessionView } from '../../../lib/protocol/SessionView';
-  import { standings } from '../../../domain/display';
+  import { chanceLabel, standings } from '../../../domain/display';
   import PixelNumber from '../../components/PixelNumber.svelte';
+  import PositionBadge from '../../components/PositionBadge.svelte';
   import NeonFrame from '../../components/NeonFrame.svelte';
+  import { fitRows } from '../../components/fit-rows';
+  import { revealedBalls } from './revealed-balls.svelte';
 
   interface Props {
     view: SessionView;
@@ -29,7 +25,15 @@
 
   let { view }: Props = $props();
 
-  const current = $derived(standings(view));
+  const revealed = revealedBalls(() => view.public.game.drawn);
+  let shownView = $state.raw(untrack(() => view));
+  $effect(() => {
+    if (revealed.current.length === view.public.game.drawn.length) shownView = view;
+  });
+
+  let capacity = $state(Number.POSITIVE_INFINITY);
+  const current = $derived(standings(shownView));
+  const shown = $derived(current.rows.slice(0, capacity));
   const title = $derived(current.figure === 'line' ? m.figure_line() : m.figure_bingo());
   const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -74,12 +78,11 @@
       <span class="caption">{m.display_standings_title()}</span>
       <span class="figure neon-text">{title}</span>
     </NeonFrame>
+    <div class="fit" use:fitRows={(fitting) => (capacity = fitting)}>
     <NeonFrame tone="violet" as="ol" class="rows">
-      {#each current.rows as row, index (row.player)}
+      {#each shown as row, index (row.player)}
         <li class={['row', moves[row.player]]} animate:flip={{ duration: reducedMotion ? 0 : 700, easing: backOut }}>
-          <NeonFrame tone={badgeTone(index)} fill="face" glow={index < 3} class="position"
-            ><PixelNumber value={index + 1} /></NeonFrame
-          >
+          <PositionBadge position={index + 1} />
           <span class="name">{row.nickname}</span>
           <span class="move" aria-hidden="true">
             {#if moves[row.player]}
@@ -92,17 +95,27 @@
               </svg>
             {/if}
           </span>
-          <span class="percent"><PixelNumber value={`${row.percent}%`} /></span>
+          <span class="percent"><PixelNumber value={chanceLabel(row.chance)} /></span>
         </li>
       {/each}
     </NeonFrame>
+    </div>
   </section>
 {/if}
 
 <style>
   .standings {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-2);
+    height: 100%;
+    min-height: 0;
+  }
+
+  .fit {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .standings :global(.header) {
@@ -146,14 +159,6 @@
 
   .row:last-child {
     border-bottom: 0;
-  }
-
-  .row :global(.position) {
-    display: grid;
-    place-items: center;
-    min-width: calc(13 * var(--px));
-    margin: var(--px);
-    padding: var(--px);
   }
 
   .name {

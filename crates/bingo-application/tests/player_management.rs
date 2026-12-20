@@ -375,31 +375,63 @@ fn a_player_who_left_can_be_replaced_by_a_new_one_with_the_same_name() {
 }
 
 #[test]
-fn late_paper_cards_reach_everyone_with_the_new_pool() {
+fn paper_cards_cannot_be_registered_once_drawing_started() {
     let mut table = Table::new();
     let (_, diego) = table.player("Diego");
     table.quick_pick(diego, 2);
-    table.host(Command::StartDrawing);
-    table.host(Command::Pause);
+    table.start_drawing();
     let carmen = add_player(&mut table, "Carmen");
+    let host = table.host.clone();
 
-    let applied = table.host(Command::RegisterPhysicalCard {
-        player: carmen.value(),
-        layout: physical_layout(),
+    let error = table
+        .run(
+            &host,
+            Command::RegisterPhysicalCard {
+                player: carmen.value(),
+                layout: physical_layout(),
+            },
+        )
+        .unwrap_err();
+
+    assert_eq!(error.code(), ErrorCode::SelectionClosed);
+    assert_eq!(table.view(&host).public.game.prize_pool_cents, 200);
+}
+
+#[test]
+fn an_expelled_player_is_announced_to_everyone() {
+    let mut table = Table::new();
+    let (diego_token, diego) = table.player("Diego");
+
+    let applied = table.host(Command::RemovePlayer {
+        player: diego.value(),
     });
 
-    let late = seen_by(&applied, Role::Display)
-        .into_iter()
-        .find_map(|event| match event {
-            Event::LateCardAdded {
-                prize_pool_cents, ..
-            } => Some(prize_pool_cents),
-            _ => None,
-        });
-    assert_eq!(late, Some(300));
-    assert_eq!(
-        table.view(&table.host.clone()).public.game.prize_pool_cents,
-        300
+    let expelled = Event::PlayerExpelled {
+        nickname: "Diego".into(),
+    };
+    assert!(seen_by(&applied, Role::Display).contains(&expelled));
+    assert!(seen_by(&applied, Role::Host).contains(&expelled));
+    assert!(applied.revoked.contains(&diego_token));
+}
+
+#[test]
+fn a_player_leaving_on_their_own_is_not_expelled() {
+    let mut table = Table::new();
+    let (diego_token, diego) = table.player("Diego");
+
+    let applied = table
+        .run(
+            &diego_token,
+            Command::RemovePlayer {
+                player: diego.value(),
+            },
+        )
+        .unwrap();
+
+    assert!(
+        !events(&applied)
+            .iter()
+            .any(|event| matches!(event, Event::PlayerExpelled { .. }))
     );
 }
 
@@ -408,30 +440,23 @@ fn correcting_a_finished_game_asks_for_a_resync() {
     let mut table = Table::new();
     let (_, diego) = table.player("Diego");
     table.quick_pick(diego, 2);
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     let winner = table.win(Figure::Bingo);
-    let carmen = add_player(&mut table, "Carmen");
 
-    let added = table.host(Command::RegisterPhysicalCard {
-        player: carmen.value(),
-        layout: physical_layout(),
-    });
     let corrected = table.host(Command::CorrectWinners {
         line: vec![],
         bingo: vec![winner.value()],
     });
 
-    for applied in [&added, &corrected] {
-        assert!(applied.resync);
-        let settlement = seen_by(applied, Role::Display)
-            .into_iter()
-            .find_map(|event| match event {
-                Event::GameCorrected { settlement, .. } => Some(settlement),
-                _ => None,
-            })
-            .unwrap();
-        assert_eq!(settlement.pool_cents, 300);
-    }
+    assert!(corrected.resync);
+    let settlement = seen_by(&corrected, Role::Display)
+        .into_iter()
+        .find_map(|event| match event {
+            Event::GameCorrected { settlement, .. } => Some(settlement),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(settlement.pool_cents, 200);
     assert!(table.first_card_with(DomainFigure::Bingo).is_some());
 }
 
@@ -442,7 +467,7 @@ fn invalid_winners_are_rejected_with_their_own_code() {
     let (_, alejandro) = table.player("Alejandro");
     table.quick_pick(diego, 1);
     table.quick_pick(alejandro, 1);
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     let winner = table.win(Figure::Bingo);
     let loser = table
         .service

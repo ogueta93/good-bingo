@@ -1,9 +1,11 @@
 import type { SessionView } from '../lib/protocol/SessionView';
+import { pendingClaims } from './host-selectors';
 
 export const TOTAL_BALLS = 90;
 
 export type HostAction =
   | 'changeSettings'
+  | 'setExtraPot'
   | 'addSeries'
   | 'startDrawing'
   | 'drawBall'
@@ -19,30 +21,35 @@ export type HostAction =
   | 'setResting'
   | 'removePlayer'
   | 'releaseRestingCards'
+  | 'setPaid'
+  | 'addRandomCards'
   | 'generateLinkCode'
   | 'registerPaperCard'
-  | 'registerLatePaperCard'
-  | 'releasePaperCard'
+  | 'releaseCard'
   | 'correctWinners'
   | 'regenerateHostCode';
 
-const ALWAYS: readonly HostAction[] = ['addPlayer', 'renamePlayer', 'generateLinkCode', 'regenerateHostCode'];
+const ALWAYS: readonly HostAction[] = ['addPlayer', 'generateLinkCode', 'regenerateHostCode'];
 
 const BY_PHASE: Record<SessionView['public']['game']['phase'], readonly HostAction[]> = {
   cardSelection: [
     'changeSettings',
+    'setExtraPot',
     'addSeries',
     'startDrawing',
     'closeSession',
     'setResting',
     'removePlayer',
     'releaseRestingCards',
+    'setPaid',
+    'addRandomCards',
     'registerPaperCard',
-    'releasePaperCard',
+    'releaseCard',
+    'renamePlayer',
   ],
-  drawing: ['drawBall', 'pause', 'autoDraw', 'claimForCard'],
-  paused: ['resume', 'autoDraw', 'resolve', 'claimForCard', 'registerLatePaperCard'],
-  finished: ['openNextGame', 'closeSession', 'removePlayer', 'registerLatePaperCard', 'correctWinners'],
+  drawing: ['drawBall', 'pause', 'autoDraw', 'resolve', 'claimForCard'],
+  paused: ['resume', 'autoDraw', 'resolve', 'claimForCard'],
+  finished: ['openNextGame', 'closeSession', 'removePlayer', 'correctWinners', 'renamePlayer'],
 };
 
 export function allowedHostActions(view: SessionView): ReadonlySet<HostAction> {
@@ -51,6 +58,12 @@ export function allowedHostActions(view: SessionView): ReadonlySet<HostAction> {
   }
   const game = view.public.game;
   const actions = new Set<HostAction>([...ALWAYS, ...BY_PHASE[game.phase]]);
+  if (view.public.autoDraw.intervalSeconds === null) {
+    actions.delete('pause');
+  }
+  if (pendingClaims(view).length > 0) {
+    actions.delete('drawBall');
+  }
   if (isDrumEmpty(view)) {
     actions.delete('drawBall');
     actions.delete('autoDraw');

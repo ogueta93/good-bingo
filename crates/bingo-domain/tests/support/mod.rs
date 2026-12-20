@@ -1,8 +1,8 @@
 #![allow(dead_code)]
 
 use bingo_domain::{
-    BallNumber, CardId, CardLayout, ClaimId, Figure, Money, PlayerId, RandomSource, Session,
-    SessionConfig,
+    BallNumber, CardId, CardLayout, ClaimId, Figure, Money, PlayerId, PlayerStatus, RandomSource,
+    Session, SessionConfig,
 };
 
 pub struct SeededRandom(u64);
@@ -38,6 +38,23 @@ pub fn new_session(series: u32, random: &mut SeededRandom) -> Session {
 
 pub fn join(session: &mut Session, name: &str) -> PlayerId {
     session.join(name).unwrap().value
+}
+
+pub fn pay_everyone(session: &mut Session) {
+    let payers: Vec<PlayerId> = session
+        .players()
+        .filter(|player| player.status == PlayerStatus::Active)
+        .map(|player| player.id)
+        .filter(|&player| !session.cards_of(player).is_empty() && !session.has_paid(player))
+        .collect();
+    for player in payers {
+        session.set_paid(player, true).unwrap();
+    }
+}
+
+pub fn start_drawing(session: &mut Session) -> Money {
+    pay_everyone(session);
+    session.start_drawing().unwrap().value
 }
 
 pub fn holder_of(session: &Session, card: CardId) -> PlayerId {

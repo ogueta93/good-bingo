@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { m } from '../../../paraglide/messages';
+  import { MAX_NICKNAME_LENGTH } from '../../../domain/nickname';
   import type { Role } from '../../../domain/access';
   import type { JoinDetails } from '../../../application/session-entry';
   import Button from '../../components/Button.svelte';
@@ -97,6 +98,7 @@
   {/if}
   <TextField
     id="{id}-code"
+      code
     label={m.field_game_code()}
     bind:value={code}
     autocomplete="off"
@@ -120,13 +122,14 @@
         label={m.field_nickname()}
         bind:value={nickname}
         autocomplete="nickname"
-        maxlength={20}
+        maxlength={MAX_NICKNAME_LENGTH}
         required
         error={nicknameMissing ? m.required_field() : undefined}
       />
     {:else}
       <TextField
         id="{id}-link"
+        code
         label={m.field_link_code()}
         bind:value={secret}
         autocomplete="off"
@@ -140,6 +143,7 @@
   {:else if role === 'host'}
     <TextField
       id="{id}-host"
+      code
       label={m.field_host_code()}
       bind:value={secret}
       type="password"

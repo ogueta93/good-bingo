@@ -34,92 +34,207 @@
 </script>
 
 <main class="entry">
-  <div class="drum"><Drum /></div>
-  <header class="top">
-    <div>
+  <header class="brand">
+    <div class="drum"><Drum size="small" /></div>
+    <div class="titles">
       <h1>{m.app_title()}</h1>
       <p class="tagline">{m.app_tagline()}</p>
     </div>
-    <LanguageSelector />
+    <div class="language"><LanguageSelector compact /></div>
   </header>
 
-  {#if route.name === 'entry' && route.notice === 'lostAccess'}
-    <ErrorMessage message={m.notice_lost_access()} />
-  {/if}
-
-  <StoredAccessList accesses={stored} />
-
-  <Panel>
-    <SegmentedControl
-      label={m.entry_mode_label()}
-      bind:value={mode}
-      options={[
-        { value: 'play', label: m.mode_play() },
-        { value: 'create', label: m.mode_create() },
-        { value: 'display', label: m.mode_display() },
-        { value: 'host', label: m.mode_host() },
-      ]}
-    />
-    {#if mode === 'create'}
-      <CreateSessionForm />
-    {:else}
-      {#key mode}
-        <JoinForm
-          role={roleOfMode[mode]}
-          gameCode={route.name === 'join' ? route.gameCode : ''}
-          linkCode={route.name === 'join' ? route.linkCode : null}
-          hostCode={route.name === 'join' ? (route.hostCode ?? null) : null}
-        />
-      {/key}
+  <div class="side">
+    {#if route.name === 'entry' && route.notice === 'lostAccess'}
+      <ErrorMessage message={m.notice_lost_access()} />
     {/if}
-  </Panel>
+
+    <StoredAccessList accesses={stored} />
+
+    <div class="modes">
+      <SegmentedControl
+        label={m.entry_mode_label()}
+        bind:value={mode}
+        options={[
+          { value: 'play', label: m.mode_play() },
+          { value: 'create', label: m.mode_create() },
+          { value: 'display', label: m.mode_display() },
+          { value: 'host', label: m.mode_host() },
+        ]}
+      />
+    </div>
+  </div>
+
+  <div class="form">
+    <Panel>
+      {#if mode === 'create'}
+        <CreateSessionForm />
+      {:else}
+        {#key mode}
+          <JoinForm
+            role={roleOfMode[mode]}
+            gameCode={route.name === 'join' ? route.gameCode : ''}
+            linkCode={route.name === 'join' ? route.linkCode : null}
+            hostCode={route.name === 'join' ? (route.hostCode ?? null) : null}
+          />
+        {/key}
+      {/if}
+    </Panel>
+  </div>
 </main>
 
 <style>
   .entry {
     display: grid;
-    align-content: start;
-    gap: var(--space-5);
+    grid-template-areas:
+      'brand'
+      'side'
+      'form';
+    align-content: center;
+    gap: var(--space-3);
     width: min(40rem, 100%);
+    min-height: 100dvh;
     margin: 0 auto;
-    padding: var(--space-5) var(--space-4) var(--space-7);
+    padding: var(--space-3) var(--space-4);
   }
 
-  .top {
+  .brand {
+    grid-area: brand;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+    position: relative;
+    gap: var(--space-3);
   }
 
   .drum {
-    --drum-px: round(down, calc(var(--art-px) / 2), 1px);
-    display: flex;
-    justify-content: center;
+    flex: none;
   }
 
-  @media (min-width: 64rem) {
-    .entry {
-      width: min(64rem, 100%);
-      grid-template-columns: auto minmax(0, 40rem);
-      justify-content: center;
-      column-gap: var(--space-7);
-    }
+  .language {
+    align-self: flex-start;
+    margin-left: auto;
+    font-size: var(--text-s);
+  }
 
-    .drum {
-      grid-row: 1 / span 4;
-      align-self: start;
-      --drum-px: var(--art-px);
-    }
+  .language :global(select) {
+    padding-inline: var(--space-2);
+  }
+
+  .side {
+    grid-area: side;
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .form {
+    grid-area: form;
+  }
+
+  .form :global(.panel > .content) {
+    padding: var(--space-3);
+  }
+
+  .form :global(form) {
+    gap: var(--space-3);
+  }
+
+  .modes :global(.segmented) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .modes :global(.option) {
+    padding: var(--space-1);
+    font-size: var(--text-s);
+    line-height: 1.15;
+  }
+
+  .titles {
+    min-width: 0;
   }
 
   h1 {
-    font-size: var(--text-xxl);
+    white-space: nowrap;
     color: var(--accent);
+    font-size: clamp(var(--text-l), 7vw, var(--text-xxl));
+    line-height: 1;
   }
 
   .tagline {
     color: var(--text-muted);
+    font-size: var(--text-s);
+  }
+
+  @media (orientation: landscape) and (min-width: 40rem) {
+    .entry {
+      grid-template-areas:
+        'brand form'
+        'side form';
+      grid-template-columns: minmax(16rem, 26rem) minmax(0, 34rem);
+      grid-template-rows: auto auto;
+      justify-content: center;
+      align-items: center;
+      column-gap: var(--space-6, var(--space-5));
+      width: min(64rem, 100%);
+    }
+
+    .brand {
+      align-self: end;
+    }
+
+    .side {
+      align-self: start;
+    }
+
+    .modes :global(.segmented) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (orientation: landscape) and (min-width: 40rem) and (min-height: 40rem) {
+    .brand {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .drum :global(.drum.small) {
+      --drum-px: var(--art-px);
+    }
+
+    .language {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+  }
+
+  @media (max-height: 44rem) {
+    .tagline {
+      display: none;
+    }
+
+    .form :global(.field label) {
+      font-size: var(--text-s);
+    }
+  }
+
+  @media (max-height: 44rem) and (orientation: portrait) {
+    .drum {
+      display: none;
+    }
+  }
+
+  @media (max-height: 30rem) {
+    .entry {
+      gap: var(--space-2);
+      padding-block: var(--space-2);
+    }
+
+    .form :global(form) {
+      gap: var(--space-2);
+    }
+
+    .drum :global(.drum.small) {
+      --drum-px: 1px;
+    }
   }
 </style>

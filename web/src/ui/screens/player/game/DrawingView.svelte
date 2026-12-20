@@ -1,28 +1,63 @@
 <script lang="ts">
+  import { cardStyleOf } from '../../../../domain/card-styles';
   import { m } from '../../../../paraglide/messages';
   import { failureOf } from '../../../../application/failure';
-  import { claimsOfCard } from '../../../../domain/claim-outcomes';
-  import { TOTAL_BALLS } from '../../../../domain/host-controls';
+  import { cardsUnderReview, claimOffers, claimsOfCard, settledClaimKey } from '../../../../domain/claim-outcomes';
+  import { isShowing } from './claim-flash.svelte';
+  import type { OwnCardView } from '../../../../lib/protocol/OwnCardView';
   import { markingPlan } from '../../../../domain/marking';
+  import { progressFigure, rankByProgress, toGo } from '../../../../domain/card-progress';
+  import { untrack } from 'svelte';
+  import MyCards from './MyCards.svelte';
+  import PlayLayout from './PlayLayout.svelte';
   import { isTakingPart } from '../../../../domain/player-controls';
-  import HudCounter from '../../../components/HudCounter.svelte';
-  import NumberBoard from '../../../components/NumberBoard.svelte';
   import Panel from '../../../components/Panel.svelte';
+  import ActionButton from '../../../components/ActionButton.svelte';
+  import Button from '../../../components/Button.svelte';
+  import Countdown from '../../../components/Countdown.svelte';
+  import { cardOrder, cardRanking, resizedStage, stageSize } from '../../../game-views.svelte';
+  import GameStage from '../../shared/GameStage.svelte';
+  import LastBallRoll from '../../shared/LastBallRoll.svelte';
+  import StageViewToggle from '../../shared/StageViewToggle.svelte';
+  import StatusBadge from '../../../components/StatusBadge.svelte';
   import { failureMessage } from '../../../i18n/errors';
-  import { formatMoney } from '../../../i18n/format';
-  import { locale } from '../../../i18n/locale.svelte';
-  import DrawStage from '../../shared/DrawStage.svelte';
   import { phaseName } from '../../shared/figure-names';
   import { player } from '../player-context';
   import OwnCard from './OwnCard.svelte';
 
-  const JUMP_LIST_FROM = 5;
 
   const context = player();
+  const cardStyle = $derived(cardStyleOf(context.view, context.view.me));
   const view = $derived(context.view);
   const game = $derived(view.public.game);
   const takingPart = $derived(isTakingPart(view));
+  const autoDraw = $derived(view.public.autoDraw);
   const id = $props.id();
+  const offers = $derived(context.can('claimLine') || context.can('claimBingo') ? claimOffers(view) : []);
+  const underReview = $derived(cardsUnderReview(view));
+  const floatingNotice = $derived.by(() => {
+    if (stageSize.current === 'hidden') return null;
+    if (!takingPart && game.phase !== 'finished') return { tone: 'neutral', label: m.not_playing_notice() } as const;
+    return null;
+  });
+  const live = $derived(game.phase === 'drawing' || game.phase === 'paused');
+  const figure = $derived(progressFigure(view));
+
+  $effect(() => rerankOn(game.drawn.length, figure, view.ownCards.length, cardOrder.current));
+
+  function rerankOn(..._changes: unknown[]) {
+    if (untrack(() => cardOrder.current) !== 'progress') return;
+    cardRanking.ids = untrack(() => rankByProgress(view.ownCards, figure).map((card) => card.id));
+  }
+
+  const shown = $derived<OwnCardView[]>(
+    live ? [...view.ownCards].sort((a, b) => rankOf(a.id) - rankOf(b.id) || a.id - b.id) : view.ownCards,
+  );
+
+  function rankOf(card: number): number {
+    const position = cardRanking.ids.indexOf(card);
+    return position < 0 ? cardRanking.ids.length : position;
+  }
 
   let notices = $state<Record<number, string>>({});
   const toggling = new Set<number>();
@@ -41,122 +76,140 @@
     }
   }
 
-  function jumpTo(card: number) {
-    const target = document.getElementById(`card-${card}`);
-    target?.scrollIntoView({ block: 'start' });
-    target?.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true });
-  }
 </script>
 
-<Panel title={m.game_title({ number: game.number })} tone="green">
-  <p class="phase">{phaseName(game.phase)}</p>
-  <div class="counters">
-    <HudCounter icon="bag" tone="green" label={m.hud_pool()} value={formatMoney(game.prizePoolCents, locale.current)} />
-    <HudCounter icon="ball" label={m.hud_balls()} value={`${game.drawn.length}/${TOTAL_BALLS}`} />
-  </div>
-  {#if game.phase !== 'finished'}
-    <DrawStage drawn={game.drawn}>
-      {#if game.phase === 'paused'}
-        <p class="notice">{m.paused_notice()}</p>
+<PlayLayout>
+  {#snippet side()}
+    <div class={['box', stageSize.current]}>
+      <Panel title={phaseName(game.phase)} tone="green" open={stageSize.current !== 'hidden'}>
+        {#snippet aside()}
+          <div class="controls">
+            {#if game.phase === 'drawing' && autoDraw.intervalSeconds !== null && autoDraw.nextDrawAt !== null}
+              <Countdown intervalSeconds={autoDraw.intervalSeconds} nextDrawAt={autoDraw.nextDrawAt} drawnCount={game.drawn.length} />
+            {/if}
+            {#if stageSize.current === 'hidden'}
+              <LastBallRoll drawn={game.drawn} />
+            {:else}
+              <StageViewToggle />
+            {/if}
+            <div class="group">
+              <Button
+                size="small"
+                variant="secondary"
+                icon="minus"
+                disabled={stageSize.current === 'hidden'}
+                iconOnly
+                onclick={() => (stageSize.current = resizedStage(stageSize.current, -1))}
+              >
+                {m.stage_smaller()}
+              </Button>
+              <Button
+                size="small"
+                variant="secondary"
+                icon="plus"
+                disabled={stageSize.current === 'large'}
+                iconOnly
+                onclick={() => (stageSize.current = resizedStage(stageSize.current, 1))}
+              >
+                {m.stage_larger()}
+              </Button>
+            </div>
+          </div>
+        {/snippet}
+        <GameStage drawn={game.drawn} />
+      </Panel>
+      {#if floatingNotice}
+        <p class="floating"><StatusBadge tone={floatingNotice.tone} label={floatingNotice.label} /></p>
       {/if}
-      {#if !takingPart}
-        <p class="hint">{m.not_playing_notice()}</p>
-      {/if}
-    </DrawStage>
-  {/if}
-</Panel>
-
-{#if takingPart}
-  <section class="cards" aria-labelledby="{id}-cards">
-    <h2 id="{id}-cards" class="cards-title">{m.my_cards_title({ count: view.ownCards.length })}</h2>
-    {#if view.ownCards.length >= JUMP_LIST_FROM}
-      <nav class="jump" aria-label={m.jump_to_card()}>
-        {#each view.ownCards as card (card.id)}
-          <button type="button" class="jump-button" onclick={() => jumpTo(card.id)}>{card.id}</button>
-        {/each}
-      </nav>
+    </div>
+  {/snippet}
+  {#snippet cards()}
+    {#if takingPart}
+      <MyCards items={shown} key={(card) => card.id} focus={context.cardFocus} sortable={live}>
+        {#snippet card(card, fit)}
+          {@const cardClaims = claimsOfCard(view, card.id)}
+          <OwnCard
+            {cardStyle}
+            {card}
+            toGo={live && !underReview.has(card.id) && !offers.some((offer) => offer.card === card.id) ? toGo(card, figure) : null}
+            compact={fit.compact}
+            bleed={fit.bleed}
+            claims={cardClaims.filter((claim) => claim.status === 'pending' || isShowing(settledClaimKey(view, claim)))}
+            won={cardClaims.some((claim) => claim.status === 'won')}
+            notice={notices[card.id] ?? null}
+            onnumber={context.can('mark') && !underReview.has(card.id) ? (number) => tap(card.id, number) : undefined}
+          >
+            {#snippet aside()}
+              {@const offer = offers.find((candidate) => candidate.card === card.id)}
+              {#if offer}
+                <ActionButton
+                  variant="claim"
+                  icon="star"
+                  size="small"
+                  action={() => context.commands.claim(offer.card, offer.figure)}
+                >
+                  {offer.figure === 'line' ? m.claim_line_for_card() : m.claim_bingo_for_card()}
+                </ActionButton>
+              {/if}
+            {/snippet}
+          </OwnCard>
+        {/snippet}
+      </MyCards>
     {/if}
-    {#each view.ownCards as card (card.id)}
-      <OwnCard
-        {card}
-        claims={claimsOfCard(view, card.id)}
-        notice={notices[card.id] ?? null}
-        onnumber={context.can('mark') ? (number) => tap(card.id, number) : undefined}
-      />
-    {/each}
-  </section>
-{/if}
-
-{#if game.drawn.length > 0}
-  <details class="board">
-    <summary>{m.board_title()} ({game.drawn.length})</summary>
-    <Panel title={m.board_title()} tone="green">
-      <NumberBoard drawn={game.drawn} />
-    </Panel>
-  </details>
-{/if}
+  {/snippet}
+</PlayLayout>
 
 <style>
-  .phase {
-    color: var(--accent);
-    font-family: var(--font-pixel);
-    font-size: var(--text-l);
-    font-weight: 700;
+  .box {
+    --stage-height: clamp(7rem, 21dvh, 15rem);
+    position: relative;
   }
 
-  .counters {
+  .box.small {
+    --stage-height: clamp(5rem, 14dvh, 8rem);
+  }
+
+  .controls {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    align-items: center;
+    gap: var(--space-3);
   }
 
-  .notice {
-    color: var(--warning);
-    font-weight: 700;
-  }
-
-  .hint {
-    color: var(--text-muted);
-  }
-
-  .cards {
-    display: grid;
-    gap: var(--space-5);
-  }
-
-  .cards-title {
-    font-family: var(--font-pixel);
-    font-size: var(--text-l);
-  }
-
-  .jump {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--touch-target), 1fr));
+  .group {
+    display: flex;
     gap: var(--space-1);
   }
 
-  .jump-button {
-    min-height: var(--touch-target);
-    padding: 0;
-    border: var(--border-width) solid var(--border-strong);
-    border-radius: var(--radius-s);
-    background: var(--surface-field);
-    color: var(--text-strong);
-    font-family: var(--font-pixel);
-    font-weight: 700;
-    cursor: pointer;
+  .controls :global(.button) {
+    min-height: 2rem;
+    min-width: 2rem;
+    padding: var(--space-1);
   }
 
-  .board {
-    display: grid;
-    gap: var(--space-2);
+  .controls :global(.countdown) {
+    min-width: 2rem;
+    min-height: 2rem;
+    font-family: var(--font-digits);
+    font-weight: 400;
+    font-size: var(--text-m);
+    color: var(--neon-cyan);
+    border-color: var(--neon-cyan);
   }
 
-  summary {
-    display: list-item;
-    padding-block: calc((var(--touch-target) - 1.5em) / 2);
-    font-family: var(--font-pixel);
-    font-weight: 700;
-    cursor: pointer;
+  .floating {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    z-index: 2;
+    width: max-content;
+    max-width: 100%;
+    margin: 0;
+    transform: translate(-50%, 50%);
+    filter: drop-shadow(0 0 calc(3 * var(--px)) var(--ink-900));
+    text-align: center;
+  }
+
+  .floating :global(.badge) {
+    white-space: normal;
   }
 </style>

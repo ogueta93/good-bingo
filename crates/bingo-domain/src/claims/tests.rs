@@ -11,6 +11,7 @@ fn submit(book: &mut ClaimBook, card: u32, figure: Figure, at: u8, correct: bool
         figure,
         position(at),
         correct,
+        NumberSet::default(),
     )
     .unwrap()
 }
@@ -38,7 +39,8 @@ fn bingo_cannot_be_claimed_while_the_line_is_open() {
             PlayerId::new(1),
             Figure::Bingo,
             position(5),
-            true
+            true,
+            NumberSet::default()
         ),
         Err(SessionError::LineStillOpen)
     );
@@ -50,7 +52,8 @@ fn bingo_cannot_be_claimed_while_the_line_is_open() {
             PlayerId::new(1),
             Figure::Bingo,
             position(6),
-            true
+            true,
+            NumberSet::default()
         )
         .is_ok()
     );
@@ -182,7 +185,8 @@ fn line_claim_after_line_is_closed_is_rejected() {
             PlayerId::new(2),
             Figure::Line,
             position(10),
-            true
+            true,
+            NumberSet::default()
         ),
         Err(SessionError::FigureClosed)
     );

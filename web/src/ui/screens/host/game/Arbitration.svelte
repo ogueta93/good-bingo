@@ -1,30 +1,36 @@
 <script lang="ts">
   import { m } from '../../../../paraglide/messages';
-  import type { Figure } from '../../../../lib/protocol/Figure';
-  import { isFigureOpen, pendingClaims } from '../../../../domain/host-selectors';
-  import Panel from '../../../components/Panel.svelte';
+  import { figuresAwaitingResolution } from '../../../../domain/host-selectors';
   import { host } from '../host-context';
+  import type { ClaimSelection } from './claim-selection.svelte';
   import FigureClaims from './FigureClaims.svelte';
 
-  const FIGURES: readonly Figure[] = ['line', 'bingo'];
+  interface Props {
+    selection: ClaimSelection;
+  }
+
+  let { selection }: Props = $props();
 
   const context = host();
-  const figures = $derived(
-    FIGURES.filter((figure) => isFigureOpen(context.view, figure) && pendingClaims(context.view, figure).length > 0),
-  );
+  const figures = $derived(figuresAwaitingResolution(context.view));
 </script>
 
 {#if figures.length === 0}
-  <Panel title={m.arbitration_title()}>
-    <p class="hint">{m.no_pending_claims()}</p>
-  </Panel>
+  <p class="hint">{m.no_pending_claims()}</p>
 {:else}
-  {#each figures as figure (figure)}
-    <FigureClaims {figure} />
-  {/each}
+  <div class="figures">
+    {#each figures as figure (figure)}
+      <FigureClaims {figure} {selection} />
+    {/each}
+  </div>
 {/if}
 
 <style>
+  .figures {
+    display: grid;
+    gap: var(--space-5);
+  }
+
   .hint {
     color: var(--text-muted);
   }
