@@ -1,13 +1,15 @@
 <script lang="ts">
+  import VoiceControl from '../display/VoiceControl.svelte';
   import { m } from '../../../paraglide/messages';
   import type { SessionConnection } from '../../../application/session-connection';
   import Button from '../../components/Button.svelte';
   import Dialog from '../../components/Dialog.svelte';
   import ErrorMessage from '../../components/ErrorMessage.svelte';
   import LanguageSelector from '../../components/LanguageSelector.svelte';
+  import { sessionCurrency } from '../../i18n/currency.svelte';
   import { reactive } from '../../reactive.svelte';
   import { router } from '../../router/router.svelte';
-  import ConnectionBadge from './ConnectionBadge.svelte';
+  import SessionBar from './SessionBar.svelte';
   import HostScreen from '../host/HostScreen.svelte';
   import PlayerScreen from '../player/PlayerScreen.svelte';
   import DisplayScreen from '../display/DisplayScreen.svelte';
@@ -20,7 +22,13 @@
 
   const status = $derived(reactive(connection.status));
   const session = $derived(reactive(connection.state));
+  const outdated = $derived(status.current.kind === 'ended' && status.current.reason === 'outdated');
   let confirmingLeave = $state(false);
+
+  $effect(() => {
+    const currency = session.current?.view.public.config.currency;
+    if (currency) sessionCurrency.set(currency);
+  });
 
   $effect(() => {
     if (status.current.kind === 'ended' && status.current.reason === 'lostAccess') {
@@ -34,38 +42,41 @@
   }
 </script>
 
-<div class={['shell', connection.access.role]}>
-  <header class="bar">
-    <p class="code">{m.shell_game_code({ code: connection.access.gameCode })}</p>
-    <ConnectionBadge status={status.current} />
-    <div class="tools">
-      <LanguageSelector />
+{#if session.current && connection.access.role === 'player' && !outdated}
+  <PlayerScreen
+    gameCode={connection.access.gameCode}
+    status={status.current}
+    sender={connection}
+    session={session.current}
+    onleft={() => router.go({ name: 'entry', notice: null })}
+    onleavedevice={leave}
+  />
+{:else}
+  <div class={['shell', connection.access.role]}>
+    <SessionBar code={connection.access.gameCode} status={status.current}>
+      {#if connection.access.role === 'display'}
+        <VoiceControl />
+      {/if}
+      <LanguageSelector compact />
       <Button variant="secondary" onclick={() => (confirmingLeave = true)}>
         {m.leave_device_button()}
       </Button>
-    </div>
-  </header>
+    </SessionBar>
 
-  <main class="content">
-    {#if status.current.kind === 'ended' && status.current.reason === 'outdated'}
-      <ErrorMessage message={m.notice_outdated()} />
-      <Button onclick={() => window.location.reload()}>{m.reload_button()}</Button>
-    {:else if session.current && connection.access.role === 'host'}
-      <HostScreen sender={connection} session={session.current} />
-    {:else if session.current && connection.access.role === 'player'}
-      <PlayerScreen
-        sender={connection}
-        session={session.current}
-        onleft={() => router.go({ name: 'entry', notice: null })}
-        onleavedevice={() => (confirmingLeave = true)}
-      />
-    {:else if session.current}
-      <DisplayScreen session={session.current} online={status.current.kind === 'connected'} />
-    {:else}
-      <p class="loading">{m.loading()}</p>
-    {/if}
-  </main>
-</div>
+    <main class="content">
+      {#if outdated}
+        <ErrorMessage message={m.notice_outdated()} />
+        <Button onclick={() => window.location.reload()}>{m.reload_button()}</Button>
+      {:else if session.current && connection.access.role === 'host'}
+        <HostScreen sender={connection} session={session.current} />
+      {:else if session.current && connection.access.role === 'display'}
+        <DisplayScreen session={session.current} online={status.current.kind === 'connected'} />
+      {:else}
+        <p class="loading">{m.loading()}</p>
+      {/if}
+    </main>
+  </div>
+{/if}
 
 <Dialog bind:open={confirmingLeave} title={m.leave_device_title()}>
   <p>{m.leave_device_text()}</p>
@@ -82,46 +93,26 @@
     grid-template-rows: auto 1fr;
   }
 
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-4);
-    padding: var(--space-2) var(--space-4) calc(var(--space-2) + 2 * var(--px));
-    background: var(--ink-800);
-    box-shadow:
-      inset 0 var(--px) 0 var(--ink-700),
-      inset 0 calc(-2 * var(--px)) 0 var(--ink-900),
-      inset 0 calc(-3 * var(--px)) 0 var(--ink-700);
-  }
-
-  .code {
-    color: var(--gold-500);
-    font-family: var(--font-pixel);
-    font-size: var(--text-l);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-  }
-
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    margin-left: auto;
-  }
-
   .content {
     display: grid;
     align-content: start;
     gap: var(--space-4);
     width: min(60rem, 100%);
     margin: 0 auto;
-    padding: var(--space-5) var(--space-4);
+    padding: var(--space-4);
+  }
+
+  .shell.display {
+    height: 100dvh;
+    overflow: hidden;
   }
 
   .display .content {
     width: min(120rem, 100%);
+    min-height: 0;
+    align-content: stretch;
+    padding: var(--space-3) var(--space-4);
+    overflow: hidden;
   }
 
   .loading {

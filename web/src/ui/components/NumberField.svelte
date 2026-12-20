@@ -11,6 +11,7 @@
     hint?: string | undefined;
     error?: string | undefined;
     required?: boolean;
+    inline?: boolean;
   }
 
   let {
@@ -23,10 +24,11 @@
     hint,
     error,
     required = false,
+    inline = false,
   }: Props = $props();
 </script>
 
-<Field {id} {label} {hint} {error}>
+<Field {id} {label} {hint} {error} {inline}>
   {#snippet control({ describedBy, invalid })}
     <input
       {id}

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::views::{CardStyle, Currency};
+
 pub type Layout = Vec<Vec<Option<u8>>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -21,6 +23,13 @@ pub enum Command {
         price_cents: u32,
         line_percentage: u8,
         bingo_percentage: u8,
+        #[serde(default)]
+        currency: Currency,
+        #[serde(default)]
+        rounding: bool,
+    },
+    SetExtraPot {
+        amount_cents: u32,
     },
     AddSeries {
         count: u32,
@@ -39,6 +48,10 @@ pub enum Command {
         player: u32,
         nickname: String,
     },
+    SetCardStyle {
+        player: u32,
+        style: CardStyle,
+    },
     SetResting {
         player: u32,
         resting: bool,
@@ -48,6 +61,10 @@ pub enum Command {
     },
     ReleaseRestingCards {
         player: u32,
+    },
+    SetPaid {
+        player: u32,
+        paid: bool,
     },
     GenerateLinkCode {
         player: u32,
@@ -81,6 +98,7 @@ pub enum Command {
         card: u32,
     },
     QuickPick {
+        player: Option<u32>,
         count: u32,
     },
     ReleaseCard {

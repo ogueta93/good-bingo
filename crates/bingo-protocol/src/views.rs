@@ -41,6 +41,17 @@ pub struct ConfigView {
     pub price_cents: u32,
     pub line_percentage: u8,
     pub bingo_percentage: u8,
+    pub currency: Currency,
+    pub rounding: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Currency {
+    #[default]
+    Eur,
+    Usd,
+    Gbp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -58,6 +69,7 @@ pub struct GameView {
     pub number: u32,
     pub phase: GamePhase,
     pub prize_pool_cents: u32,
+    pub extra_pot_cents: u32,
     pub drawn: Vec<u8>,
     pub line_open: bool,
     pub bingo_open: bool,
@@ -82,8 +94,27 @@ pub struct PlayerSummary {
     pub cards: u32,
     pub connected: bool,
     pub resting: bool,
+    pub paid: bool,
     pub linked: bool,
     pub progress: ProgressView,
+    pub card_style: CardStyle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CardStyle {
+    NeonSign,
+    Marquee,
+    SlotMachine,
+    Arcade,
+    DeckOfCards,
+    VipTicket,
+    Synthwave,
+    LuckyTable,
+    VipJewel,
+    Roulette,
+    Jukebox,
+    Cabaret,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -159,7 +190,7 @@ pub enum ClaimStatus {
     Discarded,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ClaimView {
     pub id: u32,
@@ -169,6 +200,7 @@ pub struct ClaimView {
     pub position: u8,
     pub correct: bool,
     pub status: ClaimStatus,
+    pub marks: Vec<u8>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -186,6 +218,7 @@ pub struct SettlementView {
     pub pool_cents: u32,
     pub payouts: Vec<PayoutView>,
     pub host_share_cents: u32,
+    pub carry_over_cents: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]

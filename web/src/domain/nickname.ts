@@ -1,6 +1,6 @@
 import type { SessionView } from '../lib/protocol/SessionView';
 
-export const MAX_NICKNAME_LENGTH = 20;
+export const MAX_NICKNAME_LENGTH = 14;
 
 export function cleanNickname(nickname: string): string {
   return nickname.trim();
@@ -17,4 +17,12 @@ export function nicknameOf(view: SessionView, player: number): string {
     view.public.stats.playerRanking.find((entry) => entry.player === player)?.nickname ??
     `#${player}`
   );
+}
+
+function folded(text: string): string {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase();
+}
+
+export function nicknameMatches(nickname: string, query: string): boolean {
+  return folded(nickname).includes(folded(query.trim()));
 }

@@ -21,6 +21,10 @@ impl Timestamp {
         Self(self.0 + u64::from(seconds) * 1_000)
     }
 
+    pub fn plus_millis(self, millis: u64) -> Self {
+        Self(self.0 + millis)
+    }
+
     pub fn millis_since(self, earlier: Timestamp) -> u64 {
         self.0.saturating_sub(earlier.0)
     }

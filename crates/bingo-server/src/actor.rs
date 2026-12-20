@@ -308,7 +308,10 @@ impl SessionActor {
         let refresh_probabilities = notices.iter().any(|notice| {
             matches!(
                 notice.event,
-                Event::BallDrawn { .. } | Event::FigureResolved { .. }
+                Event::BallDrawn { .. }
+                    | Event::FigureResolved { .. }
+                    | Event::DrawingStarted { .. }
+                    | Event::GameCorrected { .. }
             )
         });
         self.broadcast(notices);

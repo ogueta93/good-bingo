@@ -4,7 +4,7 @@ use std::fmt;
 use crate::errors::SessionError;
 use crate::values::PlayerId;
 
-const MAX_NAME_LENGTH: usize = 20;
+const MAX_NAME_LENGTH: usize = 14;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerName(String);
@@ -41,11 +41,29 @@ pub enum PlayerStatus {
     Left,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CardStyle {
+    #[default]
+    NeonSign,
+    Marquee,
+    SlotMachine,
+    Arcade,
+    DeckOfCards,
+    VipTicket,
+    Synthwave,
+    LuckyTable,
+    VipJewel,
+    Roulette,
+    Jukebox,
+    Cabaret,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Player {
     pub id: PlayerId,
     pub name: PlayerName,
     pub status: PlayerStatus,
+    pub card_style: CardStyle,
 }
 
 impl Player {
@@ -73,6 +91,7 @@ impl Roster {
                 id,
                 name,
                 status: PlayerStatus::Active,
+                card_style: CardStyle::default(),
             },
         );
         Ok(id)
@@ -88,6 +107,12 @@ impl Roster {
     pub fn set_status(&mut self, id: PlayerId, status: PlayerStatus) -> Result<(), SessionError> {
         self.present(id)?;
         self.update(id, |player| player.status = status);
+        Ok(())
+    }
+
+    pub fn set_card_style(&mut self, id: PlayerId, style: CardStyle) -> Result<(), SessionError> {
+        self.present(id)?;
+        self.update(id, |player| player.card_style = style);
         Ok(())
     }
 

@@ -3,6 +3,7 @@ import type { ClaimView } from '../lib/protocol/ClaimView';
 import type { Event } from '../lib/protocol/Event';
 import type { Figure } from '../lib/protocol/Figure';
 import type { GameView } from '../lib/protocol/GameView';
+import type { HostChange } from '../lib/protocol/HostChange';
 import type { HeldCardView } from '../lib/protocol/HeldCardView';
 import type { HostView } from '../lib/protocol/HostView';
 import type { OwnCardView } from '../lib/protocol/OwnCardView';
@@ -12,52 +13,50 @@ import type { PublicView } from '../lib/protocol/PublicView';
 import type { SessionView } from '../lib/protocol/SessionView';
 import type { StatsView } from '../lib/protocol/StatsView';
 import { assertNever } from './assert-never';
-import {
-  acceptsProbabilities,
-  isInPlay,
-  stampOf,
-  type ProbabilitiesStamp,
-} from './probabilities';
+
+export type SessionNotice =
+  | { readonly kind: 'hostChange'; readonly change: HostChange }
+  | { readonly kind: 'gameStarted' }
+  | { readonly kind: 'playerExpelled'; readonly nickname: string }
+  | { readonly kind: 'extraPotChanged'; readonly amountCents: number };
 
 export interface SessionState {
   readonly view: SessionView;
-  readonly probabilities: ProbabilitiesStamp | null;
-}
-
-export interface ProbabilitiesUpdate extends ProbabilitiesStamp {
-  readonly probabilities: ProbabilitiesView;
+  readonly notice: SessionNotice | null;
 }
 
 export function fromSnapshot(view: SessionView): SessionState {
-  return {
-    view,
-    probabilities: view.public.probabilities === null ? null : stampOf(view.public.game),
-  };
+  return { view, notice: null };
 }
 
-export function applyProbabilities(
-  state: SessionState,
-  update: ProbabilitiesUpdate,
-): SessionState {
+export interface ProbabilitiesUpdate {
+  readonly game: number;
+  readonly afterBall: number;
+  readonly probabilities: ProbabilitiesView;
+}
+
+export function applyProbabilities(state: SessionState, update: ProbabilitiesUpdate): SessionState {
   const game = state.view.public.game;
-  if (!acceptsProbabilities(game, state.probabilities, update)) {
-    return state;
-  }
-  return {
-    view: withPublic(state.view, { probabilities: update.probabilities }),
-    probabilities: { game: update.game, afterBall: update.afterBall },
-  };
+  const current =
+    (game.phase === 'drawing' || game.phase === 'paused') &&
+    update.game === game.number &&
+    update.afterBall === game.drawn.length;
+  return current ? { ...state, view: withPublic(state.view, { probabilities: update.probabilities }) } : state;
 }
 
 export function applyEvent(state: SessionState, event: Event): SessionState {
-  const view = projectEvent(state.view, event);
-  if (isInPlay(view.public.game)) {
-    return { view, probabilities: state.probabilities };
+  if (event.type === 'changedByHost') {
+    return { ...state, notice: { kind: 'hostChange', change: event.change } };
   }
-  return { view: withPublic(view, { probabilities: null }), probabilities: null };
+  if (event.type === 'playerExpelled') {
+    return { ...state, notice: { kind: 'playerExpelled', nickname: event.nickname } };
+  }
+  const view = projectEvent(state.view, event);
+  if (event.type === 'extraPotChanged') return { view, notice: { kind: 'extraPotChanged', amountCents: event.amountCents } };
+  return event.type === 'drawingStarted' ? { view, notice: { kind: 'gameStarted' } } : { ...state, view };
 }
 
-function projectEvent(view: SessionView, event: Event): SessionView {
+function projectEvent(view: SessionView, event: Exclude<Event, { type: 'changedByHost' | 'playerExpelled' }>): SessionView {
   switch (event.type) {
     case 'playerJoined':
       return withPublic(view, {
@@ -91,6 +90,7 @@ function projectEvent(view: SessionView, event: Event): SessionView {
       return withGame(withPublic(view, { availableCards: [] }), {
         number: event.game,
         phase: 'drawing',
+        extraPotCents: 0,
         prizePoolCents: event.prizePoolCents,
       });
     case 'ballDrawn':
@@ -119,12 +119,13 @@ function projectEvent(view: SessionView, event: Event): SessionView {
     case 'figureResolved':
       return withGame(resolveFigure(view, event.figure, event.claims), { winningCards: event.winningCards });
     case 'gameFinished':
-      return withStats(withGame(view, { phase: 'finished', settlement: event.settlement }), event.stats);
+      return withStats(withGame(withPublic(view, { probabilities: null }), { phase: 'finished', settlement: event.settlement }), event.stats);
     case 'nextGameOpened':
-      return withGame(view, {
+      return withGame(withPublic(view, { probabilities: null }), {
         number: event.game,
         phase: 'cardSelection',
         prizePoolCents: 0,
+        extraPotCents: view.public.game.settlement?.carryOverCents ?? 0,
         drawn: [],
         lineOpen: true,
         bingoOpen: true,
@@ -140,8 +141,12 @@ function projectEvent(view: SessionView, event: Event): SessionView {
       return withHost(view, () => ({ hostCode: event.hostCode }));
     case 'playerRenamed':
       return renamePlayer(view, event.player, event.nickname);
+    case 'cardStyleChanged':
+      return updatePlayer(view, event.player, { cardStyle: event.style });
     case 'playerRestingChanged':
       return updatePlayer(view, event.player, { resting: event.resting });
+    case 'playerPaidChanged':
+      return updatePlayer(view, event.player, { paid: event.paid });
     case 'playerLeft':
       return removePlayer(view, event.player);
     case 'linkCodeGenerated':
@@ -153,8 +158,8 @@ function projectEvent(view: SessionView, event: Event): SessionView {
       return withHost(updatePlayer(view, event.player, { linked: true }), (host) => ({
         linkCodes: host.linkCodes.filter((link) => link.player !== event.player),
       }));
-    case 'lateCardAdded':
-      return withGame(view, { prizePoolCents: event.prizePoolCents });
+    case 'extraPotChanged':
+      return withGame(view, { extraPotCents: event.amountCents });
     case 'gameCorrected':
       return withStats(withGame(view, { settlement: event.settlement, winningCards: event.winningCards }), event.stats);
     default:

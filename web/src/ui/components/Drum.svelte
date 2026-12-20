@@ -44,15 +44,17 @@
 </script>
 
 <script lang="ts">
-  import { BALL_SPRITE, DRUM_BACK, DRUM_FRAMES, DRUM_FRONT, DRUM_HEIGHT, DRUM_REST, DRUM_WIDTH, EXIT_PATH } from './drum-art';
+  import { BALL_SPRITE, DRUM_BACK, DRUM_FRAMES, DRUM_FRONT, DRUM_HEIGHT, DRUM_REST, DRUM_SIGN, DRUM_WIDTH, EXIT_PATH } from './drum-art';
 
   interface Props {
     size?: 'small' | 'large';
     spinning?: boolean;
     exiting?: number | null;
+    mirrored?: boolean;
   }
 
-  let { size = 'large', spinning = false, exiting = null }: Props = $props();
+  let { size = 'large', spinning = false, exiting = null, mirrored = false }: Props = $props();
+
 
   const exitCells = $derived(
     exiting === null
@@ -73,6 +75,7 @@
   shape-rendering="crispEdges"
   aria-hidden="true"
 >
+  <g transform={mirrored ? `matrix(-1 0 0 1 ${DRUM_WIDTH} 0)` : undefined}>
   {#each DRUM_BACK as { key, path } (key)}
     <path d={path} class={key} style:fill={fillOf(key)} />
   {/each}
@@ -102,6 +105,10 @@
       </g>
     {/if}
   {/key}
+  </g>
+  {#each DRUM_SIGN as { key, path } (key)}
+    <path d={path} class={key} style:fill={fillOf(key)} />
+  {/each}
 </svg>
 
 <style>

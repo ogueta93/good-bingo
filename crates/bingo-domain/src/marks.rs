@@ -30,6 +30,10 @@ impl Marks {
         }
     }
 
+    pub fn replace(&mut self, id: CardId, marked: NumberSet) {
+        self.by_card.insert(id, marked);
+    }
+
     pub fn of(&self, id: CardId) -> NumberSet {
         self.by_card.get(&id).copied().unwrap_or_default()
     }

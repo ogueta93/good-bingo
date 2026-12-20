@@ -20,12 +20,9 @@
   let { number, size = 'l' }: Props = $props();
 
   const text = $derived(String(number));
-  const single = $derived(text.length === 1);
-  const gap = $derived(single ? 1 : 2);
-  const scale = $derived(single ? 2 : 1);
-  const digits = $derived(digitRuns(text, gap));
-  const x = $derived((BALL_GRID - digitsWidth(text, gap) * scale) / 2);
-  const y = $derived(Math.floor((BALL_GRID - GLYPH_HEIGHT * scale) / 2));
+  const digits = $derived(digitRuns(text));
+  const x = $derived(Math.floor((BALL_GRID - digitsWidth(text)) / 2));
+  const y = $derived(Math.floor((BALL_GRID - GLYPH_HEIGHT) / 2));
 </script>
 
 <span class={['ball', size]} style:--tone={toneOf(number)}>
@@ -33,7 +30,7 @@
     {#each BALL_SHADES as { shade, path } (shade)}
       <path class={shade} d={path} />
     {/each}
-    <g class="digits" transform="translate({x} {y}) scale({scale})">
+    <g class="digits" transform="translate({x} {y})">
       {#each digits as run, index (index)}
         <rect x={run.x} y={run.y} width={run.width} height="1" />
       {/each}

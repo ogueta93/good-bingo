@@ -15,7 +15,7 @@ fn started_game() -> Table {
     let (_, alejandro) = table.player("Alejandro");
     table.quick_pick(diego, 2);
     table.quick_pick(alejandro, 2);
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     table
 }
 
@@ -35,7 +35,6 @@ fn host_claims_and_resolves(table: &mut Table, card: CardId, figure: Figure) -> 
             _ => None,
         })
         .unwrap();
-    table.host(Command::Pause);
     let resolved = table.host(Command::Resolve {
         figure,
         claims: vec![claim],
@@ -56,7 +55,6 @@ fn a_resolved_figure_announces_its_winning_cards() {
     let card = table.draw_until(DomainFigure::Line);
     table.mark_drawn(card);
     let claim = table.claim(card, Figure::Line);
-    table.host(Command::Pause);
 
     let resolved = table.host(Command::Resolve {
         figure: Figure::Line,
@@ -91,7 +89,7 @@ fn a_paper_card_can_be_a_winning_card() {
         player: carmen.value(),
         layout: physical_layout(),
     });
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     let card = table.draw_until(DomainFigure::Line);
 
     let seen = host_claims_and_resolves(&mut table, card, Figure::Line);
@@ -112,7 +110,7 @@ fn a_card_that_won_both_figures_is_listed_once() {
     let mut table = Table::new();
     let (_, diego) = table.player("Diego");
     table.quick_pick(diego, 1);
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     let line = table.win(Figure::Line);
     let bingo = table.win(Figure::Bingo);
     assert_eq!(line, bingo);

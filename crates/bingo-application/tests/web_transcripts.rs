@@ -3,8 +3,10 @@ mod support;
 use std::path::PathBuf;
 
 use bingo_application::{Applied, Notice, Role, TokenHash};
-use bingo_domain::{CardId, Figure as DomainFigure, PlayerId, WinProbabilityEstimator};
-use bingo_protocol::{Command, Event, Figure, JoinRole, ServerMessage, SessionView};
+use bingo_domain::{CardId, Figure as DomainFigure, WinProbabilityEstimator};
+use bingo_protocol::{
+    CardStyle, Command, Currency, Event, Figure, JoinRole, ServerMessage, SessionView,
+};
 use serde::Serialize;
 use support::*;
 
@@ -115,10 +117,6 @@ impl Recorder {
         assert!(self.run(&host, command), "{description} was rejected");
     }
 
-    fn token_of(&self, player: PlayerId) -> TokenHash {
-        self.table.players[&player].clone()
-    }
-
     fn digital_card_with(&self, figure: DomainFigure) -> Option<CardId> {
         let session = self.table.service.session();
         session
@@ -170,7 +168,6 @@ impl Recorder {
                 figure,
             },
         ));
-        self.host(Command::Pause);
         let suggested = match figure {
             Figure::Line => {
                 self.table
@@ -203,12 +200,6 @@ impl Recorder {
             })
             .collect()
     }
-}
-
-fn second_layout() -> Vec<Vec<Option<u8>>> {
-    let mut layout = physical_layout();
-    layout[0][0] = Some(3);
-    layout
 }
 
 fn record_session() -> Vec<Transcript> {
@@ -248,7 +239,13 @@ fn record_session() -> Vec<Transcript> {
         .unwrap();
     recorder.deliver(&alejandro_connected, false);
 
-    recorder.run(&diego_token, Command::QuickPick { count: 3 });
+    recorder.run(
+        &diego_token,
+        Command::QuickPick {
+            player: None,
+            count: 3,
+        },
+    );
     let available: Vec<u32> = recorder
         .table
         .view(&alejandro_token)
@@ -301,6 +298,8 @@ fn record_session() -> Vec<Transcript> {
         price_cents: 150,
         line_percentage: 25,
         bingo_percentage: 65,
+        currency: Currency::Eur,
+        rounding: true,
     });
     recorder.host(Command::AddSeries { count: 1 });
     recorder.run(
@@ -322,6 +321,20 @@ fn record_session() -> Vec<Transcript> {
         nickname: "Ale".into(),
     });
 
+    recorder.run(
+        &diego_token,
+        Command::SetCardStyle {
+            player: diego.value(),
+            style: CardStyle::SlotMachine,
+        },
+    );
+    recorder.host(Command::SetExtraPot { amount_cents: 13 });
+    for player in [diego, alejandro, carmen] {
+        recorder.host(Command::SetPaid {
+            player: player.value(),
+            paid: true,
+        });
+    }
     recorder.host(Command::StartDrawing);
     recorder.host(Command::SetAutoDraw {
         interval_seconds: Some(5),
@@ -338,9 +351,7 @@ fn record_session() -> Vec<Transcript> {
             figure: Figure::Line,
         },
     );
-    recorder.host(Command::Pause);
     recorder.host(Command::RejectClaim { claim: 1 });
-    recorder.host(Command::Resume);
     let line = recorder.draw_until_digital(DomainFigure::Line);
     let paper = recorder.table.service.session().cards_of(carmen)[0];
     recorder.host(Command::Claim {
@@ -348,11 +359,6 @@ fn record_session() -> Vec<Transcript> {
         figure: Figure::Line,
     });
     recorder.claim_and_resolve(line, Figure::Line);
-    recorder.host(Command::RegisterPhysicalCard {
-        player: carmen.value(),
-        layout: second_layout(),
-    });
-    recorder.host(Command::Resume);
     let bingo = recorder.draw_until_digital(DomainFigure::Bingo);
     let holder = recorder.table.holder_token(bingo);
     recorder.run(
@@ -370,13 +376,9 @@ fn record_session() -> Vec<Transcript> {
     recorder.host(Command::RegenerateHostCode);
 
     recorder.host(Command::OpenNextGame);
-    let ale_token = recorder.token_of(alejandro);
-    recorder.run(
-        &ale_token,
-        Command::RemovePlayer {
-            player: alejandro.value(),
-        },
-    );
+    recorder.host(Command::RemovePlayer {
+        player: alejandro.value(),
+    });
     let diego_gone = recorder
         .table
         .service

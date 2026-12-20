@@ -9,6 +9,17 @@ const PLAY = { name: 'role', role: 'player', gameCode: 'ABC123' } as const;
 const DIEGO = access({ gameCode: 'ABC123', role: 'player', token: 'diego-token', player: 1 });
 const OTHER = access({ gameCode: 'ZZZ999', role: 'display', player: null });
 
+const HOST = access({ gameCode: 'ABC123', role: 'host', token: 'host-token', player: null });
+
+async function connectedHostApp() {
+  const app = renderApp({ name: 'role', role: 'host', gameCode: 'ABC123' }, [HOST, OTHER]);
+  await act(() => {
+    app.transport.latest.open();
+    app.transport.latest.receive({ type: 'snapshot', view: startingView('host') });
+  });
+  return app;
+}
+
 async function connectedApp() {
   const app = renderApp(PLAY, [DIEGO, OTHER]);
   await act(() => {
@@ -79,19 +90,19 @@ describe('role screens', () => {
 
   it('keep the access when leaving is cancelled', async () => {
     const user = userEvent.setup();
-    const app = await connectedApp();
+    const app = await connectedHostApp();
     await user.click(screen.getByRole('button', { name: m.leave_device_button() }));
     const dialog = screen.getByRole('dialog', { name: m.leave_device_title() });
     expect(dialog).toBeVisible();
     await user.click(screen.getByRole('button', { name: m.cancel_button() }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(app.accesses.all()).toEqual([DIEGO, OTHER]);
-    expect(window.location.hash).toBe('#/play/ABC123?tab=game');
+    expect(app.accesses.all()).toEqual([HOST, OTHER]);
+    expect(window.location.hash).toBe('#/host/ABC123?tab=game');
   });
 
   it('forget only this access when leaving is confirmed with the keyboard', async () => {
     const user = userEvent.setup();
-    const app = await connectedApp();
+    const app = await connectedHostApp();
     screen.getByRole('button', { name: m.leave_device_button() }).focus();
     await user.keyboard('{Enter}');
     screen.getByRole('button', { name: m.leave_device_confirm() }).focus();

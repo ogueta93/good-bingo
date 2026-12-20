@@ -7,7 +7,7 @@ fn drawing_session(random: &mut SeededRandom) -> bingo_domain::Session {
     let mut session = new_session(1, random);
     let player = join(&mut session, "Diego");
     session.quick_pick(player, 2, random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     session
 }
 
@@ -59,7 +59,7 @@ fn drawing_outside_the_drawing_phase_is_rejected() {
 
     let player = join(&mut session, "Diego");
     session.quick_pick(player, 1, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     win(&mut session, &mut random, Figure::Bingo);
     assert_eq!(
         session.draw(&mut random),

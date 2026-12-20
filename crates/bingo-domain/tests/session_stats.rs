@@ -4,7 +4,7 @@ use bingo_domain::{CardId, Figure, PlayerId, Session};
 use support::*;
 
 fn play_single_card_game(session: &mut Session, random: &mut SeededRandom) {
-    session.start_drawing().unwrap();
+    start_drawing(session);
     win(session, random, Figure::Bingo);
 }
 
@@ -86,7 +86,7 @@ fn player_statistics_include_spending_and_balance() {
         if game > 0 {
             session.open_next_game().unwrap();
         }
-        session.start_drawing().unwrap();
+        start_drawing(&mut session);
         win(&mut session, &mut random, Figure::Line);
         win(&mut session, &mut random, Figure::Bingo);
     }
@@ -113,7 +113,7 @@ fn session_totals_and_rankings() {
         if game > 0 {
             session.open_next_game().unwrap();
         }
-        session.start_drawing().unwrap();
+        start_drawing(&mut session);
         win(&mut session, &mut random, Figure::Bingo);
     }
 
@@ -153,7 +153,7 @@ fn statistics_only_include_finished_games() {
         play_single_card_game(&mut session, &mut random);
         session.open_next_game().unwrap();
     }
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     session.draw(&mut random).unwrap();
 
     assert_eq!(session.totals().games_played, 2);

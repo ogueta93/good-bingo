@@ -3,8 +3,8 @@ use ts_rs::TS;
 
 use crate::commands::Figure;
 use crate::views::{
-    AutoDrawView, CardView, ClaimView, ConfigView, HeldCardView, LinkCodeView, OwnCardView,
-    PlayerProgressView, PlayerSummary, SettlementView, StatsView,
+    AutoDrawView, CardStyle, CardView, ClaimView, ConfigView, HeldCardView, LinkCodeView,
+    OwnCardView, PlayerProgressView, PlayerSummary, SettlementView, StatsView,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -98,6 +98,10 @@ pub enum Event {
         player: u32,
         nickname: String,
     },
+    CardStyleChanged {
+        player: u32,
+        style: CardStyle,
+    },
     PlayerRestingChanged {
         player: u32,
         resting: bool,
@@ -105,19 +109,42 @@ pub enum Event {
     PlayerLeft {
         player: u32,
     },
+    PlayerExpelled {
+        nickname: String,
+    },
+    ExtraPotChanged {
+        amount_cents: u32,
+    },
+    PlayerPaidChanged {
+        player: u32,
+        paid: bool,
+    },
     LinkCodeGenerated {
         link: LinkCodeView,
     },
     PlayerLinked {
         player: u32,
     },
-    LateCardAdded {
-        card: u32,
-        prize_pool_cents: u32,
-    },
     GameCorrected {
         settlement: SettlementView,
         stats: StatsView,
         winning_cards: Vec<CardView>,
     },
+    ChangedByHost {
+        change: HostChange,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum HostChange {
+    Renamed { nickname: String },
+    Resting { resting: bool },
+    Paid { paid: bool },
+    CardsAdded { cards: Vec<u32> },
+    CardsReleased { cards: Vec<u32> },
 }

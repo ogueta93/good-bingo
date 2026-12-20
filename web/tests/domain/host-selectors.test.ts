@@ -3,9 +3,11 @@ import { isBingoComplete, isFigureComplete, isLineComplete } from '../../src/dom
 import {
   amountOwedCents,
   cardsInGame,
+  connectedFirst,
   heldCardsOf,
+  paidPlayers,
   pendingClaims,
-  playersByCloseness,
+  randomCardsMax,
 } from '../../src/domain/host-selectors';
 import { CARMEN, DIEGO, PAPER_ROWS, held, hostView, layoutOf, player } from '../support/host-view';
 
@@ -32,15 +34,16 @@ describe('host selectors', () => {
     expect(heldCardsOf(hostView(), CARMEN.id).map((held) => held.card.id)).toEqual([61]);
   });
 
-  it('leaves resting players out of the game and keeps late paper cards in it', () => {
+  it('keeps in the game only the cards of paid players', () => {
     const view = hostView({
       game: { phase: 'finished' },
-      public: { players: [DIEGO, { ...CARMEN, resting: true }, player(3, 'Eva')] },
+      public: { players: [{ ...DIEGO, paid: true }, CARMEN, player(3, 'Eva', { paid: true })] },
       host: {
         heldCards: [...hostView().host!.heldCards, held(3, 70, PAPER_ROWS, true)],
       },
     });
     expect(cardsInGame(view).map((held) => held.card.id)).toEqual([11, 70]);
+    expect(paidPlayers(view).map((entry) => entry.nickname)).toEqual(['Diego', 'Eva']);
   });
 
   it('lists pending claims, optionally of one figure', () => {
@@ -48,9 +51,9 @@ describe('host selectors', () => {
       game: {
         phase: 'paused',
         claims: [
-          { id: 1, card: 11, player: 1, figure: 'line', position: 9, status: 'pending', correct: true },
-          { id: 2, card: 61, player: 2, figure: 'bingo', position: 9, status: 'pending', correct: true },
-          { id: 3, card: 61, player: 2, figure: 'line', position: 8, status: 'rejected', correct: false },
+          { id: 1, card: 11, player: 1, figure: 'line', position: 9, status: 'pending', correct: true, marks: [] },
+          { id: 2, card: 61, player: 2, figure: 'bingo', position: 9, status: 'pending', correct: true, marks: [] },
+          { id: 3, card: 61, player: 2, figure: 'line', position: 8, status: 'rejected', correct: false, marks: [] },
         ],
       },
     });
@@ -59,26 +62,20 @@ describe('host selectors', () => {
   });
 
   it('owes the price of every card unless the player rests', () => {
-    const view = hostView({ public: { config: { priceCents: 150, linePercentage: 20, bingoPercentage: 70 } } });
+    const view = hostView({ public: { config: { priceCents: 150, linePercentage: 20, bingoPercentage: 70, currency: 'eur', rounding: false } } });
     expect(amountOwedCents(view, { ...DIEGO, cards: 3 })).toBe(450);
     expect(amountOwedCents(view, { ...DIEGO, cards: 3, resting: true })).toBe(0);
   });
 
-  it('orders players from the closest to winning', () => {
-    const view = hostView({
-      public: {
-        players: [
-          player(1, 'Diego', { progress: { line: 80, bingo: 40 } }),
-          player(2, 'Carmen', { progress: { line: 100, bingo: 60 } }),
-          player(3, 'Alejandro', { progress: { line: 100, bingo: 40 } }),
-          player(4, 'Eva', { progress: { line: 100, bingo: 60 }, resting: true }),
-          player(5, 'Luis', { cards: 0 }),
-        ],
-        probabilities: { line: null, bingo: [{ player: 2, percent: 30 }] },
-      },
-    });
-    const ranked = playersByCloseness(view);
-    expect(ranked.map((entry) => entry.player.nickname)).toEqual(['Carmen', 'Alejandro', 'Diego']);
-    expect(ranked[0]).toMatchObject({ bingoPercent: 30, linePercent: null });
+  it('offers random cards up to the player limit and the free cards', () => {
+    const free = Array.from({ length: 4 }, (_, index) => ({ id: 100 + index, series: 1, layout: paper }));
+    const view = hostView({ public: { availableCards: free } });
+    expect(randomCardsMax(view, { ...DIEGO, cards: 0 })).toBe(4);
+    expect(randomCardsMax(hostView(), { ...DIEGO, cards: 0 })).toBe(0);
+  });
+
+  it('lists connected players first, keeping their order', () => {
+    const players = [CARMEN, DIEGO, player(3, 'Eva', { connected: false }), player(4, 'Leo')];
+    expect(connectedFirst(players).map((entry) => entry.nickname)).toEqual(['Diego', 'Leo', 'Carmen', 'Eva']);
   });
 });

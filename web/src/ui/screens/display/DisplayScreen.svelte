@@ -1,18 +1,21 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { SessionState } from '../../../domain/session-state';
   import type { SessionView } from '../../../lib/protocol/SessionView';
+  import type { SettlementView } from '../../../lib/protocol/SettlementView';
   import { callouts } from '../../../domain/callouts';
-  import type { Rejection } from './ClaimAnnouncement.svelte';
+  import { holdRejections, type Callout, type RejectedCallout } from '../../../domain/callouts';
+  import { pendingClaimants, unique } from '../../../domain/display';
+  import { figuresToSummarize } from '../../../domain/payouts';
+  import type { Figure } from '../../../lib/protocol/Figure';
   import { m } from '../../../paraglide/messages';
   import SettlementPanel from '../shared/SettlementPanel.svelte';
   import { nicknameOf } from '../../../domain/nickname';
   import { locale } from '../../i18n/locale.svelte';
   import { services } from '../../services';
-  import ClaimAnnouncement from './ClaimAnnouncement.svelte';
+  import FloatingAnnouncement, { type Rejection } from './FloatingAnnouncement.svelte';
   import DrawView from './DrawView.svelte';
   import InviteView from './InviteView.svelte';
-  import VoiceControl from './VoiceControl.svelte';
   import WinningCards from './WinningCards.svelte';
   import { phraseOf } from './voice-phrases';
 
@@ -27,40 +30,135 @@
   const view = $derived(session.view);
   const game = $derived(view.public.game);
   const REJECTION_SHOWN_MS = 6000;
+  const CONGRATS_MS: Record<Figure, number> = { line: 6000, bingo: 8000 };
 
   let previous: SessionView | null = null;
+  let held: readonly RejectedCallout[] = [];
   let rejections = $state.raw<Rejection[]>([]);
+  let celebrations = $state.raw<readonly { figure: Figure; game: number }[]>([]);
+  const celebrating = $derived(celebrations[0]?.game === game.number ? celebrations[0].figure : null);
 
   $effect(() => {
     const next = view;
     if (!online) {
       previous = null;
+      held = [];
       return;
     }
     const lang = locale.current;
-    const fresh = callouts(previous, next);
-    caller.call(fresh.map((callout) => phraseOf(callout, lang)));
-    fresh.filter((callout): callout is Rejection => callout.kind === 'rejected').forEach(showRejection);
+    const round = holdRejections(callouts(previous, next), held, pendingClaimants(next).length > 0);
+    held = round.held;
+    const spoken = [...round.others, ...groupedByFigure(round.released, lang)];
+    caller.call(spoken.map((callout) => phraseOf(callout, lang)));
+    untrack(() => {
+      round.others.forEach((callout) => announce(callout, next.public.game.number));
+      if (round.released.length > 0) showRejections(round.released);
+    });
     previous = next;
   });
 
-  function showRejection(rejection: Rejection) {
-    rejections = [...untrack(() => rejections), rejection];
+  function announce(callout: Callout, gameNumber: number) {
+    if (callout.kind === 'won') {
+      celebrate(callout.figure, gameNumber);
+    }
+  }
+
+  function groupedByFigure(released: readonly RejectedCallout[], lang: string): RejectedCallout[] {
+    const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+    return (['line', 'bingo'] as const).flatMap((figure) => {
+      const names = unique(released.filter((entry) => entry.figure === figure).map((entry) => entry.nickname));
+      return names.length > 0 ? [{ kind: 'rejected' as const, figure, nickname: list.format(names) }] : [];
+    });
+  }
+
+  function celebrate(figure: Figure, gameNumber: number) {
+    const entry = { figure, game: gameNumber };
+    celebrations = [...celebrations, entry];
+    if (celebrations.length === 1) play(entry);
+  }
+
+  function play(entry: { figure: Figure }) {
     setTimeout(() => {
-      rejections = rejections.filter((shown) => shown !== rejection);
+      celebrations = celebrations.slice(1);
+      if (celebrations[0]) play(celebrations[0]);
+    }, CONGRATS_MS[entry.figure]);
+  }
+
+  const EXPELLED_SHOWN_MS = 6000;
+  let expelled = $state.raw<string[]>([]);
+  let announcedNotice: SessionState['notice'] = null;
+
+  const EXTRA_POT_SHOWN_MS = 6000;
+  let extraPot = $state<number | null>(null);
+  let extraPotTimer: ReturnType<typeof setTimeout> | undefined;
+
+  $effect(() => {
+    const notice = session.notice;
+    if (!notice || notice === announcedNotice || notice.kind !== 'extraPotChanged') return;
+    announcedNotice = notice;
+    extraPot = notice.amountCents;
+    clearTimeout(extraPotTimer);
+    extraPotTimer = setTimeout(() => (extraPot = null), EXTRA_POT_SHOWN_MS);
+  });
+
+  $effect(() => {
+    const notice = session.notice;
+    if (!notice || notice === announcedNotice || notice.kind !== 'playerExpelled') return;
+    announcedNotice = notice;
+    const nickname = notice.nickname;
+    untrack(() => (expelled = [...expelled, nickname]));
+    setTimeout(() => {
+      expelled = expelled.filter((shown) => shown !== nickname);
+    }, EXPELLED_SHOWN_MS);
+  });
+
+  function showRejections(released: readonly Rejection[]) {
+    rejections = [...rejections, ...released];
+    setTimeout(() => {
+      rejections = rejections.filter((shown) => !released.includes(shown));
     }, REJECTION_SHOWN_MS);
   }
 
-  const drawing = $derived(
-    !view.public.closed && game.phase !== 'cardSelection' && !(game.phase === 'finished' && game.settlement),
-  );
+
+  const REFIT_DELAY_MS = 120;
+
+  let finished = $state<HTMLElement>();
+  let settlementBox = $state<HTMLElement>();
+  let summarized = $state.raw<Figure[]>([]);
+
+  async function fitSettlement(area: HTMLElement, box: HTMLElement, candidates: readonly Figure[]) {
+    summarized = [];
+    for (const figure of candidates) {
+      await tick();
+      if (box.scrollHeight <= area.clientHeight) return;
+      summarized = [...summarized, figure];
+    }
+  }
+
+  const payoutsKey = $derived(JSON.stringify(game.settlement?.payouts ?? null));
+
+  $effect(() => {
+    const area = finished;
+    const box = settlementBox;
+    const payouts = JSON.parse(payoutsKey) as SettlementView['payouts'] | null;
+    if (!area || !box || !payouts) return;
+    const candidates = figuresToSummarize(payouts);
+    untrack(() => fitSettlement(area, box, candidates));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fitSettlement(area, box, candidates), REFIT_DELAY_MS);
+    });
+    observer.observe(area);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  });
 </script>
 
 <div class="display">
-  {#if !drawing}
-    <VoiceControl />
-  {/if}
-  <ClaimAnnouncement {view} {rejections} />
+  <FloatingAnnouncement {view} {rejections} {expelled} {extraPot} {celebrating} />
 
   {#if view.public.closed}
     <p class="closed">{m.session_closed()}</p>
@@ -68,24 +166,67 @@
     <InviteView {view} />
   {:else}
     {#if game.phase === 'finished' && game.settlement}
-      <WinningCards {view} />
-      <SettlementPanel
-        settlement={game.settlement}
-        gameNumber={game.number}
-        nicknameOf={(player) => nicknameOf(view, player)}
-      />
+      <div class="finished" bind:this={finished}>
+        <div class="winners">
+          <WinningCards {view} />
+        </div>
+        <div class="settlement" bind:this={settlementBox}>
+          <SettlementPanel
+            settlement={game.settlement}
+            gameNumber={game.number}
+            nicknameOf={(player) => nicknameOf(view, player)}
+            {summarized}
+          />
+        </div>
+      </div>
     {:else}
-      <DrawView {view}>
-        {#snippet controls()}<VoiceControl />{/snippet}
-      </DrawView>
+      <DrawView {view} />
     {/if}
   {/if}
 </div>
 
 <style>
   .display {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .display > :global(*) {
+    flex-shrink: 0;
+  }
+
+  .display > :global(.draw),
+  .display > :global(.invite),
+  .display > .finished {
+    flex: 1 1 0;
+  }
+
+  .finished {
     display: grid;
     gap: var(--space-4);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .settlement {
+    padding: var(--space-3);
+  }
+
+  .winners {
+    align-self: stretch;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (min-width: 64rem) and (orientation: landscape) {
+    .finished {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
   }
 
   .closed {

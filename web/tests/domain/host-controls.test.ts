@@ -1,64 +1,92 @@
 import { describe, expect, it } from 'vitest';
 import { allowedHostActions, type HostAction } from '../../src/domain/host-controls';
+import type { ClaimView } from '../../src/lib/protocol/ClaimView';
 import { hostView } from '../support/host-view';
 
 const ALL_BALLS = Array.from({ length: 90 }, (_, index) => index + 1);
+const AUTO_DRAW = { autoDraw: { intervalSeconds: 8, nextDrawAt: null } };
+const PENDING: ClaimView = {
+  id: 1,
+  card: 11,
+  player: 1,
+  figure: 'line',
+  position: 1,
+  correct: true,
+  status: 'pending',
+  marks: [],
+};
 
 function allowed(...args: Parameters<typeof hostView>): HostAction[] {
   return [...allowedHostActions(hostView(...args))].sort();
 }
 
 describe('allowed host actions', () => {
-  it('offers configuration, start, resting and paper cards during card selection', () => {
+  it('offers configuration, extra pot, payments, start and cards during card selection', () => {
     expect(allowed({ game: { phase: 'cardSelection' } })).toEqual(
       [
         'addPlayer',
+        'addRandomCards',
         'addSeries',
         'changeSettings',
         'closeSession',
         'generateLinkCode',
         'regenerateHostCode',
         'registerPaperCard',
-        'releasePaperCard',
+        'releaseCard',
         'releaseRestingCards',
         'removePlayer',
         'renamePlayer',
+        'setExtraPot',
+        'setPaid',
         'setResting',
         'startDrawing',
       ].sort(),
     );
   });
 
-  it('offers drawing, pausing, auto-draw and claims while drawing', () => {
-    const actions = allowed({ game: { phase: 'drawing', drawn: [5] } });
-    expect(actions).toEqual(
-      expect.arrayContaining(['drawBall', 'pause', 'autoDraw', 'claimForCard', 'addPlayer', 'renamePlayer']),
-    );
-    expect(actions).not.toContain('removePlayer');
-    expect(actions).not.toContain('registerLatePaperCard');
-    expect(actions).not.toContain('changeSettings');
+  it.each(['drawing', 'paused', 'finished'] as const)('does not offer changing the extra pot while %s', (phase) => {
+    expect(allowed({ game: { phase, drawn: [5] } })).not.toContain('setExtraPot');
   });
 
-  it('offers resuming, resolving and late paper cards while paused', () => {
-    const actions = allowed({ game: { phase: 'paused', drawn: [5] } });
+  it('offers drawing, pausing, auto-draw and claims while drawing with auto-draw on', () => {
+    const actions = allowed({ game: { phase: 'drawing', drawn: [5] }, public: AUTO_DRAW });
     expect(actions).toEqual(
-      expect.arrayContaining(['resume', 'autoDraw', 'resolve', 'claimForCard', 'registerLatePaperCard']),
+      expect.arrayContaining(['drawBall', 'pause', 'autoDraw', 'resolve', 'claimForCard', 'addPlayer']),
     );
+    expect(actions).not.toContain('removePlayer');
+    expect(actions).not.toContain('renamePlayer');
+    expect(actions).not.toContain('changeSettings');
+    expect(actions).not.toContain('setPaid');
+  });
+
+  it('does not offer pausing with manual drawing', () => {
+    expect(allowed({ game: { phase: 'drawing', drawn: [5] } })).not.toContain('pause');
+  });
+
+  it('does not offer drawing while a claim waits', () => {
+    const actions = allowed({ game: { phase: 'drawing', drawn: [5], claims: [PENDING] }, public: AUTO_DRAW });
+    expect(actions).not.toContain('drawBall');
+    expect(actions).toContain('resolve');
+  });
+
+  it('offers resuming and resolving while paused', () => {
+    const actions = allowed({ game: { phase: 'paused', drawn: [5] } });
+    expect(actions).toEqual(expect.arrayContaining(['resume', 'autoDraw', 'resolve', 'claimForCard']));
     expect(actions).not.toContain('drawBall');
     expect(actions).not.toContain('removePlayer');
   });
 
-  it('offers the next game, corrections, removals and late paper cards when finished', () => {
+  it('offers the next game, corrections, renaming and removals when finished', () => {
     const actions = allowed({ game: { phase: 'finished' } });
     expect(actions).toEqual(
-      expect.arrayContaining(['openNextGame', 'correctWinners', 'removePlayer', 'registerLatePaperCard', 'closeSession']),
+      expect.arrayContaining(['openNextGame', 'correctWinners', 'removePlayer', 'renamePlayer', 'closeSession']),
     );
     expect(actions).not.toContain('setResting');
     expect(actions).not.toContain('registerPaperCard');
   });
 
   it('does not offer drawing with an empty drum', () => {
-    const actions = allowed({ game: { phase: 'drawing', drawn: ALL_BALLS } });
+    const actions = allowed({ game: { phase: 'drawing', drawn: ALL_BALLS }, public: AUTO_DRAW });
     expect(actions).not.toContain('drawBall');
     expect(actions).not.toContain('autoDraw');
     expect(actions).toContain('pause');

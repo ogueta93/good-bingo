@@ -1,9 +1,11 @@
 use bingo_domain::{CardId, CardState, Figure as DomainFigure, PlayerId, SessionEvent};
-use bingo_protocol::Event;
+use std::collections::BTreeMap;
+
+use bingo_protocol::{Event, HostChange};
 
 use crate::access::Role;
 use crate::service::SessionService;
-use crate::views::{claim_view, figure, settlement_view};
+use crate::views::{card_style, claim_view, figure, settlement_view};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Audience {
@@ -53,6 +55,50 @@ impl Notice {
 }
 
 impl SessionService {
+    pub(crate) fn host_change_notices(&self, events: &[SessionEvent]) -> Vec<Notice> {
+        let mut notices = Vec::new();
+        let mut added: BTreeMap<PlayerId, Vec<u32>> = BTreeMap::new();
+        let mut released: BTreeMap<PlayerId, Vec<u32>> = BTreeMap::new();
+        for event in events {
+            match event {
+                SessionEvent::PlayerRenamed { player } => notices.push((
+                    *player,
+                    HostChange::Renamed {
+                        nickname: self.player_summary(*player).nickname,
+                    },
+                )),
+                SessionEvent::PlayerRestingChanged { player, resting } => {
+                    notices.push((*player, HostChange::Resting { resting: *resting }));
+                }
+                SessionEvent::PlayerPaidChanged { player, paid } => {
+                    notices.push((*player, HostChange::Paid { paid: *paid }));
+                }
+                SessionEvent::CardReserved { player, card }
+                | SessionEvent::PhysicalCardRegistered { player, card } => {
+                    added.entry(*player).or_default().push(card.value());
+                }
+                SessionEvent::CardReleased { player, card } => {
+                    released.entry(*player).or_default().push(card.value());
+                }
+                _ => {}
+            }
+        }
+        notices.extend(
+            added
+                .into_iter()
+                .map(|(player, cards)| (player, HostChange::CardsAdded { cards })),
+        );
+        notices.extend(
+            released
+                .into_iter()
+                .map(|(player, cards)| (player, HostChange::CardsReleased { cards })),
+        );
+        notices
+            .into_iter()
+            .map(|(player, change)| Notice::player(player, Event::ChangedByHost { change }))
+            .collect()
+    }
+
     pub(crate) fn notices_for(&self, events: &[SessionEvent]) -> Vec<Notice> {
         events
             .iter()
@@ -68,6 +114,9 @@ impl SessionService {
             })],
             SessionEvent::ConfigurationChanged => vec![Notice::all(Event::ConfigurationChanged {
                 config: self.config_view(),
+            })],
+            SessionEvent::ExtraPotChanged { amount } => vec![Notice::all(Event::ExtraPotChanged {
+                amount_cents: crate::views::cents(*amount),
             })],
             SessionEvent::SeriesAdded { cards } => vec![Notice::all(Event::CardsAvailable {
                 cards: cards
@@ -155,21 +204,27 @@ impl SessionService {
                 player: player.value(),
                 nickname: self.player_summary(*player).nickname,
             })],
+            SessionEvent::CardStyleChanged { player, style } => {
+                vec![Notice::all(Event::CardStyleChanged {
+                    player: player.value(),
+                    style: card_style(*style),
+                })]
+            }
             SessionEvent::PlayerRestingChanged { player, resting } => {
                 vec![Notice::all(Event::PlayerRestingChanged {
                     player: player.value(),
                     resting: *resting,
                 })]
             }
+            SessionEvent::PlayerPaidChanged { player, paid } => {
+                vec![Notice::all(Event::PlayerPaidChanged {
+                    player: player.value(),
+                    paid: *paid,
+                })]
+            }
             SessionEvent::PlayerLeft { player } => vec![Notice::all(Event::PlayerLeft {
                 player: player.value(),
             })],
-            SessionEvent::CardJoinedGame { card, pool } => {
-                vec![Notice::all(Event::LateCardAdded {
-                    card: card.value(),
-                    prize_pool_cents: crate::views::cents(*pool),
-                })]
-            }
             SessionEvent::GameCorrected { settlement, .. } => {
                 vec![Notice::all(Event::GameCorrected {
                     settlement: settlement_view(settlement),

@@ -3,6 +3,7 @@ import type { ClaimView } from '../lib/protocol/ClaimView';
 import type { Figure } from '../lib/protocol/Figure';
 import type { SessionView } from '../lib/protocol/SessionView';
 import { isFigureComplete } from './figures';
+import { winnerPrizes } from './display';
 import { claimableFigure, digitalCards } from './player-controls';
 
 export interface CardClaim {
@@ -20,6 +21,23 @@ export interface FigureAnnouncement {
   readonly figure: Figure;
   readonly won: boolean;
   readonly winners: readonly ClaimView[];
+  readonly prizeCents: number;
+}
+
+export function wrongMarkCells(
+  layout: readonly (readonly (number | null)[])[],
+  marks: readonly number[],
+  drawn: readonly number[],
+): ReadonlySet<string> {
+  const marked = new Set(marks);
+  const out = new Set(drawn);
+  return new Set(
+    layout.flatMap((row, rowIndex) =>
+      row.flatMap((number, column) =>
+        number !== null && marked.has(number) && !out.has(number) ? [`${rowIndex}-${column}`] : [],
+      ),
+    ),
+  );
 }
 
 export function claimsOfCard(view: SessionView, card: number): CardClaim[] {
@@ -30,6 +48,24 @@ export function claimsOfCard(view: SessionView, card: number): CardClaim[] {
       figure,
       status: status === 'discarded' && !correct ? 'rejected' : status,
     }));
+}
+
+export function cardsUnderReview(view: SessionView): ReadonlySet<number> {
+  return new Set(
+    view.public.game.claims
+      .filter((claim) => claim.player === view.me && claim.status === 'pending')
+      .map((claim) => claim.card),
+  );
+}
+
+export function settledClaimKey(view: SessionView, claim: { readonly id: number }): string {
+  return `${view.public.game.number}:${claim.id}`;
+}
+
+export function settledClaimKeys(view: SessionView): string[] {
+  return view.public.game.claims
+    .filter((claim) => claim.player === view.me && claim.status !== 'pending')
+    .map((claim) => settledClaimKey(view, claim));
 }
 
 export function claimOffers(view: SessionView): ClaimOffer[] {
@@ -58,5 +94,8 @@ export function lastAnnouncement(view: SessionView): FigureAnnouncement | null {
     return null;
   }
   const ofFigure = winners.filter((claim) => claim.figure === figure);
-  return { figure, won: ofFigure.some((claim) => claim.player === view.me), winners: ofFigure };
+  const prizeCents = winnerPrizes(view, figure)
+    .filter((prize) => prize.player === view.me)
+    .reduce((total, prize) => total + prize.amountCents, 0);
+  return { figure, won: ofFigure.some((claim) => claim.player === view.me), winners: ofFigure, prizeCents };
 }

@@ -1,7 +1,13 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import PixelIcon from './PixelIcon.svelte';
   import { m } from '../../paraglide/messages';
   import PixelNumber from './PixelNumber.svelte';
+  import CardFrame from './CardFrame.svelte';
+  import CardSprite from './CardSprite.svelte';
+  import { fillerFor, OUTLINED_FILLERS } from './card-sprites';
+  import type { CardStyle } from '../../lib/protocol/CardStyle';
+  import { DEFAULT_CARD_STYLE } from '../../domain/card-styles';
 
   type Layout = readonly (readonly (number | null)[])[];
 
@@ -14,9 +20,28 @@
     problemCells?: ReadonlySet<string>;
     problemColumns?: ReadonlySet<number>;
     onnumber?: (number: number) => void;
+    cardStyle?: CardStyle;
+    compact?: boolean;
+    touchSized?: boolean;
+    corner?: Snippet;
   }
 
-  let { layout, label, drawn = [], marks = [], highlights = [], problemCells, problemColumns, onnumber }: Props = $props();
+  let {
+    layout,
+    label,
+    drawn = [],
+    marks = [],
+    highlights = [],
+    problemCells,
+    problemColumns,
+    onnumber,
+    cardStyle = DEFAULT_CARD_STYLE,
+    compact = false,
+    touchSized,
+    corner,
+  }: Props = $props();
+
+  const touch = $derived(touchSized ?? onnumber !== undefined);
 
   const drawnSet = $derived(new Set([...drawn, ...highlights]));
   const markSet = $derived(new Set(marks));
@@ -25,6 +50,14 @@
     `${label}. ${m.card_numbers({ numbers: numbers.join(', ') })}` +
       (drawn.length > 0 ? ` ${m.card_drawn_count({ count: numbers.filter((number) => drawn.includes(number)).length })}` : ''),
   );
+
+  const seed = $derived(numbers.reduce((sum, number) => sum + number, 0));
+  const outlineColors = $derived(OUTLINED_FILLERS[cardStyle]);
+
+  function emptyIndex(row: number, column: number): number {
+    return layout.slice(0, row).flat().filter((number) => number === null).length +
+      layout[row]!.slice(0, column).filter((number) => number === null).length;
+  }
 
   let focused = $state<number | null>(null);
   const tabStop = $derived(focused !== null && numbers.includes(focused) ? focused : numbers[0]);
@@ -72,16 +105,22 @@
   }
 </script>
 
+<CardFrame {cardStyle} {compact} {corner}>
 {#if onnumber}
   <div
-    class="card interactive"
+    class={['card', { touch }]}
     role="group"
     aria-label={label}
   >
     {#each layout as row, rowIndex (rowIndex)}
       {#each row as number, column (column)}
         {#if number === null}
-          <span aria-hidden="true" class={cellClasses(number, rowIndex, column)}></span>
+          {@const index = emptyIndex(rowIndex, column)}<span
+              aria-hidden="true"
+              class={cellClasses(number, rowIndex, column)}
+              style:color={outlineColors?.[(index + seed) % outlineColors.length]}
+              ><CardSprite name={fillerFor(cardStyle, index, seed)} outline={outlineColors !== undefined} class="filler" /></span
+            >
         {:else}
           <button
             type="button"
@@ -100,38 +139,46 @@
     {/each}
   </div>
 {:else}
-  <div class="card" role="img" aria-label={description}>
+  <div class={['card', { touch }]} role="img" aria-label={description}>
     {#each layout as row, rowIndex (rowIndex)}
       {#each row as number, column (column)}
-        <span aria-hidden="true" class={cellClasses(number, rowIndex, column)}
-          >{#if number !== null}<PixelNumber value={number} />{#if markSet.has(number)}<PixelIcon
-              name="mark"
-              class="dauber"
-            />{/if}{/if}</span
-        >
+        {#if number === null}
+          {@const index = emptyIndex(rowIndex, column)}<span
+              aria-hidden="true"
+              class={cellClasses(number, rowIndex, column)}
+              style:color={outlineColors?.[(index + seed) % outlineColors.length]}
+              ><CardSprite name={fillerFor(cardStyle, index, seed)} outline={outlineColors !== undefined} class="filler" /></span
+            >
+        {:else}
+          <span aria-hidden="true" class={cellClasses(number, rowIndex, column)}
+            ><PixelNumber value={number} />{#if markSet.has(number)}<PixelIcon name="mark" class="dauber" />{/if}</span
+          >
+        {/if}
       {/each}
     {/each}
   </div>
 {/if}
+</CardFrame>
 
 <style>
   .card {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(9, 1fr);
     gap: var(--px);
-    padding: calc(2 * var(--px));
-    border: var(--px) solid var(--neon-violet);
-    background: var(--sand-200);
-    box-shadow:
-      0 0 0 var(--px) var(--neon-violet-deep),
-      0 0 calc(5 * var(--px)) var(--neon-violet-glow),
-      inset var(--px) var(--px) 0 var(--ink-000),
-      inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #c9b796;
+    padding: var(--px);
+    background: var(--card-grid-bg);
   }
 
-  .card.interactive {
+  .card.touch {
     gap: 0;
-    padding: var(--px);
+  }
+
+  .touch .cell {
+    min-height: 44px;
+    box-shadow:
+      inset 0 0 0 1px var(--card-grid-bg),
+      inset 0 0 0 var(--px) var(--card-cell-ring);
   }
 
   .cell {
@@ -139,22 +186,21 @@
     display: grid;
     place-items: center;
     min-height: 2rem;
-    background: var(--ink-000);
+    background: var(--card-cell-bg);
+    box-shadow: inset 0 0 0 var(--px) var(--card-cell-ring);
     container-type: inline-size;
     color: var(--ink-900);
   }
 
   .cell > :global(.pixel-number) {
-    --dot: max(1px, round(down, calc(100cqi / 16), 1px));
+    --dot: max(1px, round(down, calc(100cqi / 20), 1px));
   }
 
   button.cell {
     min-width: 0;
-    min-height: 44px;
     margin: 0;
     padding: 0;
     border: 0;
-    box-shadow: inset 0 0 0 1px var(--sand-200);
     cursor: pointer;
     touch-action: manipulation;
   }
@@ -166,12 +212,24 @@
     outline-offset: -3px;
   }
 
-  .interactive .empty {
-    box-shadow: inset 0 0 0 1px var(--sand-200);
+  .touch .empty {
+    box-shadow: inset 0 0 0 1px var(--card-grid-bg);
   }
 
   .empty {
-    background: transparent;
+    background: var(--card-empty-bg);
+  }
+
+  .card:not(.touch) .empty {
+    box-shadow: none;
+  }
+
+  .empty :global(.filler) {
+    width: 62%;
+    max-width: 2.5rem;
+    height: auto;
+    aspect-ratio: 1;
+    filter: var(--card-filler-filter);
   }
 
   .drawn {

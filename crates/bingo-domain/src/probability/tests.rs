@@ -138,3 +138,28 @@ fn no_cards_give_no_probabilities() {
     assert!(estimate.bingo.is_empty());
     assert!(estimate.line.unwrap().is_empty());
 }
+
+#[test]
+fn own_cards_finishing_together_count_once() {
+    let cards = cards(1, 12);
+    let held = [
+        (player(1), &cards[0]),
+        (player(1), &cards[1]),
+        (player(2), &cards[2]),
+        (player(3), &cards[3]),
+    ];
+    let drawn = cards[0]
+        .numbers()
+        .union(cards[1].numbers())
+        .union(cards[2].numbers());
+    let estimate = WinProbabilityEstimator::new(500).estimate(
+        &held,
+        drawn,
+        &remaining(drawn),
+        true,
+        &mut SeededRandom::new(13),
+    );
+    assert_eq!(estimate.bingo[&player(1)], 50.0);
+    assert_eq!(estimate.bingo[&player(2)], 50.0);
+    assert_eq!(estimate.bingo[&player(3)], 0.0);
+}

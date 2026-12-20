@@ -52,12 +52,16 @@
     {:else if lineComplete && game.lineOpen}
       <span class="complete">{m.line_complete()}</span>
     {/if}
+    {#if context.can('releaseCard') && !player.paid}
+      <Button variant="secondary" size="small" icon="cross" class="release" onclick={() => (confirmingRelease = true)}>{m.release_short()}</Button>
+    {/if}
   </header>
   <CardGrid
     layout={card.layout}
     label={m.card_label({ card: card.id, nickname: player.nickname })}
     {drawn}
     marks={card.onPaper ? [] : card.marks}
+    cardStyle={player.cardStyle}
   />
   <div class="buttons">
     {#if context.can('claimForCard') && inPlay}
@@ -72,9 +76,6 @@
         </ActionButton>
       {/if}
     {/if}
-    {#if context.can('releasePaperCard') && card.onPaper}
-      <Button variant="secondary" onclick={() => (confirmingRelease = true)}>{m.release_paper_card_button()}</Button>
-    {/if}
   </div>
   {#if claimedFigure && claimOutcome?.status === 'pending'}
     <p class="outcome" role="status">{m.claim_recorded()} <ClaimVerdict correct={claimOutcome.correct} /></p>
@@ -85,10 +86,10 @@
 
 <ConfirmDialog
   bind:open={confirmingRelease}
-  title={m.release_paper_card_confirm_title({ card: card.id })}
-  text={m.release_paper_card_confirm_text()}
-  confirmLabel={m.release_paper_card_button()}
-  onconfirm={() => context.commands.releasePaperCard(card.id)}
+  title={card.onPaper ? m.release_paper_card_confirm_title({ card: card.id }) : m.release_card_title({ card: card.id })}
+  text={card.onPaper ? m.release_paper_card_confirm_text() : m.release_card_text()}
+  confirmLabel={card.onPaper ? m.release_paper_card_button() : m.release_card_button()}
+  onconfirm={() => context.commands.releaseCard(card.id)}
 />
 
 <style>
@@ -107,6 +108,11 @@
 
   h3 {
     font-size: var(--text-m);
+  }
+
+  header > :global(.release) {
+    margin-left: auto;
+    align-self: center;
   }
 
   .complete {

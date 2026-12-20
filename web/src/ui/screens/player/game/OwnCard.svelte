@@ -4,6 +4,7 @@
   import type { CardClaim } from '../../../../domain/claim-outcomes';
   import type { ClaimStatus } from '../../../../lib/protocol/ClaimStatus';
   import type { OwnCardView } from '../../../../lib/protocol/OwnCardView';
+  import type { CardStyle } from '../../../../lib/protocol/CardStyle';
   import CardGrid from '../../../components/CardGrid.svelte';
   import PixelIcon from '../../../components/PixelIcon.svelte';
   import StatusBadge from '../../../components/StatusBadge.svelte';
@@ -15,10 +16,27 @@
     muted?: boolean;
     notice?: string | null;
     onnumber?: (number: number) => void;
-    actions?: Snippet;
+    aside?: Snippet;
+    cardStyle?: CardStyle;
+    compact?: boolean;
+    bleed?: boolean;
+    toGo?: number | null;
+    won?: boolean;
   }
 
-  let { card, claims = [], muted = false, notice = null, onnumber, actions }: Props = $props();
+  let {
+    card,
+    claims = [],
+    muted = false,
+    notice = null,
+    onnumber,
+    aside,
+    cardStyle,
+    compact = false,
+    bleed = true,
+    toGo = null,
+    won = false,
+  }: Props = $props();
 
   const TONES = { pending: 'warning', rejected: 'error', discarded: 'neutral', won: 'ok' } as const;
   const LABELS: Record<ClaimStatus, (figure: string) => string> = {
@@ -29,10 +47,9 @@
   };
 
   const label = $derived(m.player_card_label({ card: card.id }));
-  const won = $derived(claims.some((claim) => claim.status === 'won'));
 </script>
 
-<article class={['own-card', { muted, won }]} id="card-{card.id}" aria-label={label}>
+<article class={['own-card', { muted, won, bleed }]} id="card-{card.id}" aria-label={label}>
   <header class="head">
     <h3 class="title">
       {#if won}<PixelIcon name="winner" />{/if}
@@ -47,26 +64,29 @@
     {#if muted}
       <span class="paper">{m.card_not_playing()}</span>
     {/if}
+    <div class="aside">
+      {#if toGo !== null}
+        <span class={['to-go', { done: toGo === 0, close: toGo === 1 }]}>
+          {toGo === 0 ? m.to_go_done() : m.to_go({ count: toGo })}
+        </span>
+      {/if}
+      {#if aside}{@render aside()}{/if}
+    </div>
   </header>
 
-  {#if claims.length > 0}
-    <ul class="claims">
-      {#each claims as claim (claim.id)}
-        <li><StatusBadge tone={TONES[claim.status]} label={LABELS[claim.status](figureName(claim.figure))} /></li>
-      {/each}
-    </ul>
-  {/if}
-
-  <CardGrid layout={card.layout} {label} marks={card.marks} onnumber={card.onPaper ? undefined : onnumber} />
+  <div class="grid">
+    <CardGrid layout={card.layout} {label} marks={card.marks} onnumber={card.onPaper ? undefined : onnumber} {cardStyle} {compact} touchSized />
+    {#if claims.length > 0}
+      <ul class="claims">
+        {#each claims as claim (claim.id)}
+          <li><StatusBadge tone={TONES[claim.status]} label={LABELS[claim.status](figureName(claim.figure))} /></li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
 
   {#if notice}
     <p class="notice" role="status">{notice}</p>
-  {/if}
-
-  {#if actions}
-    <div class="actions">
-      {@render actions()}
-    </div>
   {/if}
 </article>
 
@@ -74,7 +94,7 @@
   .own-card {
     display: grid;
     gap: var(--space-2);
-    scroll-margin-top: var(--space-6);
+    scroll-margin-top: calc(var(--bar-height, 4rem) + var(--space-3));
   }
 
   .head {
@@ -99,21 +119,39 @@
   }
 
   @media (max-width: 30rem) {
-    .own-card > :global(.card) {
+    .bleed > .grid {
       margin-inline: calc(-1 * var(--space-4));
     }
   }
 
-  .muted :global(.card) {
+  .muted :global(.card-frame) {
     opacity: 0.6;
   }
 
+  .grid {
+    position: relative;
+    min-width: 0;
+  }
+
   .claims {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 2;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: var(--space-1);
+    max-width: calc(100% - 2 * var(--space-2));
+    margin: 0;
     padding: 0;
     list-style: none;
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 0 calc(3 * var(--px)) var(--ink-900));
+    pointer-events: none;
+  }
+
+  .claims li {
+    min-width: 0;
+    white-space: nowrap;
   }
 
   .notice {
@@ -121,9 +159,35 @@
     font-weight: 700;
   }
 
-  .actions {
+  .head {
+    align-items: center;
+  }
+
+  .aside {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  .to-go {
+    padding: var(--space-1) var(--space-2);
+    border: var(--px) solid var(--neon-cyan);
+    color: var(--neon-cyan);
+    font-family: var(--font-pixel);
+    font-size: var(--text-s);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .to-go.close {
+    border-color: var(--neon-gold);
+    color: var(--neon-gold);
+  }
+
+  .to-go.done {
+    border-color: var(--neon-gold);
+    background: var(--neon-gold);
+    color: var(--ink-900);
   }
 </style>

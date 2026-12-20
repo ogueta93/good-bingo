@@ -5,13 +5,14 @@
     number: number;
     size?: 'l' | 'xl';
     delayed?: boolean;
+    fromRight?: boolean;
   }
 
-  let { number, size = 'xl', delayed = false }: Props = $props();
+  let { number, size = 'xl', delayed = false, fromRight = false }: Props = $props();
 </script>
 
 {#key number}
-  <span class={['entrance', { delayed }]}><Ball {number} {size} /></span>
+  <span class={['entrance', { delayed }]} style:--from={fromRight ? 1 : -1}><Ball {number} {size} /></span>
 {/key}
 
 <style>
@@ -27,7 +28,7 @@
   @keyframes grow {
     from {
       opacity: 0;
-      transform: translateX(-60%) scale(0.12);
+      transform: translateX(calc(var(--from) * 60%)) scale(0.12);
     }
     15% {
       opacity: 1;
@@ -37,7 +38,7 @@
   @keyframes roll-in {
     from {
       opacity: 0;
-      transform: translateX(-40%) scale(0.4) rotate(-200deg);
+      transform: translateX(calc(var(--from) * 40%)) scale(0.4) rotate(calc(var(--from) * 200deg));
     }
     40% {
       opacity: 1;

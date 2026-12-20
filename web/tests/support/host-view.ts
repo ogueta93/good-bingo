@@ -29,8 +29,10 @@ export function player(id: number, nickname: string, overrides: Partial<PlayerSu
     cards: 1,
     connected: true,
     resting: false,
+    paid: false,
     linked: true,
     progress: { line: 0, bingo: 0 },
+    cardStyle: 'neonSign',
     ...overrides,
   };
 }
@@ -66,7 +68,7 @@ export function hostView(changes: ViewChanges = {}): SessionView {
     public: {
       gameCode: 'ABC123',
       closed: false,
-      config: { priceCents: 100, linePercentage: 20, bingoPercentage: 70 },
+      config: { priceCents: 100, linePercentage: 20, bingoPercentage: 70, currency: 'eur', rounding: false },
       autoDraw: { intervalSeconds: null, nextDrawAt: null },
       players: [DIEGO, CARMEN],
       availableCards: [],
@@ -84,6 +86,7 @@ export function hostView(changes: ViewChanges = {}): SessionView {
         number: 1,
         phase: 'cardSelection',
         prizePoolCents: 200,
+        extraPotCents: 0,
         drawn: [],
         lineOpen: true,
         bingoOpen: true,

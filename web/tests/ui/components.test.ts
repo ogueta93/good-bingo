@@ -14,6 +14,7 @@ import PixelNumber from '../../src/ui/components/PixelNumber.svelte';
 import QrCode from '../../src/ui/components/QrCode.svelte';
 import TabBar from '../../src/ui/components/TabBar.svelte';
 import DrawStage from '../../src/ui/screens/shared/DrawStage.svelte';
+import { BALL_SHOWN_MS } from '../../src/lib/protocol/ballTiming';
 import { PAPER_ROWS, layoutOf } from '../support/host-view';
 
 const TABS = [
@@ -123,13 +124,14 @@ describe('PixelNumber', () => {
 });
 
 describe('Ball', () => {
-  it('draws one-digit numbers larger than two-digit numbers', () => {
+  it('draws every number at the same digit size, centred on the ball', () => {
     const one = render(Ball, { number: 7 });
     const two = render(Ball, { number: 62 });
-    const scaleOf = (container: HTMLElement) => container.querySelector('.digits')!.getAttribute('transform');
+    const transformOf = (container: HTMLElement) => container.querySelector('.digits')!.getAttribute('transform');
 
-    expect(scaleOf(one.container)).toContain('scale(2)');
-    expect(scaleOf(two.container)).toContain('scale(1)');
+    expect(transformOf(one.container)).not.toContain('scale');
+    expect(transformOf(two.container)).not.toContain('scale');
+    expect(transformOf(one.container)).not.toBe(transformOf(two.container));
     expect(screen.getByText('62')).toBeInTheDocument();
   });
 
@@ -283,25 +285,36 @@ describe('Countdown', () => {
 
   it('counts down to the next ball and restarts the full interval on a new ball', async () => {
     vi.useFakeTimers({ now: 1_000_000 });
-    const view = render(Countdown, { intervalSeconds: 8, nextDrawAt: 1_000_000 + 8_000 });
+    const view = render(Countdown, { intervalSeconds: 8, nextDrawAt: 1_000_000 + 8_000, drawnCount: 3 });
     expect(screen.getByRole('timer')).toHaveTextContent('8');
     await act(() => vi.advanceTimersByTime(3_000));
     expect(screen.getByRole('timer')).toHaveTextContent('5');
     expect(screen.getByRole('timer')).toHaveAccessibleName(m.countdown_label({ seconds: 5 }));
 
-    await view.rerender({ intervalSeconds: 8, nextDrawAt: 1_000_000 + 99_000 });
+    await view.rerender({ intervalSeconds: 8, nextDrawAt: 1_000_000 + 99_000, drawnCount: 3 });
     expect(screen.getByRole('timer')).toHaveTextContent('8');
   });
 
   it('never trusts a device clock that is far behind the server', () => {
     vi.useFakeTimers({ now: 1_000_000 });
-    render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 600_000 });
+    render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 600_000, drawnCount: 0 });
     expect(screen.getByRole('timer')).toHaveTextContent('5');
+  });
+
+  it('starts counting the next interval once a new ball is shown', async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const view = render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 5_000, drawnCount: 3 });
+    await view.rerender({ intervalSeconds: 5, nextDrawAt: 1_000_000 + 99_000, drawnCount: 4 });
+    expect(screen.getByRole('timer')).toHaveTextContent('5');
+    await act(() => vi.advanceTimersByTime(BALL_SHOWN_MS));
+    expect(screen.getByRole('timer')).toHaveTextContent('5');
+    await act(() => vi.advanceTimersByTime(2_100));
+    expect(screen.getByRole('timer')).toHaveTextContent('3');
   });
 
   it('stops at zero', async () => {
     vi.useFakeTimers({ now: 1_000_000 });
-    render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 2_000 });
+    render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 2_000, drawnCount: 0 });
     await act(() => vi.advanceTimersByTime(10_000));
     expect(screen.getByRole('timer')).toHaveTextContent('0');
   });

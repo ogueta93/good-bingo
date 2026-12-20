@@ -14,8 +14,8 @@ When a game finishes, the session SHALL keep a record of it with its number with
 - **THEN** the session holds a record for game 2 with its pool, draw history, participating cards, winners and host share
 
 #### Scenario: Record after a correction
-- **WHEN** the host adds a forgotten card to finished game 2 and changes its bingo winner
-- **THEN** the record of game 2 includes that card, the new pool and the new winners, and no other record of game 2 exists
+- **WHEN** the host changes the bingo winner of finished game 2
+- **THEN** the record of game 2 includes the new winners, and no other record of game 2 exists
 
 ### Requirement: Card statistics
 For each card of the session, the system SHALL provide the number of games it was played in, lines won, bingos won and total amount won. Statistics SHALL include games played while the card was held by different players and SHALL survive the card being released.

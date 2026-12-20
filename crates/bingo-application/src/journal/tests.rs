@@ -1,4 +1,4 @@
-use bingo_protocol::Command;
+use bingo_protocol::{Command, Currency};
 
 use super::*;
 use crate::access::DeviceToken;
@@ -20,6 +20,8 @@ fn records() -> Vec<JournalRecord> {
             line_percentage: 30,
             bingo_percentage: 60,
             series: 2,
+            currency: Currency::Gbp,
+            rounding: true,
             game_code: GameCode::parse("K7MP2Q").unwrap(),
             host_code: HostCode::parse("ABCDEFGHJKMN").unwrap(),
             host_token: token(),

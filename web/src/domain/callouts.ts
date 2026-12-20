@@ -16,8 +16,8 @@ export function callouts(previous: SessionView | null, next: SessionView): Callo
   return [
     ...newBalls(previous, next),
     ...newClaims(previous, next),
-    ...newRejections(previous, next),
     ...newWins(previous, next),
+    ...newRejections(previous, next),
   ];
 }
 
@@ -51,4 +51,21 @@ function newWins(previous: SessionView, next: SessionView): Callout[] {
       figure: entry.figure,
       nicknames: [...new Set(entry.cards.map((winner) => winner.nickname))],
     }));
+}
+
+export type RejectedCallout = Extract<Callout, { kind: 'rejected' }>;
+
+export interface RejectionRound {
+  readonly others: readonly Callout[];
+  readonly held: readonly RejectedCallout[];
+  readonly released: readonly RejectedCallout[];
+}
+
+export function holdRejections(fresh: readonly Callout[], held: readonly RejectedCallout[], waiting: boolean): RejectionRound {
+  const others = fresh.filter((callout) => callout.kind !== 'rejected');
+  if (others.some((callout) => callout.kind === 'won')) {
+    return { others, held: [], released: [] };
+  }
+  const pending = [...held, ...fresh.filter((callout): callout is RejectedCallout => callout.kind === 'rejected')];
+  return waiting ? { others, held: pending, released: [] } : { others, held: [], released: pending };
 }

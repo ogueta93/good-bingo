@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::errors::ErrorCode;
+use crate::views::Currency;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -10,6 +11,10 @@ pub struct CreateSessionRequest {
     pub line_percentage: u8,
     pub bingo_percentage: u8,
     pub series: u32,
+    #[serde(default)]
+    pub currency: Currency,
+    #[serde(default)]
+    pub rounding: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

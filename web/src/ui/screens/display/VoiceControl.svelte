@@ -8,34 +8,47 @@
 
   const caller = services().ballCaller;
   const state = reactive(caller.state);
+  const on = $derived(state.current === 'on');
   const confirmation = () => ({ text: m.voice_ready(), lang: speechLang(locale.current) });
+
+  function toggle() {
+    if (on) caller.turnOff();
+    else caller.turnOn(confirmation());
+  }
 </script>
 
-{#if state.current === 'unavailable'}
-  <p class="unavailable">{m.voice_unavailable()}</p>
-{:else if state.current === 'needsActivation'}
-  <div class="voice">
-    <Button variant="claim" onclick={() => caller.turnOn(confirmation())}>{m.voice_activate_button()}</Button>
-    <Button variant="secondary" onclick={() => caller.turnOff()}>{m.voice_off_button()}</Button>
-  </div>
-{:else if state.current === 'on'}
-  <div class="voice">
-    <Button variant="secondary" aria-pressed="true" onclick={() => caller.turnOff()}>{m.voice_off_button()}</Button>
-  </div>
-{:else}
-  <div class="voice">
-    <Button variant="info" onclick={() => caller.turnOn(confirmation())}>{m.voice_on_button()}</Button>
-  </div>
+{#if state.current !== 'unavailable'}
+  <span class={['voice', { waiting: state.current === 'needsActivation' }]} title={on ? m.voice_off_button() : m.voice_on_button()}>
+    <Button
+      variant={on ? 'primary' : 'secondary'}
+      icon={on ? 'speaker' : 'muted'}
+      iconOnly
+      aria-pressed={on}
+      onclick={toggle}
+    >
+      {m.voice_label()}
+    </Button>
+  </span>
 {/if}
 
 <style>
   .voice {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    display: inline-flex;
   }
 
-  .unavailable {
-    color: var(--text-muted);
+  .waiting :global(.button) {
+    animation: invite 1.2s steps(2, end) infinite;
+  }
+
+  @keyframes invite {
+    50% {
+      filter: drop-shadow(0 0 calc(4 * var(--px)) var(--neon-gold));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .waiting :global(.button) {
+      animation: none;
+    }
   }
 </style>

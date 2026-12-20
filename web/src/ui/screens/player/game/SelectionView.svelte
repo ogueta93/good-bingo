@@ -1,16 +1,20 @@
 <script lang="ts">
+  import { cardStyleOf } from '../../../../domain/card-styles';
   import { m } from '../../../../paraglide/messages';
   import { isAtCardLimit, me, owedCents, quickPickMax } from '../../../../domain/player-controls';
+  import { extraPotCents, figurePrizeCents, prizePoolCents } from '../../../../domain/prize-pool';
   import ActionButton from '../../../components/ActionButton.svelte';
   import Button from '../../../components/Button.svelte';
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';
-  import HudCounter from '../../../components/HudCounter.svelte';
+  import StatStrip, { type Stat } from '../../../components/StatStrip.svelte';
   import NumberField from '../../../components/NumberField.svelte';
   import Panel from '../../../components/Panel.svelte';
   import { formatMoney } from '../../../i18n/format';
   import { locale } from '../../../i18n/locale.svelte';
   import { phaseName } from '../../shared/figure-names';
   import { player } from '../player-context';
+  import MyCards from './MyCards.svelte';
+  import PlayLayout from './PlayLayout.svelte';
   import OwnCard from './OwnCard.svelte';
 
   interface Props {
@@ -20,8 +24,10 @@
   let { onbrowse }: Props = $props();
 
   const context = player();
+  const cardStyle = $derived(cardStyleOf(context.view, context.view.me));
   const view = $derived(context.view);
   const resting = $derived(me(view)?.resting ?? false);
+  const paid = $derived(me(view)?.paid ?? false);
   const max = $derived(quickPickMax(view));
   const money = (cents: number) => formatMoney(cents, locale.current);
   const id = $props.id();
@@ -36,52 +42,66 @@
     }
   });
 
+  const stats = $derived<Stat[]>([
+    { label: m.hud_cards(), value: view.ownCards.length, icon: 'ticket', tone: 'cyan' },
+    { label: paid ? m.hud_paid() : m.hud_owed(), value: money(owedCents(view)), icon: 'coin', tone: paid ? 'green' : 'red' },
+    { label: m.hud_card_price(), value: money(view.public.config.priceCents), icon: 'ticket', tone: 'pink' },
+    { label: m.hud_pool(), value: money(prizePoolCents(view)), icon: 'bag', tone: 'green', badge: extraPotCents(view) > 0 ? m.extra_pot_badge({ amount: money(extraPotCents(view)) }) : null },
+    { label: m.hud_line_prize(), value: money(figurePrizeCents(view, 'line')), icon: 'line', tone: 'violet' },
+    { label: m.hud_bingo_prize(), value: money(figurePrizeCents(view, 'bingo')), icon: 'winner', tone: 'gold' },
+  ]);
+
   function askRelease(card: number) {
     releasing = card;
     confirming = true;
   }
 </script>
 
-<Panel title={m.game_title({ number: view.public.game.number })} tone="green">
-  <p class="phase">{phaseName(view.public.game.phase)}</p>
-  <div class="counters">
-    <HudCounter icon="ticket" label={m.hud_cards()} value={view.ownCards.length} />
-    <HudCounter icon="coin" tone="red" label={m.hud_owed()} value={money(owedCents(view))} />
-  </div>
-  <p class="hint">{m.player_price({ price: money(view.public.config.priceCents) })}</p>
+<PlayLayout>
+  {#snippet side()}
+    <Panel title={`${m.game_title({ number: view.public.game.number })} · ${phaseName(view.public.game.phase)}`} tone="green">
+      <StatStrip stats={stats} />
 
-  {#if resting}
-    <p class="notice">{m.resting_notice()}</p>
-  {/if}
+      {#if resting}
+        <p class="notice">{m.resting_notice()}</p>
+      {:else if paid}
+        <p class="notice paid">{m.paid_notice()}</p>
+      {:else if view.ownCards.length > 0}
+        <p class="notice">{m.pay_notice({ amount: money(owedCents(view)) })}</p>
+      {/if}
 
-  {#if context.can('quickPick')}
-    <div class="pick">
-      <NumberField id="{id}-count" label={m.quick_pick_label()} bind:value={count} min={1} {max} />
-      <ActionButton icon="ticket" action={() => context.commands.quickPick(count, max)}>{m.quick_pick_button()}</ActionButton>
-    </div>
-    <Button variant="info" icon="scratch" onclick={onbrowse}>{m.choose_cards_button()}</Button>
-  {:else if isAtCardLimit(view)}
-    <p class="hint">{m.card_limit_reached()}</p>
-  {:else if view.public.availableCards.length === 0}
-    <p class="hint">{m.no_cards_available()}</p>
-  {/if}
-</Panel>
-
-<section class="cards" aria-labelledby="{id}-cards">
-  <h2 id="{id}-cards" class="cards-title">{m.my_cards_title({ count: view.ownCards.length })}</h2>
-  {#if view.ownCards.length === 0}
-    <p class="hint">{m.player_no_cards()}</p>
-  {/if}
-  {#each view.ownCards as card (card.id)}
-    <OwnCard {card} muted={resting}>
-      {#snippet actions()}
-        {#if context.can('release') && !card.onPaper}
-          <Button variant="secondary" onclick={() => askRelease(card.id)}>{m.release_card_button()}</Button>
-        {/if}
+      {#if context.can('quickPick')}
+        <div class="pick">
+          <NumberField id="{id}-count" label={m.quick_pick_label()} bind:value={count} min={1} {max} />
+          <ActionButton icon="ticket" action={() => context.commands.quickPick(count, max)}>{m.quick_pick_button()}</ActionButton>
+        </div>
+        <div class="choose">
+          <Button variant="info" icon="scratch" onclick={onbrowse}>{m.choose_cards_button()}</Button>
+        </div>
+      {:else if isAtCardLimit(view)}
+        <p class="hint">{m.card_limit_reached()}</p>
+      {:else if view.public.availableCards.length === 0}
+        <p class="hint">{m.no_cards_available()}</p>
+      {/if}
+    </Panel>
+  {/snippet}
+  {#snippet cards()}
+    <MyCards items={view.ownCards} key={(card) => card.id}>
+      {#snippet card(card, fit)}
+        <OwnCard {card} {cardStyle} muted={resting} compact={fit.compact} bleed={fit.bleed}>
+          {#snippet aside()}
+            {#if context.can('release') && !card.onPaper}
+              <Button variant="secondary" size="small" icon="cross" onclick={() => askRelease(card.id)}>{m.release_short()}</Button>
+            {/if}
+          {/snippet}
+        </OwnCard>
       {/snippet}
-    </OwnCard>
-  {/each}
-</section>
+      {#snippet empty()}
+        <p class="hint">{m.player_no_cards()}</p>
+      {/snippet}
+    </MyCards>
+  {/snippet}
+</PlayLayout>
 
 <ConfirmDialog
   bind:open={confirming}
@@ -92,24 +112,16 @@
 />
 
 <style>
-  .phase {
-    color: var(--accent);
-    font-family: var(--font-pixel);
-    font-size: var(--text-l);
-    font-weight: 700;
-  }
-
-  .counters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
   .pick {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 6rem) minmax(0, 1fr);
     align-items: end;
     gap: var(--space-2);
+  }
+
+  .pick :global(.button),
+  .choose :global(.button) {
+    width: 100%;
   }
 
   .hint {
@@ -120,13 +132,7 @@
     color: var(--warning);
   }
 
-  .cards {
-    display: grid;
-    gap: var(--space-5);
-  }
-
-  .cards-title {
-    font-family: var(--font-pixel);
-    font-size: var(--text-l);
+  .notice.paid {
+    color: var(--success);
   }
 </style>

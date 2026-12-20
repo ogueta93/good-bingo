@@ -7,7 +7,7 @@ use bingo_application::{
 };
 use bingo_domain::RandomSource;
 use bingo_protocol::{
-    Command, CreateSessionRequest, ErrorCode, Event, Figure, GamePhase, HeldCardView,
+    Command, CreateSessionRequest, Currency, ErrorCode, Event, Figure, GamePhase, HeldCardView,
     ServerMessage, SessionView,
 };
 use bingo_server::journal::SqliteJournal;
@@ -191,6 +191,8 @@ async fn sessions_from_an_older_journal_version_are_discarded() {
             line_percentage: 30,
             bingo_percentage: 70,
             series: 1,
+            currency: Currency::Eur,
+            rounding: true,
         },
         code.clone(),
         HostCode::random(&mut random),
@@ -215,7 +217,7 @@ async fn sessions_from_an_older_journal_version_are_discarded() {
 }
 
 #[tokio::test]
-async fn a_late_paper_player_and_a_corrected_game_survive_a_restart() {
+async fn a_paper_player_and_a_corrected_game_survive_a_restart() {
     let dir = TempDir::new();
     let server = TestServer::start(&dir.database()).await;
     let session = server.create().await;
@@ -228,37 +230,40 @@ async fn a_late_paper_player_and_a_corrected_game_survive_a_restart() {
     let (mut host, _) = server.device(&session.token).await;
     let (mut screen, _) = server.device(&display.token).await;
     let (mut phone, _) = server.device(&diego.token).await;
-    phone.command(Command::QuickPick { count: 2 }).await;
-    host.command(Command::StartDrawing).await;
-    host.command(Command::DrawBall).await;
-    host.command(Command::Pause).await;
-
-    let carmen = add_player(&mut host, "Carmen").await;
-    host.command(Command::Resume).await;
-    assert_eq!(
-        host.request(Command::RegisterPhysicalCard {
-            player: carmen,
-            layout: paper_layout(1),
+    phone
+        .command(Command::QuickPick {
+            player: None,
+            count: 2,
         })
-        .await,
-        Err(ErrorCode::GameNotPaused)
-    );
-    host.command(Command::Pause).await;
+        .await;
+    let carmen = add_player(&mut host, "Carmen").await;
     host.command(Command::RegisterPhysicalCard {
         player: carmen,
         layout: paper_layout(1),
     })
     .await;
+    for player in [diego.player.unwrap(), carmen] {
+        host.command(Command::SetPaid { player, paid: true }).await;
+    }
+    host.command(Command::StartDrawing).await;
     let pool = screen
         .expect_event(|event| match event {
-            Event::LateCardAdded {
+            Event::DrawingStarted {
                 prize_pool_cents, ..
             } => Some(prize_pool_cents),
             _ => None,
         })
         .await;
     assert_eq!(pool, 300);
-    host.command(Command::Resume).await;
+    host.command(Command::DrawBall).await;
+    assert_eq!(
+        host.request(Command::RegisterPhysicalCard {
+            player: carmen,
+            layout: paper_layout(3),
+        })
+        .await,
+        Err(ErrorCode::SelectionClosed)
+    );
 
     let (_, view) = server.device(&session.token).await;
     let cards = held_cards(view);
@@ -293,13 +298,11 @@ async fn a_late_paper_player_and_a_corrected_game_survive_a_restart() {
             _ => None,
         })
         .await;
-    host.command(Command::Pause).await;
     host.command(Command::Resolve {
         figure: Figure::Line,
         claims: line,
     })
     .await;
-    host.command(Command::Resume).await;
     if winner.card.on_paper {
         host.command(Command::Claim {
             card: winner.card.id,
@@ -322,7 +325,6 @@ async fn a_late_paper_player_and_a_corrected_game_survive_a_restart() {
             })
             .await;
     }
-    host.command(Command::Pause).await;
     let suggested = host
         .expect_event(|event| match event {
             Event::SuggestedWinners {
@@ -338,11 +340,6 @@ async fn a_late_paper_player_and_a_corrected_game_survive_a_restart() {
     })
     .await;
 
-    host.command(Command::RegisterPhysicalCard {
-        player: carmen,
-        layout: paper_layout(3),
-    })
-    .await;
     host.command(Command::CorrectWinners {
         line: vec![],
         bingo: vec![winner.card.id],
@@ -356,10 +353,10 @@ async fn a_late_paper_player_and_a_corrected_game_survive_a_restart() {
             _ => None,
         })
         .await;
-    assert_eq!(corrected.pool_cents, 400);
+    assert_eq!(corrected.pool_cents, 300);
     assert_eq!(corrected.payouts[0].card, winner.card.id);
     assert_eq!(corrected.payouts[0].figure, Figure::Bingo);
-    assert_eq!(corrected.payouts[0].amount_cents, 400);
+    assert_eq!(corrected.payouts[0].amount_cents, 300);
     let (_, before) = server.device(&session.token).await;
     assert_eq!(before.public.game.phase, GamePhase::Finished);
     drop((host, screen, phone));
@@ -370,6 +367,6 @@ async fn a_late_paper_player_and_a_corrected_game_survive_a_restart() {
     assert_eq!(after.public.game, before.public.game);
     assert_eq!(after.public.stats, before.public.stats);
     assert_eq!(after.public.stats.games_played, 1);
-    assert_eq!(after.public.stats.total_pools_cents, 400);
+    assert_eq!(after.public.stats.total_pools_cents, 300);
     server.stop().await;
 }

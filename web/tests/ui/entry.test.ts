@@ -80,17 +80,46 @@ describe('entry screen', () => {
     await user.click(screen.getByRole('radio', { name: m.mode_create() }));
     await user.click(screen.getByRole('button', { name: m.create_button() }));
     await waitFor(() => expect(window.location.hash).toBe('#/host/NEW001'));
-    expect(api.created).toEqual([{ priceCents: 100, linePercentage: 20, bingoPercentage: 70, series: 10 }]);
+    expect(api.created).toEqual([
+      { priceCents: 100, linePercentage: 20, bingoPercentage: 80, series: 17, currency: 'eur', rounding: true },
+    ]);
+  });
+
+  it('creates a session with the Game Master share, currency and without rounding', async () => {
+    const user = userEvent.setup();
+    const { api } = renderApp(ENTRY);
+    await user.click(screen.getByRole('radio', { name: m.mode_create() }));
+    expect(screen.getByText(m.series_hint({ perSeries: 6, cards: 102 }))).toBeInTheDocument();
+    const hostShare = screen.getByLabelText(m.field_host_percentage());
+    await user.clear(hostShare);
+    await user.type(hostShare, '10');
+    expect(screen.getByText(m.bingo_share_hint({ percent: '70 %' }).replace(/\s+/g, ' '))).toBeInTheDocument();
+    const series = screen.getByLabelText(m.field_series());
+    await user.clear(series);
+    await user.type(series, '8');
+    expect(screen.getByText(m.series_hint({ perSeries: 6, cards: 48 }))).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: m.currency_usd() }));
+    const rounding = screen.getByRole('checkbox', { name: m.field_rounding() });
+    expect(rounding).toBeChecked();
+    await user.click(rounding);
+    await user.click(screen.getByRole('button', { name: m.create_button() }));
+    await waitFor(() => expect(window.location.hash).toBe('#/host/NEW001'));
+    expect(api.created).toEqual([
+      { priceCents: 100, linePercentage: 20, bingoPercentage: 70, series: 8, currency: 'usd', rounding: false },
+    ]);
   });
 
   it('refuses prizes above 100 % and invalid prices', async () => {
     const user = userEvent.setup();
     const { api } = renderApp(ENTRY);
     await user.click(screen.getByRole('radio', { name: m.mode_create() }));
-    const bingo = screen.getByLabelText(m.field_bingo_percentage());
-    await user.clear(bingo);
-    await user.type(bingo, '90');
-    expect(screen.getByText(m.distribution_too_high())).toBeInTheDocument();
+    const line = screen.getByLabelText(m.field_line_percentage());
+    await user.clear(line);
+    await user.type(line, '40');
+    const hostShare = screen.getByLabelText(m.field_host_percentage());
+    await user.clear(hostShare);
+    await user.type(hostShare, '70');
+    expect(screen.getByText(m.split_too_high())).toBeInTheDocument();
     const price = screen.getByLabelText(m.field_price());
     await user.clear(price);
     await user.type(price, '1,234');
@@ -103,10 +132,24 @@ describe('entry screen', () => {
     const user = userEvent.setup();
     renderApp(ENTRY, [access({ gameCode: 'OLD111', role: 'display', player: null })]);
     const saved = screen.getByRole('button', {
-      name: m.entry_continue_item({ role: m.role_display(), code: 'OLD111' }),
+      name: m.entry_continue_one({ item: m.entry_continue_item({ role: m.role_display(), code: 'OLD111' }) }),
     });
     await user.click(saved);
     await waitFor(() => expect(window.location.hash).toBe('#/display/OLD111'));
+  });
+
+  it('offers one list to pick among several saved accesses', async () => {
+    const user = userEvent.setup();
+    renderApp(ENTRY, [
+      access({ gameCode: 'OLD111', role: 'display', player: null }),
+      access({ gameCode: 'OLD222', role: 'host', player: null }),
+    ]);
+    await user.selectOptions(
+      screen.getByLabelText(m.entry_continue_title()),
+      m.entry_continue_item({ role: m.role_host(), code: 'OLD222' }),
+    );
+    await user.click(screen.getByRole('button', { name: m.entry_continue_title() }));
+    await waitFor(() => expect(window.location.hash).toBe('#/host/OLD222'));
   });
 
   it('tells the user when a saved access stopped working', () => {

@@ -2,20 +2,19 @@ import { ballLayers } from './ball-art';
 import { digitRuns, digitsWidth, GLYPH_HEIGHT } from './pixel-digits';
 import { PixelRaster, type PixelLayer } from './pixel-raster';
 
-export const CELL = 17;
+export const CELL = 23;
 export const PITCH = CELL + 1;
-export const COLUMNS = 10;
-export const ROWS = 9;
+export const BULB_PHASES = 3;
+const BULB_STEP = 8;
+const TOTAL_NUMBERS = 90;
 const FRAME = 8;
 const HEADER = 18;
 const PADDING = 2;
-const GRID_WIDTH = COLUMNS * PITCH + 1;
-const GRID_HEIGHT = ROWS * PITCH + 1;
 
-export const BOARD_WIDTH = FRAME + PADDING + GRID_WIDTH + PADDING + FRAME;
-export const BOARD_HEIGHT = FRAME + HEADER + GRID_HEIGHT + PADDING + FRAME;
-export const GRID_ORIGIN = { x: FRAME + PADDING + 1, y: FRAME + HEADER + 1 } as const;
-export const BULB_PHASES = 3;
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
 
 const LETTERS: Readonly<Record<string, readonly string[]>> = {
   B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
@@ -31,6 +30,12 @@ export interface Bulb {
   readonly phase: number;
 }
 
+export interface BoardArt extends Size {
+  readonly cabinet: PixelLayer[];
+  readonly bulbs: Bulb[];
+  readonly cells: readonly BoardCell[];
+}
+
 export interface BoardCell {
   readonly number: number;
   readonly x: number;
@@ -39,25 +44,25 @@ export interface BoardCell {
   readonly outline: string;
 }
 
-function paintCabinet(raster: PixelRaster): void {
-  raster.rect(0, 0, BOARD_WIDTH, BOARD_HEIGHT, 'outline');
-  raster.rect(1, 1, BOARD_WIDTH - 2, BOARD_HEIGHT - 2, 'cabinet');
-  raster.rect(1, 1, BOARD_WIDTH - 2, 1, 'cabinetLight');
-  raster.rect(1, 1, 1, BOARD_HEIGHT - 2, 'cabinetLight');
-  raster.rect(1, BOARD_HEIGHT - 2, BOARD_WIDTH - 2, 1, 'cabinetShade');
-  raster.rect(BOARD_WIDTH - 2, 1, 1, BOARD_HEIGHT - 2, 'cabinetShade');
-  raster.rect(FRAME - 1, FRAME - 1, BOARD_WIDTH - 2 * FRAME + 2, BOARD_HEIGHT - 2 * FRAME + 2, 'trimShade');
-  raster.rect(FRAME - 1, FRAME - 1, BOARD_WIDTH - 2 * FRAME + 1, 1, 'trim');
-  raster.rect(FRAME - 1, FRAME - 1, 1, BOARD_HEIGHT - 2 * FRAME + 1, 'trim');
-  raster.rect(FRAME, FRAME, BOARD_WIDTH - 2 * FRAME, HEADER - 1, 'sign');
-  raster.rect(FRAME, FRAME + HEADER - 1, BOARD_WIDTH - 2 * FRAME, 1, 'trim');
-  raster.rect(FRAME, FRAME + HEADER, BOARD_WIDTH - 2 * FRAME, BOARD_HEIGHT - 2 * FRAME - HEADER, 'panel');
+function paintCabinet(raster: PixelRaster, { width, height }: Size): void {
+  raster.rect(0, 0, width, height, 'outline');
+  raster.rect(1, 1, width - 2, height - 2, 'cabinet');
+  raster.rect(1, 1, width - 2, 1, 'cabinetLight');
+  raster.rect(1, 1, 1, height - 2, 'cabinetLight');
+  raster.rect(1, height - 2, width - 2, 1, 'cabinetShade');
+  raster.rect(width - 2, 1, 1, height - 2, 'cabinetShade');
+  raster.rect(FRAME - 1, FRAME - 1, width - 2 * FRAME + 2, height - 2 * FRAME + 2, 'trimShade');
+  raster.rect(FRAME - 1, FRAME - 1, width - 2 * FRAME + 1, 1, 'trim');
+  raster.rect(FRAME - 1, FRAME - 1, 1, height - 2 * FRAME + 1, 'trim');
+  raster.rect(FRAME, FRAME, width - 2 * FRAME, HEADER - 1, 'sign');
+  raster.rect(FRAME, FRAME + HEADER - 1, width - 2 * FRAME, 1, 'trim');
+  raster.rect(FRAME, FRAME + HEADER, width - 2 * FRAME, height - 2 * FRAME - HEADER, 'panel');
 }
 
-function paintTitle(raster: PixelRaster): void {
+function paintTitle(raster: PixelRaster, board: Size): void {
   const scale = 2;
   const width = (5 * 5 + 4) * scale;
-  const left = Math.floor((BOARD_WIDTH - width) / 2);
+  const left = Math.floor((board.width - width) / 2);
   const top = FRAME + 2;
   [...'BINGO'].forEach((letter, index) => {
     LETTERS[letter]!.forEach((row, y) => {
@@ -107,25 +112,29 @@ function halo(): PixelLayer[] {
   return raster.layers();
 }
 
-function bulbs(): Bulb[] {
+function bulbs({ width, height }: Size): Bulb[] {
   const result: Bulb[] = [];
   const inset = FRAME / 2 - 1;
-  const right = BOARD_WIDTH - inset - 3;
-  const bottom = BOARD_HEIGHT - inset - 3;
-  const step = 8;
+  const right = width - inset - 3;
+  const bottom = height - inset - 3;
   const push = (x: number, y: number) => result.push({ x, y, phase: result.length % BULB_PHASES });
-  for (let x = inset; x < right; x += step) push(x, inset);
-  for (let y = inset; y < bottom; y += step) push(right, y);
-  for (let x = right; x > inset; x -= step) push(x, bottom);
-  for (let y = bottom; y > inset; y -= step) push(inset, y);
+  const side = (from: [number, number], to: [number, number]) => {
+    const length = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
+    const count = Math.max(1, Math.round(length / BULB_STEP));
+    for (let index = 0; index < count; index += 1) {
+      push(
+        Math.round(from[0] + ((to[0] - from[0]) * index) / count),
+        Math.round(from[1] + ((to[1] - from[1]) * index) / count),
+      );
+    }
+  };
+  side([inset, inset], [right, inset]);
+  side([right, inset], [right, bottom]);
+  side([right, bottom], [inset, bottom]);
+  side([inset, bottom], [inset, inset]);
   return result;
 }
 
-function layer(paint: (raster: PixelRaster) => void): PixelLayer[] {
-  const raster = new PixelRaster(BOARD_WIDTH, BOARD_HEIGHT);
-  paint(raster);
-  return raster.layers();
-}
 
 function digitCells(number: number): Set<string> {
   const text = String(number);
@@ -161,22 +170,57 @@ function outlineOf(cells: Set<string>): Set<string> {
   return outline;
 }
 
-export const BOARD_CABINET = layer((raster) => {
-  paintCabinet(raster);
-  paintTitle(raster);
-});
-
-export const BOARD_BULBS = bulbs();
 export const SOCKET = socket();
 export const LIT_BALL = ballLayers(CELL, 0, 1);
 export const HALO = halo();
 
-export const BOARD_CELLS: readonly BoardCell[] = Array.from({ length: COLUMNS * ROWS }, (_, index) => ({
-  number: index + 1,
-  x: GRID_ORIGIN.x + (index % COLUMNS) * PITCH,
-  y: GRID_ORIGIN.y + Math.floor(index / COLUMNS) * PITCH,
-  ...numberPaths(index + 1),
-}));
+const arts = new Map<number, BoardArt>();
+
+export function boardArt(columns: number): BoardArt {
+  let art = arts.get(columns);
+  if (!art) {
+    art = drawBoard(columns);
+    arts.set(columns, art);
+  }
+  return art;
+}
+
+const BOARD_COLUMN_CHOICES = [9, 10, 15, 18] as const;
+
+function boardSize(columns: number): { width: number; height: number } {
+  const rows = Math.ceil(TOTAL_NUMBERS / columns);
+  return {
+    width: FRAME + PADDING + columns * PITCH + 1 + PADDING + FRAME,
+    height: FRAME + HEADER + rows * PITCH + 1 + PADDING + FRAME,
+  };
+}
+
+export function bestBoardColumns(space: { width: number; height: number }): number {
+  const scaleOf = (columns: number) => {
+    const size = boardSize(columns);
+    return Math.min(space.width / size.width, space.height / size.height);
+  };
+  return BOARD_COLUMN_CHOICES.reduce((best, columns) => (scaleOf(columns) > scaleOf(best) ? columns : best));
+}
+
+function drawBoard(columns: number): BoardArt {
+  const size = boardSize(columns);
+  const origin = { x: FRAME + PADDING + 1, y: FRAME + HEADER + 1 };
+  const raster = new PixelRaster(size.width, size.height);
+  paintCabinet(raster, size);
+  paintTitle(raster, size);
+  return {
+    ...size,
+    cabinet: raster.layers(),
+    bulbs: bulbs(size),
+    cells: Array.from({ length: TOTAL_NUMBERS }, (_, index) => ({
+      number: index + 1,
+      x: origin.x + (index % columns) * PITCH,
+      y: origin.y + Math.floor(index / columns) * PITCH,
+      ...numberPaths(index + 1),
+    })),
+  };
+}
 
 function numberPaths(number: number): { digits: string; outline: string } {
   const cells = digitCells(number);

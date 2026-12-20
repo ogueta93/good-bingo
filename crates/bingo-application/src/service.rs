@@ -17,7 +17,7 @@ use crate::notices::Notice;
 use crate::ports::{CodeGenerator, Timestamp};
 use crate::probability::{ProbabilityJob, ProbabilityResult};
 use crate::random::{RecordingRandom, ReplayRandom};
-use crate::views::domain_figure;
+use crate::views::{domain_card_style, domain_currency, domain_figure};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExpiryPolicy {
@@ -84,6 +84,8 @@ impl SessionService {
             line_percentage: request.line_percentage,
             bingo_percentage: request.bingo_percentage,
             series: request.series,
+            currency: request.currency,
+            rounding: request.rounding,
             game_code,
             host_code,
             host_token: host_token.hash(),
@@ -226,7 +228,10 @@ impl SessionService {
         random: &mut R,
         now: Timestamp,
     ) -> Result<Option<Applied<()>>, AppError> {
-        if !self.auto_draw.is_due(now) || self.session.game_phase() != GamePhase::Drawing {
+        if !self.auto_draw.is_due(now)
+            || self.session.game_phase() != GamePhase::Drawing
+            || self.session.has_pending_claims()
+        {
             return Ok(None);
         }
         self.commit(RecordedCommand::AutoDrawTick, random, now)
@@ -298,24 +303,25 @@ impl SessionService {
     }
 
     pub fn probability_job(&self) -> Option<ProbabilityJob> {
-        matches!(
-            self.session.game_phase(),
-            GamePhase::Drawing | GamePhase::Paused
-        )
-        .then(|| ProbabilityJob::new(self.session.clone()))
+        self.in_play()
+            .then(|| ProbabilityJob::new(self.session.clone()))
     }
 
     pub fn accept_probabilities(&mut self, result: ProbabilityResult) -> bool {
-        let current = result.game == self.session.game_number().value()
-            && result.after_ball == self.session.drum().position().value()
-            && matches!(
-                self.session.game_phase(),
-                GamePhase::Drawing | GamePhase::Paused
-            );
+        let current = self.in_play()
+            && result.game == self.session.game_number().value()
+            && result.after_ball == self.session.drum().position().value();
         if current {
             self.probabilities = Some(result.view);
         }
         current
+    }
+
+    fn in_play(&self) -> bool {
+        matches!(
+            self.session.game_phase(),
+            GamePhase::Drawing | GamePhase::Paused
+        )
     }
 
     pub(crate) fn is_player_connected(&self, player: PlayerId) -> bool {
@@ -355,6 +361,8 @@ impl SessionService {
             line_percentage,
             bingo_percentage,
             series,
+            currency,
+            rounding,
             game_code,
             host_code,
             host_token,
@@ -368,7 +376,9 @@ impl SessionService {
             Money::from_cents(u64::from(*price_cents)),
             *line_percentage,
             *bingo_percentage,
-        )?;
+        )?
+        .with_currency(domain_currency(*currency))
+        .with_rounding(*rounding);
         let session = Session::create(config, *series, random)?.value;
         Ok(Self {
             game_code: game_code.clone(),
@@ -426,10 +436,7 @@ impl SessionService {
         if self.session.is_closed() && self.closed_at.is_none() {
             self.closed_at = Some(now);
         }
-        if !matches!(
-            self.session.game_phase(),
-            GamePhase::Drawing | GamePhase::Paused
-        ) {
+        if !self.in_play() {
             self.probabilities = None;
         }
         self.refresh_auto_draw(auto_draw_before, &mut effect, now);
@@ -538,14 +545,23 @@ impl SessionService {
                     price_cents,
                     line_percentage,
                     bingo_percentage,
+                    currency,
+                    rounding,
                 },
             ) => {
                 let config = SessionConfig::new(
                     Money::from_cents(u64::from(*price_cents)),
                     *line_percentage,
                     *bingo_percentage,
-                )?;
+                )?
+                .with_currency(domain_currency(*currency))
+                .with_rounding(*rounding);
                 self.session.change_configuration(config)?.events
+            }
+            (Role::Host, Command::SetExtraPot { amount_cents }) => {
+                self.session
+                    .set_extra_pot(Money::from_cents(u64::from(*amount_cents)))?
+                    .events
             }
             (Role::Host, Command::AddSeries { count }) => {
                 self.session.add_series(*count, random)?.events
@@ -568,21 +584,39 @@ impl SessionService {
                 let player = target(role, *player)?;
                 self.session.rename(player, nickname)?.events
             }
+            (_, Command::SetCardStyle { player, style }) => {
+                let player = target(role, *player)?;
+                self.session
+                    .set_card_style(player, domain_card_style(*style))?
+                    .events
+            }
             (_, Command::SetResting { player, resting }) => {
                 let player = target(role, *player)?;
                 self.session.set_resting(player, *resting)?.events
             }
             (_, Command::RemovePlayer { player }) => {
                 let player = target(role, *player)?;
+                let nickname = self
+                    .session
+                    .player(player)
+                    .map(|known| known.name.as_str().to_owned());
                 let events = self.session.leave(player)?.events;
                 let mut effect = self.effect_of(&events);
                 effect.revoked = self.revoke_player(player);
+                if let (Role::Host, Some(nickname)) = (role, nickname) {
+                    effect
+                        .notices
+                        .push(Notice::all(Event::PlayerExpelled { nickname }));
+                }
                 return Ok(effect);
             }
             (Role::Host, Command::ReleaseRestingCards { player }) => {
                 self.session
                     .release_resting_cards(PlayerId::new(*player))?
                     .events
+            }
+            (Role::Host, Command::SetPaid { player, paid }) => {
+                self.session.set_paid(PlayerId::new(*player), *paid)?.events
             }
             (Role::Host, Command::CorrectWinners { line, bingo }) => {
                 let line: Vec<CardId> = line.iter().map(|card| CardId::new(*card)).collect();
@@ -599,9 +633,18 @@ impl SessionService {
                     return Err(SessionError::InvalidSessionState.into());
                 }
                 self.auto_draw.set(*interval_seconds)?;
-                Vec::new()
+                if !self.auto_draw.is_on() && self.session.game_phase() == GamePhase::Paused {
+                    self.session.resume()?.events
+                } else {
+                    Vec::new()
+                }
             }
-            (Role::Host, Command::Pause) => self.session.pause()?.events,
+            (Role::Host, Command::Pause) => {
+                if !self.auto_draw.is_on() {
+                    return Err(SessionError::InvalidSessionState.into());
+                }
+                self.session.pause()?.events
+            }
             (Role::Host, Command::Resume) => self.session.resume()?.events,
             (Role::Host, Command::Claim { card, figure }) => {
                 self.session
@@ -622,10 +665,22 @@ impl SessionService {
             (Role::Player(player), Command::ReserveCard { card }) => {
                 self.session.reserve(player, CardId::new(*card))?.events
             }
-            (Role::Player(player), Command::QuickPick { count }) => {
+            (_, Command::QuickPick { player, count }) => {
+                let player = match (role, player) {
+                    (Role::Player(me), None) => me,
+                    (_, Some(player)) => target(role, *player)?,
+                    (_, None) => return Err(AppError::Forbidden),
+                };
                 self.session
                     .quick_pick(player, *count as usize, random)?
                     .events
+            }
+            (Role::Host, Command::ReleaseCard { card }) => {
+                let card = CardId::new(*card);
+                let CardState::Held(holder) = self.session.card_state(card)? else {
+                    return Err(SessionError::CardNotOwned(card).into());
+                };
+                self.session.release(holder, card)?.events
             }
             (Role::Player(player), Command::ReleaseCard { card }) => {
                 self.session.release(player, CardId::new(*card))?.events
@@ -647,7 +702,11 @@ impl SessionService {
             }
             _ => return Err(AppError::Forbidden),
         };
-        Ok(self.effect_of(&events))
+        let mut effect = self.effect_of(&events);
+        if role == Role::Host {
+            effect.notices.extend(self.host_change_notices(&events));
+        }
+        Ok(effect)
     }
 
     fn claim_pauses_auto_draw(&self) -> bool {
@@ -662,6 +721,7 @@ impl SessionService {
         let available_after: BTreeSet<CardId> =
             self.session.available_cards().into_iter().collect();
         let mut effect = self.effect_of(&events);
+        effect.notices.extend(self.host_change_notices(&events));
         let withdrawn: Vec<u32> = available_before
             .difference(&available_after)
             .map(|card| card.value())
@@ -700,7 +760,7 @@ impl SessionService {
             ball_drawn,
             now,
         );
-        if self.auto_draw != before {
+        if self.auto_draw.view() != before.view() {
             effect.notices.push(Notice::all(Event::AutoDrawChanged {
                 auto_draw: self.auto_draw.view(),
             }));

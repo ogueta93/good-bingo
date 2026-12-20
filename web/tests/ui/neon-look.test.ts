@@ -13,7 +13,8 @@ import PayoutPanel from '../../src/ui/components/PayoutPanel.svelte';
 import PixelIcon from '../../src/ui/components/PixelIcon.svelte';
 import PixelNumber from '../../src/ui/components/PixelNumber.svelte';
 import StatusBadge from '../../src/ui/components/StatusBadge.svelte';
-import { ICON_SIZE, ICON_TONES, iconLayers, type IconName } from '../../src/ui/components/pixel-icons';
+import { detailedIconLayers, detailedIconSize } from '../../src/ui/components/detailed-icons';
+import { ICON_SIZE, ICON_TONES, iconLayers, isDetailedIcon, type IconName } from '../../src/ui/components/pixel-icons';
 import { digitsWidth, hasGlyphs } from '../../src/ui/components/pixel-digits';
 import { layoutOf, PAPER_ROWS } from '../support/host-view';
 import { text } from '../support/snippets';
@@ -64,7 +65,7 @@ describe('arcade buttons', () => {
   });
 
   it('carry a hidden pixel icon in their tone', () => {
-    const { container } = render(Button, { variant: 'info', icon: 'card', children: text('Pick') });
+    const { container } = render(Button, { variant: 'info', icon: 'ticket', children: text('Pick') });
     const icon = container.querySelector('svg.pixel-icon')!;
     expect(icon).toHaveAttribute('aria-hidden', 'true');
     expect(icon).toHaveClass('tone-cyan');
@@ -73,13 +74,21 @@ describe('arcade buttons', () => {
 
 describe('pixel icons', () => {
   it.each(ICONS)('draws the %s icon inside its grid', (name) => {
-    const layers = iconLayers(name);
-    expect(layers.length).toBeGreaterThan(1);
+    const layers = isDetailedIcon(name) ? detailedIconLayers(name) : iconLayers(name);
+    const size = isDetailedIcon(name) ? detailedIconSize(name) : ICON_SIZE;
+    expect(layers.length).toBeGreaterThan(0);
     for (const { path } of layers) {
       for (const [, x, y] of path.matchAll(/M(\d+) (\d+)/g)) {
-        expect(Number(x)).toBeLessThan(ICON_SIZE);
-        expect(Number(y)).toBeLessThan(ICON_SIZE);
+        expect(Number(x)).toBeLessThan(size);
+        expect(Number(y)).toBeLessThan(size);
       }
+    }
+  });
+
+  it('draws cards, prizes, resting and settings at the detailed resolution', () => {
+    for (const name of ['ticket', 'winner', 'rest', 'settings'] as const) {
+      expect(isDetailedIcon(name)).toBe(true);
+      expect(detailedIconSize(name)).toBeGreaterThan(ICON_SIZE);
     }
   });
 
@@ -110,10 +119,15 @@ describe('pixel digits for amounts', () => {
     expect(digitsWidth('1,0')).toBeLessThan(digitsWidth('100'));
   });
 
+  it('draw the dollar and pound signs too', () => {
+    expect(hasGlyphs('$5')).toBe(true);
+    expect(hasGlyphs('£5')).toBe(true);
+  });
+
   it('fall back to the pixel font for characters without a glyph', () => {
-    const { container } = render(PixelNumber, { value: '£5' });
+    const { container } = render(PixelNumber, { value: '¥5' });
     expect(container.querySelector('svg')).toBeNull();
-    expect(container.querySelector('.pixel-fallback')).toHaveTextContent('£5');
+    expect(container.querySelector('.pixel-fallback')).toHaveTextContent('¥5');
   });
 
   it('show counter values in pixel digits that stay readable', () => {
@@ -129,7 +143,7 @@ describe('own pieces on each screen', () => {
     const { container } = render(PayoutPanel, {
       title: 'Prizes of game 1',
       sign: 'Prizes',
-      rows: [{ label: 'Line', amount: '3,00 €', icon: 'winner', highlight: true }],
+      sections: [{ rows: [{ label: 'Line', amount: '3,00 €', icon: 'winner', highlight: true }] }],
     });
     expect(screen.getByRole('heading', { name: 'Prizes of game 1' })).toBeInTheDocument();
     expect(container.querySelector('.payout .marquee')).toHaveAttribute('aria-hidden', 'true');
@@ -165,7 +179,7 @@ describe('same look in every build', () => {
 
   it('uses no image elements for its pieces', () => {
     const { container } = render(HudCounter, { label: 'Balls', value: '12/90', icon: 'ball' });
-    render(PayoutPanel, { title: 'Prizes', sign: 'Prizes', rows: [{ label: 'Pool', amount: '5,00 €', icon: 'coin' }] });
+    render(PayoutPanel, { title: 'Prizes', sign: 'Prizes', sections: [{ rows: [{ label: 'Pool', amount: '5,00 €', icon: 'coin' }] }] });
     expect(container.ownerDocument.querySelector('img')).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::errors::SessionError;
+use crate::number_set::NumberSet;
 use crate::values::{CardId, DrawPosition, PlayerId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -39,6 +40,7 @@ pub struct Claim {
     pub position: DrawPosition,
     pub correct: bool,
     pub status: ClaimStatus,
+    pub marks: NumberSet,
 }
 
 impl Claim {
@@ -83,6 +85,7 @@ impl ClaimBook {
         figure: Figure,
         position: DrawPosition,
         correct: bool,
+        marks: NumberSet,
     ) -> Result<Claim, SessionError> {
         self.ensure_claimable(figure)?;
         let claim = Claim {
@@ -93,6 +96,7 @@ impl ClaimBook {
             position,
             correct,
             status: ClaimStatus::Pending,
+            marks,
         };
         self.claims.push(claim.clone());
         Ok(claim)
@@ -180,6 +184,21 @@ impl ClaimBook {
                 }
             }
         }
+    }
+
+    pub fn has_pending(&self) -> bool {
+        self.claims.iter().any(Claim::is_pending)
+    }
+
+    pub fn ensure_not_under_review(&self, card: CardId) -> Result<(), SessionError> {
+        if self
+            .claims
+            .iter()
+            .any(|claim| claim.card == card && claim.is_pending())
+        {
+            return Err(SessionError::CardUnderReview(card));
+        }
+        Ok(())
     }
 
     fn pending(&self, figure: Figure) -> impl Iterator<Item = &Claim> {

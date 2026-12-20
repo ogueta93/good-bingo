@@ -2,7 +2,7 @@ mod support;
 
 use bingo_application::{AppError, Applied, Audience};
 use bingo_domain::{Figure as DomainFigure, GamePhase, SessionError};
-use bingo_protocol::{AutoDrawView, Command, Event, Figure};
+use bingo_protocol::{AutoDrawView, BALL_SHOWN_MS, Command, ErrorCode, Event, Figure};
 use support::*;
 
 fn drawing_table() -> Table {
@@ -11,7 +11,7 @@ fn drawing_table() -> Table {
     let (_, alejandro) = table.player("Alejandro");
     table.quick_pick(diego, 2);
     table.quick_pick(alejandro, 2);
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     table
 }
 
@@ -26,15 +26,40 @@ fn next_draw_at(table: &Table) -> Option<u64> {
     table.service.next_auto_draw_at().map(|at| at.millis())
 }
 
+fn shown_plus(table: &Table, seconds: u32) -> Option<u64> {
+    Some(
+        table
+            .now
+            .plus_millis(BALL_SHOWN_MS)
+            .plus_seconds(seconds)
+            .millis(),
+    )
+}
+
 #[test]
 fn a_manual_draw_restarts_the_countdown() {
     let mut table = drawing_table();
     auto(&mut table, Some(5)).unwrap();
     table.advance(3);
     table.host(Command::DrawBall);
+    assert_eq!(next_draw_at(&table), shown_plus(&table, 5));
+}
+
+#[test]
+fn auto_draw_turned_on_after_a_manual_ball_waits_for_it_to_be_shown() {
+    let mut table = drawing_table();
+    table.host(Command::DrawBall);
+    table.advance_millis(500);
+    auto(&mut table, Some(5)).unwrap();
     assert_eq!(
         next_draw_at(&table),
-        Some(table.now.plus_seconds(5).millis())
+        Some(
+            table
+                .now
+                .plus_millis(BALL_SHOWN_MS - 500)
+                .plus_seconds(5)
+                .millis()
+        )
     );
 }
 
@@ -54,6 +79,7 @@ fn balls_are_drawn_each_time_the_interval_elapses() {
                 .any(|event| matches!(event, Event::BallDrawn { .. }))
         );
         assert_eq!(table.drawn(), expected);
+        table.advance_millis(BALL_SHOWN_MS);
         table.advance(4);
         assert!(table.tick().is_none());
     }
@@ -134,6 +160,7 @@ fn auto_draw_switches_off_when_the_drum_is_empty() {
     let mut table = drawing_table();
     auto(&mut table, Some(3)).unwrap();
     while !table.service.session().drum().is_empty() {
+        table.advance_millis(BALL_SHOWN_MS);
         table.advance(3);
         table.tick().expect("due draw");
     }
@@ -165,7 +192,7 @@ fn auto_draw_is_off_when_the_game_finishes_and_in_the_next_game() {
         auto(&mut table, Some(5)),
         Err(AppError::Domain(SessionError::InvalidSessionState))
     );
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     assert_eq!(
         table.view(&table.host).public.auto_draw.interval_seconds,
         None
@@ -248,12 +275,52 @@ fn a_claim_during_auto_draw_pauses_the_game() {
 }
 
 #[test]
-fn a_claim_during_manual_drawing_does_not_pause() {
+fn a_claim_during_manual_drawing_does_not_pause_but_stops_the_draw() {
     let mut table = drawing_table();
     let applied = claim_line(&mut table);
     assert!(!events(&applied).contains(&Event::GamePaused));
     assert_eq!(phase(&table), GamePhase::Drawing);
-    table.host(Command::DrawBall);
+    let host = table.host.clone();
+    let error = table.run(&host, Command::DrawBall).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::ClaimsPending);
+}
+
+#[test]
+fn pausing_with_manual_drawing_is_rejected() {
+    let mut table = drawing_table();
+    let host = table.host.clone();
+    assert_eq!(
+        table.run(&host, Command::Pause).unwrap_err(),
+        AppError::Domain(SessionError::InvalidSessionState)
+    );
+    assert_eq!(phase(&table), GamePhase::Drawing);
+}
+
+#[test]
+fn switching_auto_draw_off_while_paused_resumes_the_game() {
+    let mut table = drawing_table();
+    auto(&mut table, Some(5)).unwrap();
+    claim_line(&mut table);
+    assert_eq!(phase(&table), GamePhase::Paused);
+    let host = table.host.clone();
+
+    let applied = table
+        .run(
+            &host,
+            Command::SetAutoDraw {
+                interval_seconds: None,
+            },
+        )
+        .unwrap();
+
+    let announced = events(&applied);
+    assert!(announced.contains(&Event::GameResumed));
+    assert!(
+        announced
+            .iter()
+            .any(|event| matches!(event, Event::AutoDrawChanged { .. }))
+    );
+    assert_eq!(phase(&table), GamePhase::Drawing);
 }
 
 #[test]
@@ -292,10 +359,21 @@ fn a_second_claim_at_the_same_ball_keeps_the_game_paused() {
 fn resuming_after_a_claim_restarts_the_full_interval() {
     let mut table = drawing_table();
     auto(&mut table, Some(5)).unwrap();
-    claim_line(&mut table);
+    let applied = claim_line(&mut table);
+    let claim = events(&applied)
+        .into_iter()
+        .find_map(|event| match event {
+            Event::ClaimSubmitted { claim } => Some(claim.id),
+            _ => None,
+        })
+        .unwrap();
     table.host(Command::Resume);
-    assert_eq!(
-        next_draw_at(&table),
-        Some(table.now.plus_seconds(5).millis())
-    );
+    assert_eq!(next_draw_at(&table), shown_plus(&table, 5));
+
+    table.advance(30);
+    assert!(table.tick().is_none(), "no ball while the claim waits");
+    let drawn = table.drawn();
+    table.host(Command::RejectClaim { claim });
+    assert!(table.tick().is_some());
+    assert_eq!(table.drawn(), drawn + 1);
 }

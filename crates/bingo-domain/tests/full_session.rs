@@ -49,7 +49,7 @@ fn a_session_of_several_games() {
             assert_eq!(again, paper_card);
         }
 
-        let pool = session.start_drawing().unwrap().value;
+        let pool = start_drawing(&mut session);
         pools += pool;
         for _ in 0..10 {
             session.draw(&mut random).unwrap();

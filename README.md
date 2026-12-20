@@ -103,7 +103,7 @@ Variables can be set in the environment or in `web/.env.local`.
 
 Creating a game or joining as host opens the host controller, with four sections:
 
-- **Game:** settings and series before drawing, drawing, pausing, auto-draw, claim arbitration, progress and probabilities, next game and closing the session. A claim made while auto-draw is on pauses the game.
+- **Game:** settings and series before drawing, drawing, pausing, auto-draw, claim arbitration, live standings with each player's chance of winning, next game and closing the session. A claim made while auto-draw is on pauses the game.
 - **Players:** adding players without a phone, renaming, resting, removing, link codes to play from a phone, and paper cards typed row by row.
 - **Results:** the settlement of the finished game, winner corrections and the session totals.
 - **Access:** QR codes to invite players and the display, and the private host code to add another host controller.

@@ -48,6 +48,14 @@ impl fmt::Display for BallNumber {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Currency {
+    #[default]
+    Euro,
+    Dollar,
+    Pound,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Money(u64);
 
@@ -72,6 +80,10 @@ impl Money {
 
     pub fn percentage(self, percentage: Percentage) -> Money {
         Money(self.0 * u64::from(percentage.value()) / 100)
+    }
+
+    pub fn round_down_to(self, step: u64) -> Money {
+        Money(self.0 - self.0 % step)
     }
 
     pub fn split(self, parts: u64) -> (Money, Money) {
