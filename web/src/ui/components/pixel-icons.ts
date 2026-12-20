@@ -1,9 +1,10 @@
 import type { NeonTone } from './NeonFrame.svelte';
+import type { DetailedIconName } from './detailed-icons';
 import { PixelRaster, type PixelLayer } from './pixel-raster';
 
 export const ICON_SIZE = 12;
 
-export type IconName = 'coin' | 'bag' | 'ticket' | 'winner' | 'ball' | 'card' | 'board' | 'scratch' | 'mark' | 'star';
+export type IconName = 'coin' | 'bag' | 'ticket' | 'winner' | 'ball' | 'board' | 'scratch' | 'mark' | 'star' | 'rest' | 'exit' | 'person' | 'back' | 'next' | 'filter' | 'sort' | 'check' | 'cross' | 'minus' | 'plus' | 'pause' | 'speaker' | 'muted' | 'settings' | 'line';
 
 type Paint = (x: number, y: number) => string;
 type Mask = (x: number, y: number) => boolean;
@@ -37,6 +38,18 @@ function star(cx: number, cy: number, outer: number, inner: number): Mask {
   };
 }
 
+function segment(x0: number, y0: number, x1: number, y1: number, width: number): Mask {
+  return (x, y) => {
+    const length = (x1 - x0) ** 2 + (y1 - y0) ** 2;
+    const along = Math.max(0, Math.min(1, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / length));
+    return Math.hypot(x - (x0 + along * (x1 - x0)), y - (y0 + along * (y1 - y0))) <= width;
+  };
+}
+
+function arrowLeft(x: number, y: number): boolean {
+  return (x >= 1 && x <= 5 && Math.abs(y - CENTER) <= x - 0.5) || box(5, 4, 10, 7)(x, y);
+}
+
 function lit(base: string, x: number, y: number): string {
   const slope = x - CENTER + (y - CENTER);
   if (slope < -5) return 'l';
@@ -62,43 +75,7 @@ function shape(raster: PixelRaster, mask: Mask, paint: Paint, outline = true): v
   edges.forEach(([x, y]) => raster.set(x, y, 'o'));
 }
 
-const DRAW: Record<IconName, (raster: PixelRaster) => void> = {
-  coin(raster) {
-    shape(raster, disc(CENTER, CENTER, 5.6), (x, y) => {
-      const ring = Math.hypot(x - CENTER, y - CENTER);
-      return ring > 3 && ring < 3.9 ? 'f' : lit('t', x, y);
-    });
-    raster.pattern(4, 3, ['.ff.', 'f...', 'fff.', 'f...', '.ff.'], { f: 'd' });
-  },
-  bag(raster) {
-    shape(raster, (x, y) => disc(CENTER, 7.4, 4.5)(x, y) || box(4, 1, 7, 4)(x, y), (x, y) => lit('t', x, y));
-    raster.rect(4, 3, 4, 1, 'd');
-    raster.pattern(4, 6, ['.dd.', 'd...', 'ddd.', 'd...', '.dd.'], { d: 'd' });
-  },
-  ticket(raster) {
-    shape(raster, (x, y) => box(0, 2, 11, 9)(x, y) && !disc(-0.5, 5.5, 1.6)(x, y) && !disc(11.5, 5.5, 1.6)(x, y), (x, y) => lit('t', x, y));
-    for (let y = 3; y <= 8; y += 2) raster.set(8, y, 'd');
-    raster.rect(2, 4, 4, 1, 'l');
-    raster.rect(2, 7, 3, 1, 'l');
-  },
-  winner(raster) {
-    DRAW.ticket(raster);
-    raster.rect(2, 4, 4, 1, 't');
-    raster.rect(2, 7, 3, 1, 't');
-    raster.pattern(1, 3, ['..w..', '.www.', 'wwwww', '.www.', '.w.w.'], { w: 'w' });
-  },
-  ball(raster) {
-    shape(raster, disc(CENTER, CENTER, 5.6), (x, y) => lit('f', x, y));
-    shape(raster, disc(CENTER, CENTER, 2.4), () => 'w', false);
-  },
-  card(raster) {
-    shape(raster, box(0, 1, 11, 10), (x, y) => (y <= 3 ? 't' : 'w'));
-    for (const cx of [2, 5, 8]) {
-      for (const cy of [5, 8]) {
-        if ((cx + cy) % 2 === 1) raster.rect(cx, cy, 2, 1, 'f');
-      }
-    }
-  },
+const DRAW: Record<Exclude<IconName, DetailedIconName>, (raster: PixelRaster) => void> = {
   board(raster) {
     shape(raster, box(0, 1, 11, 10), () => 'd');
     for (let y = 3; y <= 8; y += 2) {
@@ -128,6 +105,65 @@ const DRAW: Record<IconName, (raster: PixelRaster) => void> = {
   star(raster) {
     shape(raster, star(CENTER, 6.2, 6.4, 2.7), (x, y) => lit('t', x, y));
   },
+  exit(raster) {
+    shape(raster, box(0, 0, 6, 11), () => 'd');
+    raster.rect(1, 1, 5, 10, 't');
+    raster.set(4, 6, 'w');
+    raster.rect(6, 5, 4, 2, 'w');
+    raster.pattern(9, 3, ['w..', 'ww.', 'www', 'www', 'ww.', 'w..'], { w: 'w' });
+  },
+  person(raster) {
+    shape(raster, disc(CENTER, 3, 2.6), (x, y) => lit('t', x, y));
+    shape(raster, (x, y) => y >= 7 && disc(CENTER, 12, 5.4)(x, y), (x, y) => lit('t', x, y));
+  },
+  back(raster) {
+    shape(raster, arrowLeft, (x, y) => lit('t', x, y));
+  },
+  next(raster) {
+    shape(raster, (x, y) => arrowLeft(ICON_SIZE - 1 - x, y), (x, y) => lit('t', x, y));
+  },
+  filter(raster) {
+    shape(
+      raster,
+      (x, y) => (y >= 1 && y <= 5 && Math.abs(x - CENTER) <= 6.5 - y) || box(4, 5, 7, 10)(x, y),
+      (x, y) => lit('t', x, y),
+    );
+  },
+  sort(raster) {
+    shape(
+      raster,
+      (x, y) =>
+        box(0, 1, 3, 2)(x, y) ||
+        box(0, 5, 5, 6)(x, y) ||
+        box(0, 9, 7, 10)(x, y) ||
+        box(9, 0, 10, 8)(x, y) ||
+        (y >= 8 && y <= 11 && Math.abs(x - 9.5) <= 11.5 - y),
+      (x, y) => lit('t', x, y),
+    );
+  },
+  check(raster) {
+    shape(raster, (x, y) => segment(1.5, 6, 4.5, 9, 1.2)(x, y) || segment(4.5, 9, 10, 2.5, 1.2)(x, y), (x, y) => lit('t', x, y), false);
+  },
+  minus(raster) {
+    shape(raster, box(1, 4, 10, 7), (x, y) => lit('t', x, y));
+  },
+  plus(raster) {
+    shape(raster, (x, y) => box(1, 4, 10, 7)(x, y) || box(4, 1, 7, 10)(x, y), (x, y) => lit('t', x, y));
+  },
+  speaker(raster) {
+    raster.pattern(0, 0, SPEAKER, SPEAKER_KEYS);
+    raster.pattern(8, 1, ['..w.', '...w', 'w..w', '.w.w', '.w.w', '.w.w', '.w.w', 'w..w', '...w', '..w.'], { w: 'w' });
+  },
+  muted(raster) {
+    raster.pattern(0, 0, SPEAKER, SPEAKER_KEYS);
+    raster.pattern(8, 4, ['w..w', '.ww.', '.ww.', 'w..w'], { w: 'w' });
+  },
+  pause(raster) {
+    shape(raster, (x, y) => box(2, 1, 4, 10)(x, y) || box(7, 1, 9, 10)(x, y), (x, y) => lit('t', x, y));
+  },
+  cross(raster) {
+    shape(raster, (x, y) => segment(2, 2, 9, 9, 1.2)(x, y) || segment(9, 2, 2, 9, 1.2)(x, y), (x, y) => lit('t', x, y), false);
+  },
 };
 
 export const ICON_TONES: Record<IconName, NeonTone> = {
@@ -136,16 +172,52 @@ export const ICON_TONES: Record<IconName, NeonTone> = {
   ticket: 'pink',
   winner: 'gold',
   ball: 'cyan',
-  card: 'cyan',
   board: 'violet',
   scratch: 'cyan',
   mark: 'pink',
   star: 'gold',
+  line: 'violet',
+  rest: 'violet',
+  exit: 'pink',
+  person: 'cyan',
+  back: 'cyan',
+  next: 'cyan',
+  filter: 'violet',
+  sort: 'violet',
+  check: 'green',
+  cross: 'pink',
+  minus: 'cyan',
+  plus: 'cyan',
+  pause: 'cyan',
+  speaker: 'green',
+  muted: 'steel',
+  settings: 'cyan',
 };
+
+const SPEAKER = [
+  '.......',
+  '.....oo',
+  '....olo',
+  '...olto',
+  'ooootto',
+  'offotto',
+  'offotto',
+  'ooootto',
+  '...otto',
+  '....oto',
+  '.....oo',
+  '.......',
+];
+
+const SPEAKER_KEYS = { o: 'o', t: 't', l: 'l', f: 'f' };
 
 const cache = new Map<IconName, PixelLayer[]>();
 
-export function iconLayers(name: IconName): PixelLayer[] {
+export function isDetailedIcon(name: IconName): name is DetailedIconName {
+  return name === 'coin' || name === 'bag' || name === 'ball' || name === 'ticket' || name === 'winner' || name === 'rest' || name === 'settings' || name === 'line';
+}
+
+export function iconLayers(name: Exclude<IconName, DetailedIconName>): PixelLayer[] {
   let layers = cache.get(name);
   if (!layers) {
     const raster = new PixelRaster(ICON_SIZE, ICON_SIZE);

@@ -2,4 +2,4 @@
 import type { ClaimStatus } from "./ClaimStatus";
 import type { Figure } from "./Figure";
 
-export type ClaimView = { id: number, card: number, player: number, figure: Figure, position: number, correct: boolean, status: ClaimStatus, };
+export type ClaimView = { id: number, card: number, player: number, figure: Figure, position: number, correct: boolean, status: ClaimStatus, marks: Array<number>, };

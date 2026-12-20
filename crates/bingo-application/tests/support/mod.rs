@@ -6,9 +6,11 @@ use bingo_application::{
     AppError, Applied, CodeGenerator, DeviceToken, GameCode, HostCode, JoinOutcome, JournalRecord,
     LinkCode, Notice, Role, SessionService, Timestamp, TokenHash,
 };
-use bingo_domain::{BallNumber, CardId, Figure as DomainFigure, GamePhase, PlayerId, RandomSource};
+use bingo_domain::{
+    BallNumber, CardId, Figure as DomainFigure, GamePhase, PlayerId, PlayerStatus, RandomSource,
+};
 use bingo_protocol::{
-    Command, CreateSessionRequest, Event, Figure, JoinRequest, JoinRole, SessionView,
+    Command, CreateSessionRequest, Currency, Event, Figure, JoinRequest, JoinRole, SessionView,
 };
 
 pub struct SeededRandom(u64);
@@ -92,6 +94,8 @@ pub fn request() -> CreateSessionRequest {
         line_percentage: 30,
         bingo_percentage: 70,
         series: 2,
+        currency: Currency::Eur,
+        rounding: false,
     }
 }
 
@@ -111,13 +115,17 @@ impl Table {
     }
 
     pub fn seeded(seed: u64) -> Self {
+        Self::with_request(&request(), seed)
+    }
+
+    pub fn with_request(request: &CreateSessionRequest, seed: u64) -> Self {
         let mut random = SeededRandom::new(seed);
         let game_code = random.game_code();
         let host_code = random.host_code();
         let host_token = DeviceToken::random(&mut random);
         let now = Timestamp::from_millis(1_000_000);
         let (service, record) = SessionService::create(
-            &request(),
+            request,
             game_code,
             host_code.clone(),
             &host_token,
@@ -202,13 +210,45 @@ impl Table {
         self.now = self.now.plus_seconds(seconds);
     }
 
+    pub fn advance_millis(&mut self, millis: u64) {
+        self.now = self.now.plus_millis(millis);
+    }
+
     pub fn view(&self, token: &TokenHash) -> SessionView {
         self.service.view_for(token).unwrap()
     }
 
     pub fn quick_pick(&mut self, player: PlayerId, count: u32) {
         let token = self.players[&player].clone();
-        self.run(&token, Command::QuickPick { count }).unwrap();
+        self.run(
+            &token,
+            Command::QuickPick {
+                player: None,
+                count,
+            },
+        )
+        .unwrap();
+    }
+
+    pub fn pay_everyone(&mut self) {
+        let session = self.service.session();
+        let payers: Vec<PlayerId> = session
+            .players()
+            .filter(|player| player.status == PlayerStatus::Active)
+            .map(|player| player.id)
+            .filter(|&player| !session.cards_of(player).is_empty() && !session.has_paid(player))
+            .collect();
+        for player in payers {
+            self.host(Command::SetPaid {
+                player: player.value(),
+                paid: true,
+            });
+        }
+    }
+
+    pub fn start_drawing(&mut self) -> Applied<()> {
+        self.pay_everyone();
+        self.host(Command::StartDrawing)
     }
 
     pub fn drawn(&self) -> usize {
@@ -299,14 +339,11 @@ impl Table {
         let card = self.draw_until(domain);
         self.mark_drawn(card);
         let claim = self.claim(card, figure);
-        if self.service.session().game_phase() == GamePhase::Drawing {
-            self.host(Command::Pause);
-        }
         self.host(Command::Resolve {
             figure,
             claims: vec![claim],
         });
-        if figure == Figure::Line {
+        if figure == Figure::Line && self.service.session().game_phase() == GamePhase::Paused {
             self.host(Command::Resume);
         }
         card

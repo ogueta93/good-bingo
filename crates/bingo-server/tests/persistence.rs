@@ -6,7 +6,7 @@ use bingo_application::{
     CodeGenerator, DeviceToken, GameCode, HostCode, LinkCode, SessionService, Timestamp,
 };
 use bingo_domain::RandomSource;
-use bingo_protocol::{Command, CreateSessionRequest, ErrorCode, GamePhase};
+use bingo_protocol::{Command, CreateSessionRequest, Currency, ErrorCode, GamePhase};
 use bingo_server::journal::SqliteJournal;
 use reqwest::StatusCode;
 use serde_json::json;
@@ -57,6 +57,8 @@ async fn store_session(
             line_percentage: 30,
             bingo_percentage: 70,
             series: 1,
+            currency: Currency::Eur,
+            rounding: false,
         },
         GameCode::parse(code).unwrap(),
         HostCode::random(&mut random),
@@ -98,7 +100,17 @@ async fn sessions_are_restored_after_a_restart() {
 
     let (mut host, _) = server.device(&session.token).await;
     let (mut player, _) = server.device(&diego.token).await;
-    player.command(Command::QuickPick { count: 2 }).await;
+    player
+        .command(Command::QuickPick {
+            player: None,
+            count: 2,
+        })
+        .await;
+    host.command(Command::SetPaid {
+        player: diego.player.unwrap(),
+        paid: true,
+    })
+    .await;
     host.command(Command::StartDrawing).await;
     let mut marked = None;
     while marked.is_none() {
@@ -156,7 +168,17 @@ async fn auto_draw_is_off_after_a_restart() {
         .await;
     let (mut host, _) = server.device(&session.token).await;
     let (mut player, _) = server.device(&diego.token).await;
-    player.command(Command::QuickPick { count: 1 }).await;
+    player
+        .command(Command::QuickPick {
+            player: None,
+            count: 1,
+        })
+        .await;
+    host.command(Command::SetPaid {
+        player: diego.player.unwrap(),
+        paid: true,
+    })
+    .await;
     host.command(Command::StartDrawing).await;
     host.command(Command::SetAutoDraw {
         interval_seconds: Some(60),
@@ -182,7 +204,17 @@ async fn a_storage_failure_rejects_the_command_and_keeps_memory_in_sync() {
         .await;
     let (mut host, _) = server.device(&session.token).await;
     let (mut player, _) = server.device(&diego.token).await;
-    player.command(Command::QuickPick { count: 1 }).await;
+    player
+        .command(Command::QuickPick {
+            player: None,
+            count: 1,
+        })
+        .await;
+    host.command(Command::SetPaid {
+        player: diego.player.unwrap(),
+        paid: true,
+    })
+    .await;
     host.command(Command::StartDrawing).await;
     host.command(Command::DrawBall).await;
 

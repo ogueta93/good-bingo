@@ -94,7 +94,9 @@
   --px: 2px;
   --art-px: 2px;
   --icon: 1;
-  --font-pixel: 'Pixelify Sans', var(--font-body);
+  --font-pixel: 'Pixel Digits', 'Pixelify Sans', var(--font-body);
+  --font-digits: 'Jersey 10', var(--font-pixel);
+  --font-code: 'Jersey 10', var(--font-mono);
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --text-s: 0.875rem;

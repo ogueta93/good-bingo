@@ -36,12 +36,12 @@ fn configuration_change_applies_to_the_upcoming_game_only() {
     let mut session = new_session(1, &mut random);
     let player = join(&mut session, "Diego");
     session.quick_pick(player, 1, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     win(&mut session, &mut random, Figure::Bingo);
     session.open_next_game().unwrap();
 
     session.change_configuration(config(250)).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
 
     assert_eq!(session.prize_pool(), euros(250));
     assert_eq!(session.game_records()[0].card_price, euros(100));
@@ -53,7 +53,7 @@ fn configuration_change_during_a_game_is_rejected() {
     let mut session = new_session(1, &mut random);
     let player = join(&mut session, "Diego");
     session.quick_pick(player, 1, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     assert_eq!(
         session.change_configuration(config(250)),
         Err(SessionError::InvalidSessionState)
@@ -75,7 +75,7 @@ fn player_joining_during_a_game_plays_from_the_next_one() {
     let mut session = new_session(1, &mut random);
     let diego = join(&mut session, "Diego");
     session.quick_pick(diego, 1, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
 
     let late = join(&mut session, "Late");
     assert!(session.game_cards().all(|played| played.holder != late));
@@ -87,15 +87,15 @@ fn player_joining_during_a_game_plays_from_the_next_one() {
     win(&mut session, &mut random, Figure::Bingo);
     session.open_next_game().unwrap();
     session.quick_pick(late, 1, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     assert!(session.game_cards().any(|played| played.holder == late));
 }
 
 #[test]
-fn starting_without_cards_is_rejected() {
+fn starting_without_cards_is_rejected_as_nobody_paid() {
     let mut session = new_session(1, &mut SeededRandom::new(7));
     join(&mut session, "Diego");
-    assert_eq!(session.start_drawing(), Err(SessionError::NoCardsSold));
+    assert_eq!(session.start_drawing(), Err(SessionError::NoPlayersPaid));
 }
 
 #[test]
@@ -106,7 +106,7 @@ fn game_moves_through_its_lifecycle() {
     session.quick_pick(player, 2, &mut random).unwrap();
     assert_eq!(session.game_phase(), GamePhase::CardSelection);
 
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     assert_eq!(session.game_phase(), GamePhase::Drawing);
     session.pause().unwrap();
     assert_eq!(session.game_phase(), GamePhase::Paused);
@@ -126,7 +126,7 @@ fn next_game_starts_clean_and_keeps_cards() {
     let mut session = new_session(1, &mut random);
     let player = join(&mut session, "Diego");
     let cards = session.quick_pick(player, 2, &mut random).unwrap().value;
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     win(&mut session, &mut random, Figure::Line);
     win(&mut session, &mut random, Figure::Bingo);
 
@@ -153,7 +153,7 @@ fn opening_the_next_game_too_early_is_rejected() {
         session.open_next_game(),
         Err(SessionError::InvalidSessionState)
     );
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     assert_eq!(
         session.open_next_game(),
         Err(SessionError::InvalidSessionState)
@@ -166,7 +166,7 @@ fn bingo_can_be_resolved_after_the_drum_is_empty() {
     let mut session = new_session(1, &mut random);
     let player = join(&mut session, "Diego");
     let card = session.quick_pick(player, 1, &mut random).unwrap().value[0];
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     for _ in 0..90 {
         session.draw(&mut random).unwrap();
     }
@@ -189,7 +189,7 @@ fn closing_after_a_finished_game_keeps_statistics() {
     let mut session = new_session(1, &mut random);
     let player = join(&mut session, "Diego");
     session.quick_pick(player, 1, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     win(&mut session, &mut random, Figure::Bingo);
 
     session.close().unwrap();
@@ -206,6 +206,6 @@ fn closing_during_a_game_is_rejected() {
     let mut session = new_session(1, &mut random);
     let player = join(&mut session, "Diego");
     session.quick_pick(player, 1, &mut random).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     assert_eq!(session.close(), Err(SessionError::InvalidSessionState));
 }

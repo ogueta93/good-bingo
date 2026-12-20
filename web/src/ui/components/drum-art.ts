@@ -12,6 +12,8 @@ const RADIUS = 26;
 const LIGHT = normalize([-0.5, -0.6, 0.62]);
 const KNOBS = [10, 70];
 const CRANK_LENGTH = 13;
+const LIGHT_COUNT = 17;
+const LIGHTS_START = 4 + (72 - (LIGHT_COUNT * 4 - 2)) / 2;
 const SPEEDS = [1, 2, 1, -1, 2, 1, -2, 1, 2, -1, 1];
 const REST_POSITIONS: readonly [number, number][] = [
   [30, 54], [36, 55], [42, 55], [48, 54],
@@ -53,17 +55,20 @@ function paintBase(raster: PixelRaster): void {
   raster.rect(4, 75, 72, 20, 'base');
   raster.rect(4, 75, 72, 1, 'baseLight');
   raster.rect(4, 92, 72, 3, 'baseShade');
-  raster.rect(21, 78, 39, 13, 'metalShade');
-  raster.rect(22, 79, 37, 11, 'signBody');
-  raster.rect(21, 78, 39, 1, 'metalLight');
+  raster.rect(20, 78, 40, 13, 'metalShade');
+  raster.rect(21, 79, 38, 11, 'signBody');
+  raster.rect(20, 78, 40, 1, 'metalLight');
+  for (let index = 0; index < LIGHT_COUNT; index += 1) {
+    raster.rect(LIGHTS_START + index * 4, 93, 2, 1, index % 2 === 0 ? 'lightA' : 'lightB');
+  }
+}
+
+function paintSign(raster: PixelRaster): void {
   [...'BINGO'].forEach((letter, index) => {
-    const x = 26 + index * 6;
+    const x = 25 + index * 6;
     raster.pattern(x + 1, 82, LETTERS[letter]!, { '#': 'signShadow' });
     raster.pattern(x, 81, LETTERS[letter]!, { '#': 'signText' });
   });
-  for (let x = 6; x < 76; x += 4) {
-    raster.rect(x, 93, 2, 1, (x / 4) % 2 < 1 ? 'lightA' : 'lightB');
-  }
 }
 
 function paintStand(raster: PixelRaster): void {
@@ -171,6 +176,8 @@ export const DRUM_BACK = layer((raster) => {
   paintStand(raster);
   paintGlass(raster);
 });
+
+export const DRUM_SIGN = layer(paintSign);
 
 export const DRUM_FRONT = layer(paintFront);
 

@@ -1,20 +1,24 @@
 <script lang="ts">
   import { m } from '../../../../paraglide/messages';
-  import { isDrumEmpty, TOTAL_BALLS } from '../../../../domain/host-controls';
+  import { isDrumEmpty } from '../../../../domain/host-controls';
+  import { paidPlayers, pendingClaims } from '../../../../domain/host-selectors';
+  import { extraPotCents, prizePoolCents } from '../../../../domain/prize-pool';
+  import { formatMoney } from '../../../i18n/format';
+  import { locale } from '../../../i18n/locale.svelte';
+  import LastBallRoll from '../../shared/LastBallRoll.svelte';
+  import { stageView } from '../../../game-views.svelte';
   import ActionButton from '../../../components/ActionButton.svelte';
   import Button from '../../../components/Button.svelte';
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';
   import HudCounter from '../../../components/HudCounter.svelte';
-  import NumberBoard from '../../../components/NumberBoard.svelte';
   import Panel from '../../../components/Panel.svelte';
-  import { formatMoney } from '../../../i18n/format';
-  import { locale } from '../../../i18n/locale.svelte';
   import { phaseName } from '../../shared/figure-names';
-  import DrawStage from '../../shared/DrawStage.svelte';
+  import GameStage from '../../shared/GameStage.svelte';
+  import PrizeCounters from '../../shared/PrizeCounters.svelte';
+  import StageViewToggle from '../../shared/StageViewToggle.svelte';
   import { host } from '../host-context';
-  import Arbitration from './Arbitration.svelte';
   import AutoDrawControls from './AutoDrawControls.svelte';
-  import ProgressList from './ProgressList.svelte';
+  import PaymentList from './PaymentList.svelte';
   import SettingsForm from './SettingsForm.svelte';
 
   const context = host();
@@ -24,81 +28,101 @@
     view.public.players.filter((player) => !player.resting).reduce((total, player) => total + player.cards, 0),
   );
   let confirmingClose = $state(false);
+  let configuring = $state(false);
+  const anyPaid = $derived(paidPlayers(view).length > 0);
   let drawing = $state(false);
+  const id = $props.id();
+  const playing = $derived(game.phase !== 'cardSelection' && !view.public.closed);
 </script>
 
-<Panel title={m.game_title({ number: game.number })} tone="green">
-  <p class="phase">{view.public.closed ? m.session_closed() : phaseName(game.phase)}</p>
-  <div class="counters">
-    {#if game.phase === 'cardSelection'}
-      <HudCounter icon="ticket" label={m.hud_cards()} value={playingCards} />
-    {:else}
-      <HudCounter icon="bag" tone="green" label={m.hud_pool()} value={formatMoney(game.prizePoolCents, locale.current)} />
-      <HudCounter icon="ball" label={m.hud_balls()} value={`${game.drawn.length}/${TOTAL_BALLS}`} />
-    {/if}
-  </div>
-
-  {#if game.phase === 'drawing' || game.phase === 'paused'}
-    <DrawStage drawn={game.drawn} busy={drawing}>
-      {#if isDrumEmpty(view)}
-        <p class="notice">{m.drum_empty_notice()}</p>
-      {/if}
-      <div class="buttons">
-        {#if context.can('drawBall')}
-          <ActionButton icon="ball" bind:busy={drawing} action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
+<Panel title={playing ? phaseName(game.phase) : m.game_title({ number: game.number })} tone="green">
+  {#snippet aside()}
+    {#if playing}
+      <div class="stage-controls">
+        {#if stageView.current === 'standings'}
+          <LastBallRoll drawn={game.drawn} />
         {/if}
-        {#if context.can('pause')}
-          <ActionButton variant="secondary" action={() => context.commands.pause()}>{m.pause_button()}</ActionButton>
-        {/if}
-        {#if context.can('resume')}
-          <ActionButton action={() => context.commands.resume()}>{m.resume_button()}</ActionButton>
-        {/if}
+        <StageViewToggle withStandings />
       </div>
-    </DrawStage>
-  {/if}
-
-  {#if context.can('startDrawing')}
-    <ActionButton icon="ticket" wide action={() => context.commands.startDrawing()}>{m.start_drawing_button()}</ActionButton>
-  {/if}
-
-  {#if game.phase === 'finished' && !view.public.closed}
-    <p>{m.game_finished_text()}</p>
-    <div class="buttons">
-      <Button variant="secondary" onclick={() => context.showTab('results')}>{m.see_results_button()}</Button>
-      {#if context.can('openNextGame')}
-        <ActionButton action={() => context.commands.openNextGame()}>{m.next_game_button()}</ActionButton>
+    {:else}
+      <span class="phase">{view.public.closed ? m.session_closed() : phaseName(game.phase)}</span>
+    {/if}
+  {/snippet}
+  {#if game.phase === 'cardSelection'}
+    <div class="selection">
+      <div class="counters">
+        <HudCounter icon="ticket" label={m.hud_cards()} value={playingCards} />
+        <HudCounter icon="bag" tone="green" label={m.hud_pool()} value={formatMoney(prizePoolCents(view), locale.current)} badge={extraPotCents(view) > 0 ? m.extra_pot_badge({ amount: formatMoney(extraPotCents(view), locale.current) }) : null} />
+        <PrizeCounters {view} />
+      </div>
+      {#if context.can('setPaid') && view.public.players.length > 0}
+        <PaymentList />
       {/if}
+    </div>
+  {/if}
+
+  {#if playing}
+    <div class="play">
+      <div class="stage">
+        <GameStage drawn={game.drawn} busy={drawing} standingsOf={view} />
+      </div>
+      {#if game.phase === 'drawing' || game.phase === 'paused'}
+        <section class="controls" aria-labelledby="{id}-controls">
+          <h3 id="{id}-controls" class="controls-title">{m.game_controls_title()}</h3>
+          {#if isDrumEmpty(view)}
+            <p class="notice">{m.drum_empty_notice()}</p>
+          {:else if pendingClaims(view).length > 0}
+            <p class="notice">{m.claims_block_draw_notice()}</p>
+          {/if}
+          <div class="buttons">
+            {#if context.can('drawBall')}
+              <ActionButton icon="ball" bind:busy={drawing} action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
+            {/if}
+            {#if context.can('pause')}
+              <ActionButton variant="secondary" action={() => context.commands.pause()}>{m.pause_button()}</ActionButton>
+            {/if}
+            {#if context.can('resume')}
+              <ActionButton action={() => context.commands.resume()}>{m.resume_button()}</ActionButton>
+            {/if}
+          </div>
+          {#if context.can('autoDraw')}
+            <AutoDrawControls />
+          {/if}
+        </section>
+      {:else if game.phase === 'finished'}
+        <section class="controls" aria-labelledby="{id}-controls">
+          <h3 id="{id}-controls" class="controls-title">{m.game_controls_title()}</h3>
+          <p>{m.game_finished_text()}</p>
+          <div class="buttons">
+            <Button variant="secondary" onclick={() => context.showTab('results')}>{m.see_results_button()}</Button>
+            {#if context.can('openNextGame')}
+              <ActionButton action={() => context.commands.openNextGame()}>{m.next_game_button()}</ActionButton>
+            {/if}
+          </div>
+        </section>
+      {/if}
+    </div>
+  {/if}
+
+  {#if context.can('startDrawing') || context.can('changeSettings')}
+    <div class="start-bar">
+    {#if context.can('startDrawing') && !anyPaid}
+      <p class="hint">{m.start_needs_payment()}</p>
+    {/if}
+    <div class="start">
+      {#if context.can('startDrawing')}
+        <ActionButton icon="ball" wide disabled={!anyPaid} action={() => context.commands.startDrawing()}>{m.start_drawing_button()}</ActionButton>
+      {/if}
+      {#if context.can('changeSettings')}
+        <Button variant="info" icon="settings" class="settings" onclick={() => (configuring = true)}>{m.settings_button()}</Button>
+      {/if}
+    </div>
     </div>
   {/if}
 </Panel>
 
-{#if context.can('autoDraw')}
-  <AutoDrawControls />
-{/if}
-
-{#if game.phase === 'paused'}
-  <Arbitration />
-{/if}
-
-{#if context.can('registerLatePaperCard')}
-  <Panel title={m.late_card_title()}>
-    <p class="hint">{m.late_card_hint()}</p>
-    <Button variant="secondary" onclick={() => context.showTab('players')}>{m.late_card_button()}</Button>
-  </Panel>
-{/if}
-
-{#if game.phase === 'drawing' || game.phase === 'paused'}
-  <ProgressList />
-{/if}
-
-{#if game.drawn.length > 0}
-  <Panel title={m.board_title()} tone="green">
-    <NumberBoard drawn={game.drawn} />
-  </Panel>
-{/if}
-
 {#if context.can('changeSettings')}
-  <SettingsForm />
+  <SettingsForm bind:open={configuring} />
 {/if}
 
 {#if context.can('closeSession')}
@@ -119,12 +143,95 @@
   .phase {
     color: var(--accent);
     font-family: var(--font-pixel);
-    font-size: var(--text-l);
+    font-size: var(--text-s);
     font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .stage-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .selection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .selection > :global(.payments) {
+    flex: 1 1 18rem;
+  }
+
+  .start-bar {
+    position: sticky;
+    bottom: var(--sticky-bottom, 0px);
+    z-index: 1;
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+    padding: var(--space-3) var(--space-4);
+    border-top: var(--px) solid var(--neon-violet-deep);
+    background: rgb(21 16 48);
+    box-shadow: 0 calc(-3 * var(--px)) calc(6 * var(--px)) rgb(10 7 22 / 70%);
+  }
+
+  .start {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .start > :global(*:first-child) {
+    flex: 1 1 8rem;
+  }
+
+  .play {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .stage {
+    --stage-height: clamp(12rem, 42dvh, 26rem);
+  }
+
+  .controls {
+    display: grid;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: var(--px) solid var(--neon-violet-deep);
+  }
+
+  .controls-title {
+    margin: 0;
+    color: var(--neon-cyan);
+    font-family: var(--font-pixel);
+    font-size: var(--text-s);
+    text-transform: uppercase;
+  }
+
+  @media (min-width: 48rem) {
+    .play {
+      grid-template-columns: minmax(0, 1fr) 17rem;
+      align-items: start;
+    }
+
+    .stage {
+      --stage-height: clamp(16rem, 55dvh, 34rem);
+    }
+
+    .controls {
+      align-self: center;
+      padding-top: 0;
+      padding-left: var(--space-4);
+      border-top: 0;
+      border-left: var(--px) solid var(--neon-violet-deep);
+    }
   }
 
   .counters {
-    order: 1;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);

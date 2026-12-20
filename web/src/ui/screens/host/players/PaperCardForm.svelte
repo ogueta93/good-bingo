@@ -12,19 +12,17 @@
   import { heldCardsOf } from '../../../../domain/host-selectors';
   import Button from '../../../components/Button.svelte';
   import CardGrid from '../../../components/CardGrid.svelte';
+  import Dialog from '../../../components/Dialog.svelte';
   import ErrorMessage from '../../../components/ErrorMessage.svelte';
-  import { formatMoney } from '../../../i18n/format';
-  import { locale } from '../../../i18n/locale.svelte';
   import { Submission } from '../../../submission.svelte';
   import { host } from '../host-context';
 
   interface Props {
     player: PlayerSummary;
-    late: boolean;
-    ondone: () => void;
+    open: boolean;
   }
 
-  let { player, late, ondone }: Props = $props();
+  let { player, open = $bindable() }: Props = $props();
 
   const context = host();
   const id = $props.id();
@@ -140,9 +138,9 @@
   }
 </script>
 
-<form class="form" onsubmit={submit} novalidate aria-labelledby="{id}-title">
-  <h3 id="{id}-title">{late ? m.late_card_title() : m.register_paper_card_button()}</h3>
-  <p class="hint">{late ? m.late_card_pool_hint() : m.paper_card_hint()}</p>
+<Dialog bind:open title={m.register_paper_card_title({ nickname: player.nickname })} sheet>
+<form id="{id}-form" class="form" onsubmit={submit} novalidate aria-label={m.register_paper_card_button()}>
+  <p class="hint">{m.paper_card_hint()}</p>
   {#each Array.from({ length: ROWS }, (_, row) => row) as row (row)}
     <fieldset class="row">
       <legend>{m.paper_card_row({ row: row + 1 })}</legend>
@@ -181,32 +179,28 @@
     </ul>
   {/if}
 
-  <ErrorMessage failure={submission.failure} />
   {#if outcome}
     <p class="outcome" role="status">
       {outcome}
-      {#if late}
-        {m.prize_pool({ amount: formatMoney(context.view.public.game.prizePoolCents, locale.current) })}
-      {/if}
     </p>
   {/if}
-  <div class="buttons">
-    <Button type="submit" busy={submission.busy}>{m.register_card_button()}</Button>
-    <Button variant="secondary" onclick={ondone}>{m.close_button()}</Button>
-  </div>
 </form>
+  {#snippet actions()}
+    <ErrorMessage failure={submission.failure} />
+    <Button variant="secondary" onclick={() => (open = false)}>{m.close_button()}</Button>
+    <Button type="submit" form="{id}-form" icon="scratch" busy={submission.busy}>{m.register_card_button()}</Button>
+  {/snippet}
+</Dialog>
 
 <style>
   .form {
     display: grid;
     gap: var(--space-3);
-    padding: var(--space-4);
-    border: var(--border-width) solid var(--border-strong);
-    border-radius: var(--radius-m);
   }
 
-  h3 {
-    font-size: var(--text-m);
+  .hint {
+    margin: 0;
+    color: var(--text-muted);
   }
 
   .row {
@@ -251,11 +245,6 @@
     color: var(--success);
   }
 
-  .buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
 
   .hint {
     color: var(--text-muted);

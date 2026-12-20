@@ -3,12 +3,7 @@ import type { Figure } from '../lib/protocol/Figure';
 import type { HeldCardView } from '../lib/protocol/HeldCardView';
 import type { PlayerSummary } from '../lib/protocol/PlayerSummary';
 import type { SessionView } from '../lib/protocol/SessionView';
-
-export interface RankedPlayer {
-  readonly player: PlayerSummary;
-  readonly linePercent: number | null;
-  readonly bingoPercent: number | null;
-}
+import { MAX_CARDS_PER_PLAYER } from './player-controls';
 
 export function playerById(view: SessionView, id: number): PlayerSummary | undefined {
   return view.public.players.find((player) => player.id === id);
@@ -19,7 +14,7 @@ export function heldCardsOf(view: SessionView, player: number): HeldCardView[] {
 }
 
 export function cardsInGame(view: SessionView): HeldCardView[] {
-  const playing = new Set(view.public.players.filter((player) => !player.resting).map((player) => player.id));
+  const playing = new Set(view.public.players.filter((player) => player.paid).map((player) => player.id));
   return (view.host?.heldCards ?? []).filter((held) => playing.has(held.player));
 }
 
@@ -41,22 +36,18 @@ export function amountOwedCents(view: SessionView, player: PlayerSummary): numbe
   return player.resting ? 0 : player.cards * view.public.config.priceCents;
 }
 
-export function playersByCloseness(view: SessionView): RankedPlayer[] {
-  const probabilities = view.public.probabilities;
-  const percentOf = (list: { player: number; percent: number }[] | null | undefined, id: number) =>
-    list?.find((entry) => entry.player === id)?.percent ?? null;
-  return view.public.players
-    .filter((player) => !player.resting && player.cards > 0)
-    .map((player) => ({
-      player,
-      linePercent: percentOf(probabilities?.line, player.id),
-      bingoPercent: percentOf(probabilities?.bingo, player.id),
-    }))
-    .sort(
-      (a, b) =>
-        b.player.progress.bingo - a.player.progress.bingo ||
-        b.player.progress.line - a.player.progress.line ||
-        (b.bingoPercent ?? 0) - (a.bingoPercent ?? 0) ||
-        a.player.nickname.localeCompare(b.player.nickname),
-    );
+export function figuresAwaitingResolution(view: SessionView): Figure[] {
+  return (['line', 'bingo'] as const).filter((figure) => isFigureOpen(view, figure) && pendingClaims(view, figure).length > 0);
+}
+
+export function randomCardsMax(view: SessionView, player: PlayerSummary): number {
+  return Math.max(0, Math.min(MAX_CARDS_PER_PLAYER - player.cards, view.public.availableCards.length));
+}
+
+export function paidPlayers(view: SessionView): PlayerSummary[] {
+  return view.public.players.filter((player) => player.paid);
+}
+
+export function connectedFirst(players: readonly PlayerSummary[]): PlayerSummary[] {
+  return players.toSorted((a, b) => Number(b.connected) - Number(a.connected));
 }

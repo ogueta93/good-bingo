@@ -1,5 +1,5 @@
 use bingo_domain::GamePhase;
-use bingo_protocol::AutoDrawView;
+use bingo_protocol::{AutoDrawView, BALL_SHOWN_MS};
 
 use crate::errors::AppError;
 use crate::ports::Timestamp;
@@ -11,6 +11,7 @@ const MAX_INTERVAL_SECONDS: u32 = 60;
 pub(crate) struct AutoDraw {
     interval_seconds: Option<u32>,
     next_draw_at: Option<Timestamp>,
+    last_ball_shown_at: Option<Timestamp>,
 }
 
 impl AutoDraw {
@@ -44,6 +45,9 @@ impl AutoDraw {
         ball_drawn: bool,
         now: Timestamp,
     ) {
+        if ball_drawn {
+            self.last_ball_shown_at = Some(now.plus_millis(BALL_SHOWN_MS));
+        }
         match (self.interval_seconds, phase) {
             (None, _) => self.next_draw_at = None,
             (Some(_), GamePhase::CardSelection | GamePhase::Finished) => *self = Self::default(),
@@ -51,7 +55,8 @@ impl AutoDraw {
             (Some(_), GamePhase::Paused) => self.next_draw_at = None,
             (Some(interval), GamePhase::Drawing) => {
                 if ball_drawn || self.next_draw_at.is_none() {
-                    self.next_draw_at = Some(now.plus_seconds(interval));
+                    let start = self.last_ball_shown_at.map_or(now, |shown| shown.max(now));
+                    self.next_draw_at = Some(start.plus_seconds(interval));
                 }
             }
         }

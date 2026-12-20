@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::card::{Card, ROWS};
 use crate::number_set::NumberSet;
@@ -148,7 +148,7 @@ fn award_earliest(
     let Some(earliest) = completions.iter().map(&time).min() else {
         return;
     };
-    let winners: Vec<PlayerId> = candidates
+    let winners: BTreeSet<PlayerId> = candidates
         .iter()
         .zip(completions)
         .filter(|(_, completion)| time(completion) == earliest)

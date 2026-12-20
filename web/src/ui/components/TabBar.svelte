@@ -10,10 +10,13 @@
 
 <script lang="ts" generics="T extends string">
   import NeonFrame from './NeonFrame.svelte';
+  import PixelIcon from './PixelIcon.svelte';
+  import type { IconName } from './pixel-icons';
 
   interface Tab {
     value: T;
     label: string;
+    icon?: IconName;
     alert?: boolean;
   }
 
@@ -66,7 +69,10 @@
       tabindex={tab.value === value ? 0 : -1}
       onclick={() => select(tab.value, false)}
     >
-      {tab.label}
+      {#if tab.icon}
+        <PixelIcon name={tab.icon} class="tab-icon" />
+      {/if}
+      <span class="tab-label">{tab.label}</span>
       {#if tab.alert}
         <span class="alert" aria-hidden="true"></span>
       {/if}
@@ -97,6 +103,14 @@
     overflow-wrap: anywhere;
     line-height: 1.2;
     cursor: pointer;
+  }
+
+  .tabs :global(.tab:has(.tab-icon)) {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: var(--px);
+    padding-block: var(--space-1);
   }
 
   .tabs :global(.tab:not(.selected)) {

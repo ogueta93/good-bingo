@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::card::{Card, CardLayout, CardOrigin};
 use crate::claims::{Claim, ClaimId, Figure};
 use crate::drum::{DrawnBall, Drum};
@@ -5,19 +7,21 @@ use crate::errors::SessionError;
 use crate::events::SessionEvent;
 use crate::game::{Claimant, Game, GamePhase, PlayedCard};
 use crate::number_set::NumberSet;
-use crate::players::{Player, PlayerStatus, Roster};
+use crate::players::{CardStyle, Player, PlayerStatus, Roster};
 use crate::pool::{CardPool, CardState};
 use crate::prizes::{PrizeDistribution, Settlement};
 use crate::probability::{WinProbabilities, WinProbabilityEstimator};
 use crate::progress::Progress;
 use crate::random::RandomSource;
 use crate::stats::{CardStats, GameRecord, PlayerStats, SessionLedger, SessionTotals};
-use crate::values::{BallNumber, CardId, GameNumber, Money, Percentage, PlayerId};
+use crate::values::{BallNumber, CardId, Currency, GameNumber, Money, Percentage, PlayerId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessionConfig {
     price: Money,
     distribution: PrizeDistribution,
+    currency: Currency,
+    rounding: bool,
 }
 
 impl SessionConfig {
@@ -36,7 +40,25 @@ impl SessionConfig {
         Ok(Self {
             price,
             distribution,
+            currency: Currency::default(),
+            rounding: false,
         })
+    }
+
+    pub fn with_currency(self, currency: Currency) -> Self {
+        Self { currency, ..self }
+    }
+
+    pub fn with_rounding(self, rounding: bool) -> Self {
+        Self { rounding, ..self }
+    }
+
+    pub fn rounding(self) -> bool {
+        self.rounding
+    }
+
+    pub fn currency(self) -> Currency {
+        self.currency
     }
 
     pub fn price(self) -> Money {
@@ -73,6 +95,8 @@ pub struct Session {
     pool: CardPool,
     game: Game,
     ledger: SessionLedger,
+    paid: BTreeSet<PlayerId>,
+    extra_pot: Money,
     closed: bool,
 }
 
@@ -93,6 +117,8 @@ impl Session {
             pool,
             game: Game::new(GameNumber::FIRST),
             ledger: SessionLedger::default(),
+            paid: BTreeSet::new(),
+            extra_pot: Money::ZERO,
             closed: false,
         };
         Ok(CommandOutcome::new(
@@ -118,10 +144,23 @@ impl Session {
         player: PlayerId,
         name: &str,
     ) -> Result<CommandOutcome<()>, SessionError> {
-        self.ensure_open()?;
+        self.ensure_between_games()?;
         self.players.rename(player, name)?;
         Ok(CommandOutcome::event(SessionEvent::PlayerRenamed {
             player,
+        }))
+    }
+
+    pub fn set_card_style(
+        &mut self,
+        player: PlayerId,
+        style: CardStyle,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_between_games()?;
+        self.players.set_card_style(player, style)?;
+        Ok(CommandOutcome::event(SessionEvent::CardStyleChanged {
+            player,
+            style,
         }))
     }
 
@@ -133,6 +172,9 @@ impl Session {
         self.ensure_open()?;
         if self.game.phase() != GamePhase::CardSelection {
             return Err(SessionError::InvalidSessionState);
+        }
+        if resting {
+            self.ensure_unpaid(player)?;
         }
         let status = if resting {
             PlayerStatus::Resting
@@ -160,11 +202,9 @@ impl Session {
     }
 
     pub fn leave(&mut self, player: PlayerId) -> Result<CommandOutcome<()>, SessionError> {
-        self.ensure_open()?;
-        if self.game.is_in_play() {
-            return Err(SessionError::InvalidSessionState);
-        }
+        self.ensure_between_games()?;
         self.players.present(player)?;
+        self.paid.remove(&player);
         let cards = self.pool.release_all(player);
         self.players.set_status(player, PlayerStatus::Left)?;
         let mut events = released_events(player, &cards);
@@ -182,6 +222,14 @@ impl Session {
         }
         self.config = config;
         Ok(CommandOutcome::event(SessionEvent::ConfigurationChanged))
+    }
+
+    pub fn set_extra_pot(&mut self, amount: Money) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_selection_open()?;
+        self.extra_pot = amount;
+        Ok(CommandOutcome::event(SessionEvent::ExtraPotChanged {
+            amount,
+        }))
     }
 
     pub fn add_series<R: RandomSource + ?Sized>(
@@ -205,8 +253,7 @@ impl Session {
         player: PlayerId,
         card: CardId,
     ) -> Result<CommandOutcome<()>, SessionError> {
-        self.ensure_selection_open()?;
-        self.ensure_player(player)?;
+        self.ensure_cards_changeable(player)?;
         self.pool.reserve(player, card)?;
         Ok(CommandOutcome::event(SessionEvent::CardReserved {
             player,
@@ -220,8 +267,7 @@ impl Session {
         count: usize,
         random: &mut R,
     ) -> Result<CommandOutcome<Vec<CardId>>, SessionError> {
-        self.ensure_selection_open()?;
-        self.ensure_player(player)?;
+        self.ensure_cards_changeable(player)?;
         let cards = self.pool.quick_pick(player, count, random)?;
         let events = cards
             .iter()
@@ -235,8 +281,7 @@ impl Session {
         player: PlayerId,
         card: CardId,
     ) -> Result<CommandOutcome<()>, SessionError> {
-        self.ensure_selection_open()?;
-        self.ensure_player(player)?;
+        self.ensure_cards_changeable(player)?;
         self.pool.release(player, card)?;
         Ok(CommandOutcome::event(SessionEvent::CardReleased {
             player,
@@ -249,21 +294,40 @@ impl Session {
         player: PlayerId,
         layout: CardLayout,
     ) -> Result<CommandOutcome<CardId>, SessionError> {
-        self.ensure_open()?;
-        self.ensure_player(player)?;
-        let joins_game = match self.game.phase() {
-            GamePhase::CardSelection => false,
-            GamePhase::Paused | GamePhase::Finished => true,
-            GamePhase::Drawing => return Err(SessionError::GameNotPaused),
-        };
+        self.ensure_cards_changeable(player)?;
         let card = self.pool.register_paper(player, Card::new(layout)?)?;
-        let mut events = vec![SessionEvent::PhysicalCardRegistered { player, card }];
-        if joins_game {
-            let pool = self.game.add_card(self.played_card(card, player)?)?;
-            events.push(SessionEvent::CardJoinedGame { card, pool });
-            events.extend(self.record_correction());
+        Ok(CommandOutcome::new(
+            card,
+            vec![SessionEvent::PhysicalCardRegistered { player, card }],
+        ))
+    }
+
+    pub fn set_paid(
+        &mut self,
+        player: PlayerId,
+        paid: bool,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        self.ensure_selection_open()?;
+        if paid {
+            if self.players.present(player)?.is_resting() {
+                return Err(SessionError::PlayerResting(player));
+            }
+            if self.pool.held_by(player).is_empty() {
+                return Err(SessionError::NothingToPay(player));
+            }
+            self.paid.insert(player);
+        } else {
+            self.ensure_player(player)?;
+            self.paid.remove(&player);
         }
-        Ok(CommandOutcome::new(card, events))
+        Ok(CommandOutcome::event(SessionEvent::PlayerPaidChanged {
+            player,
+            paid,
+        }))
+    }
+
+    pub fn has_paid(&self, player: PlayerId) -> bool {
+        self.paid.contains(&player)
     }
 
     pub fn correct_winners(
@@ -279,8 +343,12 @@ impl Session {
 
     pub fn start_drawing(&mut self) -> Result<CommandOutcome<Money>, SessionError> {
         self.ensure_open()?;
+        if self.game.phase() == GamePhase::CardSelection && self.paid.is_empty() {
+            return Err(SessionError::NoPlayersPaid);
+        }
         let played = self.played_cards()?;
-        let pool = self.game.start(self.config, played)?;
+        let pool = self.game.start(self.config, played, self.extra_pot)?;
+        self.extra_pot = Money::ZERO;
         Ok(CommandOutcome::new(
             pool,
             vec![SessionEvent::DrawingStarted {
@@ -361,11 +429,24 @@ impl Session {
 
     pub fn reject_claim(&mut self, id: ClaimId) -> Result<CommandOutcome<Claim>, SessionError> {
         self.ensure_open()?;
-        let claim = self.game.reject_claim(id)?;
-        Ok(CommandOutcome::new(
-            claim.clone(),
-            vec![SessionEvent::ClaimRejected { claim }],
-        ))
+        let (claim, correction) = self.game.reject_claim(id)?;
+        let card = claim.card;
+        let mut events = vec![SessionEvent::ClaimRejected {
+            claim: claim.clone(),
+        }];
+        events.extend(
+            correction
+                .unmarked
+                .iter()
+                .map(|number| SessionEvent::NumberUnmarked { card, number }),
+        );
+        events.extend(
+            correction
+                .marked
+                .iter()
+                .map(|number| SessionEvent::NumberMarked { card, number }),
+        );
+        Ok(CommandOutcome::new(claim, events))
     }
 
     pub fn resolve(
@@ -398,7 +479,12 @@ impl Session {
             return Err(SessionError::InvalidSessionState);
         }
         let next = self.game.number().next();
+        self.extra_pot = self
+            .game
+            .settlement()
+            .map_or(Money::ZERO, |settlement| settlement.carry_over);
         self.game = Game::new(next);
+        self.paid.clear();
         Ok(CommandOutcome::new(
             next,
             vec![SessionEvent::NextGameOpened { game: next }],
@@ -416,6 +502,10 @@ impl Session {
 
     pub fn is_closed(&self) -> bool {
         self.closed
+    }
+
+    pub fn extra_pot(&self) -> Money {
+        self.extra_pot
     }
 
     pub fn config(&self) -> SessionConfig {
@@ -460,6 +550,10 @@ impl Session {
 
     pub fn game_phase(&self) -> GamePhase {
         self.game.phase()
+    }
+
+    pub fn has_pending_claims(&self) -> bool {
+        self.game.has_pending_claims()
     }
 
     pub fn game_cards(&self) -> impl Iterator<Item = &PlayedCard> {
@@ -568,11 +662,7 @@ impl Session {
         self.pool
             .holdings()
             .into_iter()
-            .filter(|(_, holder)| {
-                self.players
-                    .present(*holder)
-                    .is_ok_and(|player| !player.is_resting())
-            })
+            .filter(|(_, holder)| self.paid.contains(holder))
             .map(|(id, holder)| self.played_card(id, holder))
             .collect()
     }
@@ -610,10 +700,31 @@ impl Session {
         }
     }
 
+    fn ensure_between_games(&self) -> Result<(), SessionError> {
+        self.ensure_open()?;
+        if self.game.is_in_play() {
+            return Err(SessionError::InvalidSessionState);
+        }
+        Ok(())
+    }
+
     fn ensure_selection_open(&self) -> Result<(), SessionError> {
         self.ensure_open()?;
         if self.game.phase() != GamePhase::CardSelection {
             return Err(SessionError::SelectionClosed);
+        }
+        Ok(())
+    }
+
+    fn ensure_cards_changeable(&self, player: PlayerId) -> Result<(), SessionError> {
+        self.ensure_selection_open()?;
+        self.ensure_player(player)?;
+        self.ensure_unpaid(player)
+    }
+
+    fn ensure_unpaid(&self, player: PlayerId) -> Result<(), SessionError> {
+        if self.paid.contains(&player) {
+            return Err(SessionError::PlayerPaid(player));
         }
         Ok(())
     }

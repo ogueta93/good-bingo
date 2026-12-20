@@ -6,7 +6,7 @@ use bingo_application::{
     AppError, ExpiryPolicy, JournalRecord, RecordedCommand, RecordedRole, SessionService, TokenHash,
 };
 use bingo_domain::RandomSource;
-use bingo_protocol::{AutoDrawView, Command, Figure, JoinRole, SessionView};
+use bingo_protocol::{AutoDrawView, Command, Currency, Figure, JoinRole, SessionView};
 use support::*;
 
 const HOUR: u64 = 60 * 60 * 1_000;
@@ -65,7 +65,7 @@ impl Chaos {
             .filter(|token| table.service.view_for(token).is_ok())
             .cloned()
             .collect();
-        match self.below(23) {
+        match self.below(24) {
             0 => {
                 table.advance(self.below(15) as u32);
                 let _ = table
@@ -78,7 +78,20 @@ impl Chaos {
                     });
             }
             1..=3 => self.host(table, Command::DrawBall),
-            4 => self.host(table, Command::StartDrawing),
+            4 => {
+                let players: Vec<u32> = table
+                    .view(&table.host)
+                    .public
+                    .players
+                    .iter()
+                    .map(|player| player.id)
+                    .collect();
+                for player in players {
+                    let paid = self.below(4) != 0;
+                    self.host(table, Command::SetPaid { player, paid });
+                }
+                self.host(table, Command::StartDrawing);
+            }
             5 => {
                 let command = [Command::Pause, Command::Resume, Command::OpenNextGame];
                 let command = self.pick(&command).unwrap();
@@ -116,6 +129,11 @@ impl Chaos {
                         price_cents: 50 + self.below(200) as u32,
                         line_percentage: 20,
                         bingo_percentage: 60,
+                        currency: Currency::Gbp,
+                        rounding: self.below(2) == 0,
+                    },
+                    Command::SetExtraPot {
+                        amount_cents: self.below(300) as u32,
                     },
                     Command::RegenerateHostCode,
                 ];
@@ -146,6 +164,7 @@ impl Chaos {
                         card: self.below(40) as u32 + 1,
                     },
                     1 => Command::QuickPick {
+                        player: None,
                         count: self.below(3) as u32 + 1,
                     },
                     _ => Command::ReleaseCard {
@@ -194,6 +213,20 @@ impl Chaos {
                         figure,
                     },
                 );
+            }
+            19 => {
+                let pending: Vec<u32> = table
+                    .view(&table.host)
+                    .public
+                    .game
+                    .claims
+                    .iter()
+                    .filter(|claim| claim.status == bingo_protocol::ClaimStatus::Pending)
+                    .map(|claim| claim.id)
+                    .collect();
+                if let Some(claim) = self.pick(&pending) {
+                    self.host(table, Command::RejectClaim { claim });
+                }
             }
             20 => {
                 let player = self.below(6) as u32 + 1;
@@ -345,7 +378,7 @@ fn management_kind(record: &JournalRecord) -> Option<&'static str> {
 }
 
 #[test]
-fn replay_reproduces_late_cards_corrections_links_and_departures() {
+fn replay_reproduces_paper_cards_corrections_links_and_departures() {
     let mut table = Table::seeded(13);
     let (_, diego) = table.player("Diego");
     table.quick_pick(diego, 3);
@@ -360,14 +393,12 @@ fn replay_reproduces_late_cards_corrections_links_and_departures() {
         .find(|player| player.nickname == "Carmen")
         .unwrap()
         .id;
-    table.host(Command::StartDrawing);
-    table.host(Command::DrawBall);
-    table.host(Command::Pause);
     table.host(Command::RegisterPhysicalCard {
         player: carmen,
         layout: physical_layout(),
     });
-    table.host(Command::Resume);
+    table.start_drawing();
+    table.host(Command::DrawBall);
     let winner = table.win(Figure::Bingo);
     table.host(Command::CorrectWinners {
         line: vec![],
@@ -393,7 +424,7 @@ fn replay_reproduces_complete_games() {
     table.quick_pick(diego, 4);
     table.quick_pick(alejandro, 3);
     for _ in 0..2 {
-        table.host(Command::StartDrawing);
+        table.start_drawing();
         table.win(Figure::Line);
         table.win(Figure::Bingo);
         table.host(Command::OpenNextGame);
@@ -403,11 +434,38 @@ fn replay_reproduces_complete_games() {
 }
 
 #[test]
+fn replay_reproduces_rounded_prizes_and_the_extra_pot() {
+    let mut table = Table::seeded(12);
+    let (_, diego) = table.player("Diego");
+    let (_, alejandro) = table.player("Alejandro");
+    table.host(Command::ChangeConfiguration {
+        price_cents: 37,
+        line_percentage: 20,
+        bingo_percentage: 70,
+        currency: Currency::Usd,
+        rounding: true,
+    });
+    table.quick_pick(diego, 3);
+    table.quick_pick(alejandro, 1);
+    table.host(Command::SetExtraPot { amount_cents: 13 });
+    table.start_drawing();
+    table.win(Figure::Bingo);
+    table.host(Command::OpenNextGame);
+    assert_replay_matches(&table);
+    let replayed = SessionService::replay(&table.records).unwrap();
+    assert_eq!(
+        replayed.session().extra_pot(),
+        table.service.session().extra_pot()
+    );
+    assert!(replayed.session().config().rounding());
+}
+
+#[test]
 fn replay_resets_auto_draw() {
     let mut table = Table::new();
     let (_, diego) = table.player("Diego");
     table.quick_pick(diego, 1);
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     table.host(Command::SetAutoDraw {
         interval_seconds: Some(5),
     });
@@ -464,7 +522,7 @@ fn tampered_randomness_is_detected() {
 
     let (_, diego) = table.player("Diego");
     table.quick_pick(diego, 1);
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     table.host(Command::DrawBall);
     let last = table.records.len() - 1;
     table.records[last].random = vec![500];
@@ -566,7 +624,7 @@ fn auto_draw_claim_table() -> Table {
     let mut table = Table::seeded(17);
     let (_, diego) = table.player("Diego");
     table.quick_pick(diego, 3);
-    table.host(Command::StartDrawing);
+    table.start_drawing();
     table.host(Command::SetAutoDraw {
         interval_seconds: Some(5),
     });

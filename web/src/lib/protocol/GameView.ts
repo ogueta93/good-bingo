@@ -4,4 +4,4 @@ import type { ClaimView } from "./ClaimView";
 import type { GamePhase } from "./GamePhase";
 import type { SettlementView } from "./SettlementView";
 
-export type GameView = { number: number, phase: GamePhase, prizePoolCents: number, drawn: Array<number>, lineOpen: boolean, bingoOpen: boolean, claims: Array<ClaimView>, settlement: SettlementView | null, winningCards: Array<CardView>, };
+export type GameView = { number: number, phase: GamePhase, prizePoolCents: number, extraPotCents: number, drawn: Array<number>, lineOpen: boolean, bingoOpen: boolean, claims: Array<ClaimView>, settlement: SettlementView | null, winningCards: Array<CardView>, };

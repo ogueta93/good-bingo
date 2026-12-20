@@ -4,6 +4,7 @@
   interface Option {
     value: T;
     label: string;
+    title?: string;
   }
 
   interface Props {
@@ -27,7 +28,7 @@
       class={['option', { selected: option.value === value }]}
     >
       <input type="radio" {name} value={option.value} bind:group={value} />
-      <span>{option.label}</span>
+      {#if option.title}<span aria-hidden="true" title={option.title}>{option.label}</span><span class="visually-hidden">{option.title}</span>{:else}<span>{option.label}</span>{/if}
     </NeonFrame>
   {/each}
 </fieldset>

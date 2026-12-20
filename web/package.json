@@ -34,6 +34,7 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
+    "@fontsource/jersey-10": "5.3.1",
     "@fontsource/pixelify-sans": "5.3.1",
     "uqr": "0.1.3"
   }

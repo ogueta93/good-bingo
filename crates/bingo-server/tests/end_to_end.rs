@@ -83,7 +83,6 @@ async fn claim_figure(
             figure,
         })
         .await;
-    host.command(Command::Pause).await;
     let suggested = host
         .expect_event(|event| match event {
             Event::SuggestedWinners { figure: f, claims } if f == figure => Some(claims),
@@ -135,7 +134,12 @@ async fn a_full_game_survives_a_restart() {
             card: first_available,
         })
         .await;
-    diego_device.command(Command::QuickPick { count: 2 }).await;
+    diego_device
+        .command(Command::QuickPick {
+            player: None,
+            count: 2,
+        })
+        .await;
     assert_eq!(
         alejandro_device
             .request(Command::ReserveCard {
@@ -145,7 +149,10 @@ async fn a_full_game_survives_a_restart() {
         Err(ErrorCode::CardUnavailable)
     );
     alejandro_device
-        .command(Command::QuickPick { count: 3 })
+        .command(Command::QuickPick {
+            player: None,
+            count: 3,
+        })
         .await;
     assert_eq!(
         screen.request(Command::DrawBall).await,
@@ -156,6 +163,25 @@ async fn a_full_game_survives_a_restart() {
         Err(ErrorCode::Forbidden)
     );
 
+    assert_eq!(
+        second_host.request(Command::StartDrawing).await,
+        Err(ErrorCode::NoPlayersPaid)
+    );
+    second_host
+        .command(Command::SetExtraPot { amount_cents: 50 })
+        .await;
+    let extra_pot = screen
+        .expect_event(|event| match event {
+            Event::ExtraPotChanged { amount_cents } => Some(amount_cents),
+            _ => None,
+        })
+        .await;
+    assert_eq!(extra_pot, 50);
+    for player in [diego.player.unwrap(), alejandro.player.unwrap()] {
+        second_host
+            .command(Command::SetPaid { player, paid: true })
+            .await;
+    }
     second_host.command(Command::StartDrawing).await;
     let (_, view) = server.device(&session.token).await;
     let cards: Vec<Card> = view
@@ -173,7 +199,6 @@ async fn a_full_game_survives_a_restart() {
     ]);
     let mut drawn = BTreeSet::new();
     let line_card = claim_figure(Figure::Line, &mut host, &mut players, &cards, &mut drawn).await;
-    host.command(Command::Resume).await;
     let bingo_card = claim_figure(Figure::Bingo, &mut host, &mut players, &cards, &mut drawn).await;
 
     let mut probability_updates = 0;
@@ -190,9 +215,12 @@ async fn a_full_game_survives_a_restart() {
         })
         .await;
     assert!(probability_updates > 0);
-    assert_eq!(settlement.pool_cents, 600);
+    assert_eq!(settlement.pool_cents, 650);
     let paid: u32 = settlement.payouts.iter().map(|p| p.amount_cents).sum();
-    assert_eq!(paid + settlement.host_share_cents, 600);
+    assert_eq!(
+        paid + settlement.host_share_cents + settlement.carry_over_cents,
+        650
+    );
     assert!(
         settlement
             .payouts

@@ -18,6 +18,7 @@ import App from './ui/App.svelte';
 import { servicesContext } from './ui/services';
 import '@fontsource/pixelify-sans/latin-400.css';
 import '@fontsource/pixelify-sans/latin-700.css';
+import '@fontsource/jersey-10/latin-400.css';
 import './ui/styles/global.css';
 
 const endpoints = serverEndpoints(import.meta.env.VITE_SERVER_URL);
@@ -33,20 +34,25 @@ const ballCaller = new BallCaller(
 
 document.documentElement.lang = getLocale();
 
-mount(App, {
-  target: document.getElementById('app') as HTMLElement,
-  context: servicesContext({
-    entry,
-    ballCaller,
-    connect: (access) =>
-      new SessionConnection(access, {
-        transport,
-        accesses,
-        signals,
-        timer,
-        protocolVersion: PROTOCOL_VERSION,
-      }),
-    hostCommands: (sender) => new HostCommands(sender),
-    playerCommands: (sender, player) => new PlayerCommands(sender, player),
-  }),
+const target = document.getElementById('app') as HTMLElement;
+const context = servicesContext({
+  entry,
+  ballCaller,
+  connect: (access) =>
+    new SessionConnection(access, {
+      transport,
+      accesses,
+      signals,
+      timer,
+      protocolVersion: PROTOCOL_VERSION,
+    }),
+  hostCommands: (sender) => new HostCommands(sender),
+  playerCommands: (sender, player) => new PlayerCommands(sender, player),
 });
+const params = new URLSearchParams(window.location.search);
+
+if (import.meta.env.DEV && params.has('sandbox')) {
+  void import('./sandbox/start').then(({ startSandbox }) => startSandbox(target, context, params, { timer, signals }));
+} else {
+  mount(App, { target, context });
+}

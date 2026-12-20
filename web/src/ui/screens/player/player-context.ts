@@ -5,11 +5,17 @@ import type { SessionView } from '../../../lib/protocol/SessionView';
 
 export type PlayerTab = 'game' | 'results' | 'me';
 
+export interface CardFocus {
+  readonly card: number;
+}
+
 export interface PlayerContext {
   readonly view: SessionView;
   readonly commands: PlayerCommands;
   can(action: PlayerAction): boolean;
   showTab(tab: PlayerTab): void;
+  readonly cardFocus: CardFocus | null;
+  showCard(card: number): void;
   onleft(): void;
   leaveDevice(): void;
 }

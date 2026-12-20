@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { NeonTone } from './NeonFrame.svelte';
-  import { ICON_SIZE, ICON_TONES, iconLayers, type IconName } from './pixel-icons';
+  import { detailedIconLayers, detailedIconSize } from './detailed-icons';
+  import { ICON_SIZE, ICON_TONES, iconLayers, isDetailedIcon, type IconName } from './pixel-icons';
 
   interface Props {
     name: IconName;
@@ -10,12 +11,13 @@
 
   let { name, tone, class: className }: Props = $props();
 
-  const layers = $derived(iconLayers(name));
+  const layers = $derived(isDetailedIcon(name) ? detailedIconLayers(name) : iconLayers(name));
+  const size = $derived(isDetailedIcon(name) ? detailedIconSize(name) : ICON_SIZE);
 </script>
 
 <svg
   class={['pixel-icon', `tone-${tone ?? ICON_TONES[name]}`, className]}
-  viewBox="0 0 {ICON_SIZE} {ICON_SIZE}"
+  viewBox="0 0 {size} {size}"
   shape-rendering="crispEdges"
   aria-hidden="true"
   data-icon={name}
@@ -55,5 +57,21 @@
 
   .key-w {
     fill: var(--sand-200);
+  }
+
+  .key-y {
+    fill: var(--gold-300);
+  }
+
+  .key-g {
+    fill: var(--gold-500);
+  }
+
+  .key-h {
+    fill: var(--neon-gold-deep);
+  }
+
+  .key-s {
+    fill: color-mix(in srgb, var(--sand-200) 70%, var(--ink-900));
   }
 </style>

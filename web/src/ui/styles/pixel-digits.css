@@ -1,0 +1,10 @@
+/* Pixelify Sans draws 2, 8 and € almost alike; digits and the currency signs come from Jersey 10, scaled to Pixelify's height. */
+@font-face {
+  font-family: 'Pixel Digits';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0024, U+0030-0039, U+00A3, U+20AC;
+  size-adjust: 125%;
+}

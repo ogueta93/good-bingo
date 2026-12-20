@@ -12,6 +12,8 @@ class RecordingSender implements CommandSender {
   }
 }
 
+const SETTINGS = { priceCents: 100, linePercentage: 20, bingoPercentage: 70, currency: 'eur', rounding: false } as const;
+
 function setup() {
   const sender = new RecordingSender();
   return { sender, commands: new HostCommands(sender) };
@@ -20,7 +22,9 @@ function setup() {
 describe('host commands', () => {
   it('builds the protocol command for each intention', async () => {
     const { sender, commands } = setup();
-    await commands.changeSettings({ priceCents: 150, linePercentage: 20, bingoPercentage: 70 });
+    await commands.changeSettings({ priceCents: 150, linePercentage: 20, bingoPercentage: 70, currency: 'eur', rounding: true });
+    await commands.setExtraPot(150);
+    await commands.setExtraPot(0);
     await commands.addSeries(2);
     await commands.startDrawing();
     await commands.drawBall();
@@ -37,10 +41,21 @@ describe('host commands', () => {
     await commands.removePlayer(2);
     await commands.releaseRestingCards(2);
     await commands.generateLinkCode(2);
-    await commands.releasePaperCard(61);
+    await commands.setPaid(2, true);
+    await commands.addRandomCards(2, 3, 5);
+    await commands.releaseCard(61);
     await commands.regenerateHostCode();
     expect(sender.sent).toEqual([
-      { type: 'changeConfiguration', priceCents: 150, linePercentage: 20, bingoPercentage: 70 },
+      {
+        type: 'changeConfiguration',
+        priceCents: 150,
+        linePercentage: 20,
+        bingoPercentage: 70,
+        currency: 'eur',
+        rounding: true,
+      },
+      { type: 'setExtraPot', amountCents: 150 },
+      { type: 'setExtraPot', amountCents: 0 },
       { type: 'addSeries', count: 2 },
       { type: 'startDrawing' },
       { type: 'drawBall' },
@@ -57,7 +72,9 @@ describe('host commands', () => {
       { type: 'removePlayer', player: 2 },
       { type: 'releaseRestingCards', player: 2 },
       { type: 'generateLinkCode', player: 2 },
-      { type: 'releasePaperCard', card: 61 },
+      { type: 'setPaid', player: 2, paid: true },
+      { type: 'quickPick', player: 2, count: 3 },
+      { type: 'releaseCard', card: 61 },
       { type: 'regenerateHostCode' },
     ]);
   });
@@ -79,8 +96,12 @@ describe('host commands', () => {
   });
 
   it.each([
-    ['prizes over 100 %', (c: HostCommands) => c.changeSettings({ priceCents: 100, linePercentage: 40, bingoPercentage: 70 })],
-    ['a price of zero', (c: HostCommands) => c.changeSettings({ priceCents: 0, linePercentage: 20, bingoPercentage: 70 })],
+    ['prizes over 100 %', (c: HostCommands) => c.changeSettings({ ...SETTINGS, linePercentage: 40, bingoPercentage: 70 })],
+    ['a price of zero', (c: HostCommands) => c.changeSettings({ ...SETTINGS, priceCents: 0 })],
+    ['a negative extra pot', (c: HostCommands) => c.setExtraPot(-5)],
+    ['a fraction of a cent of extra pot', (c: HostCommands) => c.setExtraPot(1.5)],
+    ['no random cards', (c: HostCommands) => c.addRandomCards(2, 0, 5)],
+    ['more random cards than free', (c: HostCommands) => c.addRandomCards(2, 6, 5)],
     ['zero series', (c: HostCommands) => c.addSeries(0)],
     ['an interval of 2 seconds', (c: HostCommands) => c.setAutoDraw(2)],
     ['an interval of 61 seconds', (c: HostCommands) => c.setAutoDraw(61)],

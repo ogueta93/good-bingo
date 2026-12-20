@@ -8,7 +8,9 @@
   import TabBar, { panelId, tabId } from '../../components/TabBar.svelte';
   import { router } from '../../router/router.svelte';
   import { services } from '../../services';
+  import GameHud from '../shared/GameHud.svelte';
   import ClaimBanner from './ClaimBanner.svelte';
+  import ClaimReview from './ClaimReview.svelte';
   import GameSection from './game/GameSection.svelte';
   import PlayersSection from './players/PlayersSection.svelte';
   import ResultsSection from './results/ResultsSection.svelte';
@@ -62,10 +64,26 @@
   });
 
   const claimsWaiting = $derived(pendingClaims(view).length > 0);
+  const playing = $derived(view.public.game.phase !== 'cardSelection' && !view.public.closed);
+  let hudHeight = $state(0);
+  let tabBarHeight = $state(0);
+  let reviewing = $state(false);
+  let bannerHeight = $state(0);
 </script>
 
-<div class="host">
-  <ClaimBanner onreview={() => (tab = 'game')} />
+<div
+  class="host"
+  style:--hud-height="{playing ? hudHeight : 0}px"
+  style:--tab-bar-height="{tabBarHeight}px"
+  style:padding-bottom={claimsWaiting ? `${bannerHeight}px` : null}
+>
+  {#if playing}
+    <div class="hud" bind:clientHeight={hudHeight}>
+      <GameHud {view} />
+    </div>
+  {/if}
+  <ClaimBanner onreview={() => (reviewing = true)} bind:height={bannerHeight} />
+  <ClaimReview bind:open={reviewing} />
 
   <div class="panel" role="tabpanel" id={panelId(id, tab)} aria-labelledby={tabId(id, tab)}>
     {#if tab === 'game'}
@@ -79,7 +97,7 @@
     {/if}
   </div>
 
-  <div class="tab-bar">
+  <div class="tab-bar" bind:clientHeight={tabBarHeight}>
     <TabBar
       {id}
       label={m.host_sections_label()}
@@ -96,9 +114,19 @@
 
 <style>
   .host {
+    --floating-bottom: calc(var(--tab-bar-height) + var(--space-3));
+    --sticky-bottom: var(--tab-bar-height);
+
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  .hud {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 calc(-1 * var(--space-4));
   }
 
   .panel {
@@ -115,9 +143,14 @@
   }
 
   @media (min-width: 64rem), (max-height: 30rem) {
+    .host {
+      --floating-bottom: var(--space-4);
+      --sticky-bottom: 0px;
+    }
+
     .tab-bar {
       order: -1;
-      top: 0;
+      top: var(--hud-height);
       bottom: auto;
       margin: 0;
       border: var(--border-width) solid var(--border-subtle);

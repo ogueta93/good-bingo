@@ -24,7 +24,7 @@ impl GameRecord {
         Some(Self {
             number: game.number(),
             card_price: config.price(),
-            prize_pool: game.prize_pool(),
+            prize_pool: game.card_takings(),
             draw_history: game.drum().history().to_vec(),
             cards: game
                 .cards()

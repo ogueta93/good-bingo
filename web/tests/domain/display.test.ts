@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { pendingClaimants, standings, winningCardsByFigure } from '../../src/domain/display';
+import {
+  cardPrizeCents,
+  chanceLabel,
+  isPaidPerCard,
+  pendingClaimants,
+  standings,
+  winnerPrizes,
+  winningCardsByFigure,
+} from '../../src/domain/display';
 import type { CardView } from '../../src/lib/protocol/CardView';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
 import { DIGITAL_ROWS, PAPER_ROWS, hostView, layoutOf, player } from '../support/host-view';
 
-const ANA = player(1, 'Ana', { progress: { line: 40, bingo: 20 } });
-const LEO = player(2, 'Leo', { progress: { line: 60, bingo: 10 } });
-const MIA = player(3, 'Mia', { progress: { line: 40, bingo: 30 } });
+const ANA = player(1, 'Ana', { paid: true, progress: { line: 40, bingo: 20 } });
+const LEO = player(2, 'Leo', { paid: true, progress: { line: 60, bingo: 10 } });
+const MIA = player(3, 'Mia', { paid: true, progress: { line: 40, bingo: 30 } });
 
 function claim(id: number, playerId: number, card: number, figure: ClaimView['figure'], status: ClaimView['status']): ClaimView {
-  return { id, card, player: playerId, figure, position: 10, status, correct: true };
+  return { id, card, player: playerId, figure, position: 10, status, correct: true, marks: [] };
 }
 
 function card(id: number, rows = DIGITAL_ROWS): CardView {
@@ -17,46 +25,175 @@ function card(id: number, rows = DIGITAL_ROWS): CardView {
 }
 
 describe('standings', () => {
-  it('follows the line while it is open, highest first, then bingo progress and name', () => {
-    const view = hostView({ public: { players: [ANA, LEO, MIA] } });
+  const probabilities = {
+    line: [
+      { player: 1, percent: 30 },
+      { player: 2, percent: 50 },
+      { player: 3, percent: 30 },
+    ],
+    bingo: [
+      { player: 1, percent: 10 },
+      { player: 2, percent: 20 },
+      { player: 3, percent: 70 },
+    ],
+  };
+
+  it('follows the line while it is open, by chance, then progress and name', () => {
+    const view = hostView({ public: { players: [ANA, LEO, MIA], probabilities } });
 
     expect(standings(view)).toEqual({
       figure: 'line',
       rows: [
-        { player: 2, nickname: 'Leo', percent: 60 },
-        { player: 3, nickname: 'Mia', percent: 40 },
-        { player: 1, nickname: 'Ana', percent: 40 },
+        { player: 2, nickname: 'Leo', chance: 50 },
+        { player: 3, nickname: 'Mia', chance: 30 },
+        { player: 1, nickname: 'Ana', chance: 30 },
       ],
     });
   });
 
   it('follows bingo once the line is resolved', () => {
-    const view = hostView({ game: { lineOpen: false }, public: { players: [ANA, LEO, MIA] } });
+    const view = hostView({ game: { lineOpen: false }, public: { players: [ANA, LEO, MIA], probabilities } });
 
     expect(standings(view).figure).toBe('bingo');
-    expect(standings(view).rows.map((row) => row.nickname)).toEqual(['Mia', 'Ana', 'Leo']);
+    expect(standings(view).rows.map((row) => row.nickname)).toEqual(['Mia', 'Leo', 'Ana']);
   });
 
-  it('leaves out resting players and players without cards, rounds and cuts to the limit', () => {
+  it('orders by progress without a chance yet', () => {
+    const view = hostView({ public: { players: [ANA, LEO, MIA], probabilities: null } });
+
+    expect(standings(view).rows).toEqual([
+      { player: 2, nickname: 'Leo', chance: null },
+      { player: 3, nickname: 'Mia', chance: null },
+      { player: 1, nickname: 'Ana', chance: null },
+    ]);
+  });
+
+  it('lists only paid players with cards and cuts to the limit', () => {
     const players = [
-      player(1, 'Ana', { progress: { line: 33.4, bingo: 0 } }),
-      player(2, 'Leo', { resting: true, progress: { line: 90, bingo: 0 } }),
-      player(3, 'Mia', { cards: 0, progress: { line: 80, bingo: 0 } }),
-      player(4, 'Eva', { progress: { line: 50, bingo: 0 } }),
-      player(5, 'Teo', { progress: { line: 10, bingo: 0 } }),
+      player(1, 'Ana', { paid: true }),
+      player(2, 'Leo', { paid: false }),
+      player(3, 'Mia', { paid: true, cards: 0 }),
+      player(4, 'Eva', { paid: true }),
+      player(5, 'Teo', { paid: true }),
     ];
-    const view = hostView({ public: { players } });
+    const chances = [1, 2, 3, 4, 5].map((id) => ({ player: id, percent: id * 10 }));
+    const view = hostView({ public: { players, probabilities: { line: chances, bingo: chances } } });
 
     expect(standings(view, 2).rows).toEqual([
-      { player: 4, nickname: 'Eva', percent: 50 },
-      { player: 1, nickname: 'Ana', percent: 33 },
+      { player: 5, nickname: 'Teo', chance: 50 },
+      { player: 4, nickname: 'Eva', chance: 40 },
     ]);
   });
 
   it('does not reorder the players of the view', () => {
     const players = [ANA, LEO, MIA];
-    standings(hostView({ public: { players } }));
+    standings(hostView({ public: { players, probabilities } }));
     expect(players.map((entry) => entry.nickname)).toEqual(['Ana', 'Leo', 'Mia']);
+  });
+});
+
+describe('chanceLabel', () => {
+  it('rounds chances to whole percentages', () => {
+    expect(chanceLabel(85.7)).toBe('86%');
+    expect(chanceLabel(0)).toBe('0%');
+    expect(chanceLabel(100)).toBe('100%');
+  });
+
+  it('marks chances below one percent', () => {
+    expect(chanceLabel(0.4)).toBe('<1%');
+  });
+
+  it('shows a dash without a chance', () => {
+    expect(chanceLabel(null)).toBe('-');
+  });
+});
+
+describe('prizes per card', () => {
+  function finishedWith(payouts: { card: number; player: number; figure: 'line' | 'bingo'; amountCents: number }[]) {
+    return hostView({
+      public: { players: [ANA, LEO] },
+      game: {
+        phase: 'finished',
+        settlement: { poolCents: 1000, hostShareCents: 100, carryOverCents: 0, payouts },
+      },
+    });
+  }
+
+  it('gives the amount of each winning card of a figure', () => {
+    const view = finishedWith([
+      { card: 11, player: 1, figure: 'line', amountCents: 60 },
+      { card: 12, player: 2, figure: 'line', amountCents: 60 },
+      { card: 12, player: 2, figure: 'bingo', amountCents: 700 },
+    ]);
+
+    expect([...cardPrizeCents(view, 'line')]).toEqual([
+      [11, 60],
+      [12, 60],
+    ]);
+  });
+
+  it('shares the prize of won claims before the settlement', () => {
+    const view = hostView({
+      public: { players: [ANA, LEO] },
+      game: {
+        phase: 'drawing',
+        prizePoolCents: 1000,
+        claims: [claim(1, 1, 11, 'line', 'won'), claim(2, 2, 12, 'line', 'won'), claim(3, 2, 13, 'line', 'rejected')],
+      },
+    });
+
+    expect([...cardPrizeCents(view, 'line')]).toEqual([
+      [11, 100],
+      [12, 100],
+    ]);
+  });
+
+  it('rounds each player\'s share of won claims down to 5 cents before the settlement', () => {
+    const view = hostView({
+      public: {
+        players: [ANA, LEO],
+        config: { priceCents: 100, linePercentage: 20, bingoPercentage: 70, currency: 'eur', rounding: true },
+      },
+      game: {
+        phase: 'drawing',
+        prizePoolCents: 1000,
+        claims: [claim(1, 1, 11, 'line', 'won'), claim(2, 2, 12, 'line', 'won'), claim(3, 1, 13, 'line', 'won')],
+      },
+    });
+
+    expect(winnerPrizes(view, 'line').map(({ nickname, amountCents }) => [nickname, amountCents])).toEqual([
+      ['Ana', 130],
+      ['Leo', 65],
+    ]);
+  });
+
+  it('is paid per card when winners take different amounts', () => {
+    const view = finishedWith([
+      { card: 11, player: 1, figure: 'line', amountCents: 60 },
+      { card: 13, player: 1, figure: 'line', amountCents: 60 },
+      { card: 12, player: 2, figure: 'line', amountCents: 60 },
+    ]);
+
+    const prizes = winnerPrizes(view, 'line');
+    expect(prizes.map(({ nickname, cards, amountCents }) => [nickname, cards, amountCents])).toEqual([
+      ['Ana', [11, 13], 120],
+      ['Leo', [12], 60],
+    ]);
+    expect(isPaidPerCard(prizes)).toBe(true);
+  });
+
+  it('is not paid per card with a single winner or equal amounts', () => {
+    const equal = winnerPrizes(
+      finishedWith([
+        { card: 11, player: 1, figure: 'line', amountCents: 60 },
+        { card: 12, player: 2, figure: 'line', amountCents: 60 },
+      ]),
+      'line',
+    );
+    const single = winnerPrizes(finishedWith([{ card: 11, player: 1, figure: 'bingo', amountCents: 700 }]), 'bingo');
+
+    expect(isPaidPerCard(equal)).toBe(false);
+    expect(isPaidPerCard(single)).toBe(false);
   });
 });
 
@@ -96,6 +233,7 @@ describe('winningCardsByFigure', () => {
         settlement: {
           poolCents: 1000,
           hostShareCents: 100,
+          carryOverCents: 0,
           payouts: [
             { card: 11, player: 1, figure: 'line', amountCents: 200 },
             { card: 12, player: 2, figure: 'line', amountCents: 0 },

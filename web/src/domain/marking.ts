@@ -1,4 +1,5 @@
 import type { SessionView } from '../lib/protocol/SessionView';
+import { cardsUnderReview } from './claim-outcomes';
 import { numbersOf } from './card-filters';
 import { digitalCards } from './player-controls';
 
@@ -9,7 +10,8 @@ export interface MarkingPlan {
 }
 
 export function markingPlan(view: SessionView, card: number, number: number): MarkingPlan {
-  const withNumber = digitalCards(view).filter((own) => numbersOf(own).includes(number));
+  const locked = cardsUnderReview(view);
+  const withNumber = digitalCards(view).filter((own) => !locked.has(own.id) && numbersOf(own).includes(number));
   const tapped = withNumber.find((own) => own.id === card);
   const unmarking = Boolean(tapped?.marks.includes(number));
   const cards = withNumber

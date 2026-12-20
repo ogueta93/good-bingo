@@ -9,6 +9,7 @@ import {
 import { CARMEN } from '../support/host-view';
 import { ANA, CARD_A_ROWS, freeCard, ownCard, playerView } from '../support/player-view';
 
+const PAID_ANA = { ...ANA, paid: true };
 const FREE = Array.from({ length: 30 }, (_, index) => freeCard(100 + index, CARD_A_ROWS));
 
 function allowed(view = playerView()): PlayerAction[] {
@@ -16,14 +17,19 @@ function allowed(view = playerView()): PlayerAction[] {
 }
 
 describe('allowed player actions', () => {
-  it('offers cards, resting and leaving during card selection', () => {
+  it('offers cards, resting, renaming, card style and leaving during card selection', () => {
     expect(allowed(playerView({ public: { availableCards: FREE } }))).toEqual(
-      ['leaveSession', 'quickPick', 'release', 'rename', 'reserve', 'rest'].sort(),
+      ['changeCardStyle', 'leaveSession', 'quickPick', 'release', 'rename', 'reserve', 'rest'].sort(),
     );
   });
 
   it('does not offer more cards without free cards', () => {
-    expect(allowed()).toEqual(['leaveSession', 'release', 'rename', 'rest'].sort());
+    expect(allowed()).toEqual(['changeCardStyle', 'leaveSession', 'release', 'rename', 'rest'].sort());
+  });
+
+  it('does not offer card changes or resting once paid', () => {
+    const view = playerView({ public: { availableCards: FREE, players: [PAID_ANA, CARMEN] } });
+    expect(allowed(view)).toEqual(['changeCardStyle', 'leaveSession', 'rename'].sort());
   });
 
   it('does not offer more cards at the limit of 24', () => {
@@ -34,30 +40,33 @@ describe('allowed player actions', () => {
   });
 
   it('offers marking and only the line claim while the line is open', () => {
-    expect(allowed(playerView({ game: { phase: 'drawing', drawn: [2] } }))).toEqual(
-      ['claimLine', 'mark', 'rename'].sort(),
+    expect(allowed(playerView({ game: { phase: 'drawing', drawn: [2] }, public: { players: [PAID_ANA] } }))).toEqual(
+      ['claimLine', 'mark'].sort(),
     );
   });
 
   it('keeps marking and claiming while paused, without a resolved line', () => {
-    expect(allowed(playerView({ game: { phase: 'paused', lineOpen: false } }))).toEqual(
-      ['claimBingo', 'mark', 'rename'].sort(),
+    expect(allowed(playerView({ game: { phase: 'paused', lineOpen: false }, public: { players: [PAID_ANA] } }))).toEqual(
+      ['claimBingo', 'mark'].sort(),
     );
   });
 
-  it('offers no play to a resting player or one without cards', () => {
-    const resting = playerView({ game: { phase: 'drawing' }, public: { players: [{ ...ANA, resting: true }, CARMEN] } });
-    expect(allowed(resting)).toEqual(['rename']);
-    expect(allowed(playerView({ game: { phase: 'drawing' }, ownCards: [] }))).toEqual(['rename']);
+  it('offers no play to an unpaid player or one without cards', () => {
+    expect(allowed(playerView({ game: { phase: 'drawing' } }))).toEqual([]);
+    expect(allowed(playerView({ game: { phase: 'drawing' }, public: { players: [PAID_ANA] }, ownCards: [] }))).toEqual([]);
   });
 
   it('offers no play when every card is on paper', () => {
-    const view = playerView({ game: { phase: 'drawing' }, ownCards: [ownCard(21, CARD_A_ROWS, { onPaper: true })] });
-    expect(allowed(view)).toEqual(['rename']);
+    const view = playerView({
+      game: { phase: 'drawing' },
+      public: { players: [PAID_ANA] },
+      ownCards: [ownCard(21, CARD_A_ROWS, { onPaper: true })],
+    });
+    expect(allowed(view)).toEqual([]);
   });
 
-  it('offers leaving when the game is finished', () => {
-    expect(allowed(playerView({ game: { phase: 'finished' } }))).toEqual(['leaveSession', 'rename']);
+  it('offers leaving, renaming and card style when the game is finished', () => {
+    expect(allowed(playerView({ game: { phase: 'finished' } }))).toEqual(['changeCardStyle', 'leaveSession', 'rename']);
   });
 
   it('offers nothing in a closed session or without a player', () => {
@@ -77,9 +86,9 @@ describe('player amounts', () => {
     expect(owedCents(playerView({ public: { players: [{ ...ANA, resting: true }] } }))).toBe(0);
   });
 
-  it('takes part with cards and without resting', () => {
-    expect(isTakingPart(playerView())).toBe(true);
-    expect(isTakingPart(playerView({ ownCards: [] }))).toBe(false);
-    expect(isTakingPart(playerView({ public: { players: [{ ...ANA, resting: true }] } }))).toBe(false);
+  it('takes part once paid and with cards', () => {
+    expect(isTakingPart(playerView({ public: { players: [PAID_ANA] } }))).toBe(true);
+    expect(isTakingPart(playerView())).toBe(false);
+    expect(isTakingPart(playerView({ public: { players: [PAID_ANA] }, ownCards: [] }))).toBe(false);
   });
 });

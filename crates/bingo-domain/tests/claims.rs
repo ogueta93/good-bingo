@@ -2,7 +2,7 @@ mod support;
 
 use bingo_domain::{
     BallNumber, CardId, ClaimStatus, Figure, GamePhase, PlayerId, Session, SessionError,
-    WinProbabilityEstimator,
+    SessionEvent, WinProbabilityEstimator,
 };
 use support::*;
 
@@ -23,7 +23,7 @@ fn table(seed: u64) -> Table {
     let cards = session.available_cards();
     session.reserve(diego, cards[0]).unwrap();
     session.reserve(alejandro, cards[1]).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     Table {
         session,
         random,
@@ -41,7 +41,7 @@ fn physical_table(seed: u64) -> (Session, SeededRandom, CardId) {
     let player = join(&mut session, "Paper");
     let layout = donor.card(donor.available_cards()[0]).unwrap().layout();
     let card = session.register_physical(player, layout).unwrap().value;
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     (session, random, card)
 }
 
@@ -207,13 +207,145 @@ fn line_claim_after_line_is_resolved_is_rejected() {
 }
 
 #[test]
-fn claims_do_not_stop_the_draw() {
+fn no_ball_is_drawn_while_a_claim_waits() {
     let mut t = table(13);
     t.session.draw(&mut t.random).unwrap();
-    t.session
+    let claim = t
+        .session
         .claim(t.diego, t.diego_card, Figure::Line)
-        .unwrap();
+        .unwrap()
+        .value;
+    let drawn = t.session.drum().position();
+    assert_eq!(
+        t.session.draw(&mut t.random),
+        Err(SessionError::ClaimsPending)
+    );
+    assert_eq!(t.session.drum().position(), drawn);
+    t.session.reject_claim(claim.id).unwrap();
     assert!(t.session.draw(&mut t.random).is_ok());
+}
+
+fn undrawn_number_on(session: &Session, card: CardId) -> BallNumber {
+    session
+        .card(card)
+        .unwrap()
+        .numbers()
+        .difference(session.drum().drawn())
+        .iter()
+        .next()
+        .unwrap()
+}
+
+#[test]
+fn a_card_under_review_cannot_be_marked() {
+    let mut t = table(26);
+    let number = draw_until_card_has_drawn_number(&mut t);
+    let claim = t
+        .session
+        .claim(t.diego, t.diego_card, Figure::Line)
+        .unwrap()
+        .value;
+    assert_eq!(
+        t.session.mark(t.diego, t.diego_card, number),
+        Err(SessionError::CardUnderReview(t.diego_card))
+    );
+    assert_eq!(
+        t.session.unmark(t.diego, t.diego_card, number),
+        Err(SessionError::CardUnderReview(t.diego_card))
+    );
+    assert!(t.session.marks_of(t.diego_card).is_empty());
+
+    t.session.reject_claim(claim.id).unwrap();
+    let undrawn = undrawn_number_on(&t.session, t.diego_card);
+    t.session.mark(t.diego, t.diego_card, undrawn).unwrap();
+    assert!(t.session.marks_of(t.diego_card).contains(undrawn));
+}
+
+#[test]
+fn claims_record_the_marks_of_their_card() {
+    let mut t = table(27);
+    let drawn = draw_until_card_has_drawn_number(&mut t);
+    let undrawn = undrawn_number_on(&t.session, t.diego_card);
+    t.session.mark(t.diego, t.diego_card, drawn).unwrap();
+    t.session.mark(t.diego, t.diego_card, undrawn).unwrap();
+    let claim = t
+        .session
+        .claim(t.diego, t.diego_card, Figure::Line)
+        .unwrap()
+        .value;
+    assert_eq!(claim.marks, t.session.marks_of(t.diego_card));
+    assert_eq!(claim.marks.len(), 2);
+    assert!(!claim.correct);
+}
+
+#[test]
+fn rejecting_a_claim_corrects_the_marks_of_its_card() {
+    let mut t = table(28);
+    let card = t.diego_card;
+    draw_until(&mut t.session, &mut t.random, |s| {
+        s.card(card)
+            .unwrap()
+            .numbers()
+            .intersection(s.drum().drawn())
+            .len()
+            >= 2
+    });
+    let on_card_drawn: Vec<BallNumber> = t
+        .session
+        .card(card)
+        .unwrap()
+        .numbers()
+        .intersection(t.session.drum().drawn())
+        .iter()
+        .collect();
+    let undrawn = undrawn_number_on(&t.session, card);
+    t.session.mark(t.diego, card, on_card_drawn[0]).unwrap();
+    t.session.mark(t.diego, card, undrawn).unwrap();
+    let claim = t.session.claim(t.diego, card, Figure::Line).unwrap().value;
+
+    let outcome = t.session.reject_claim(claim.id).unwrap();
+
+    let expected = t
+        .session
+        .card(card)
+        .unwrap()
+        .numbers()
+        .intersection(t.session.drum().drawn());
+    assert_eq!(t.session.marks_of(card), expected);
+    assert!(outcome.events.contains(&SessionEvent::NumberUnmarked {
+        card,
+        number: undrawn
+    }));
+    for &number in &on_card_drawn[1..] {
+        assert!(
+            outcome
+                .events
+                .contains(&SessionEvent::NumberMarked { card, number })
+        );
+    }
+    assert!(!outcome.events.contains(&SessionEvent::NumberMarked {
+        card,
+        number: on_card_drawn[0]
+    }));
+}
+
+#[test]
+fn unpaid_players_have_no_win_probability() {
+    let mut random = SeededRandom::new(29);
+    let mut session = new_session(1, &mut random);
+    let ana = join(&mut session, "Ana");
+    let bea = join(&mut session, "Bea");
+    session.quick_pick(ana, 2, &mut random).unwrap();
+    session.quick_pick(bea, 2, &mut random).unwrap();
+    session.set_paid(ana, true).unwrap();
+    session.start_drawing().unwrap();
+
+    let probabilities = session
+        .win_probabilities(&WinProbabilityEstimator::new(100), &mut random)
+        .unwrap();
+
+    assert_eq!(probabilities.bingo.keys().collect::<Vec<_>>(), vec![&ana]);
+    assert!((probabilities.bingo[&ana] - 100.0).abs() < 1e-6);
 }
 
 #[test]
@@ -325,7 +457,7 @@ fn invalid_claim_has_no_effect_on_the_game() {
 }
 
 #[test]
-fn resolving_requires_a_paused_game() {
+fn resolving_while_drawing() {
     let mut t = table(19);
     let card = t.diego_card;
     draw_until(&mut t.session, &mut t.random, |s| {
@@ -333,53 +465,9 @@ fn resolving_requires_a_paused_game() {
     });
     mark_drawn_numbers(&mut t.session, card);
     let claim = t.session.claim(t.diego, card, Figure::Line).unwrap().value;
-    assert_eq!(
-        t.session.resolve(Figure::Line, &[claim.id]),
-        Err(SessionError::GameNotPaused)
-    );
-}
-
-#[test]
-fn late_pause_still_suggests_the_earlier_claim() {
-    let mut t = table(20);
-    let diego_card = t.diego_card;
-    let alejandro_card = t.alejandro_card;
-    draw_until(&mut t.session, &mut t.random, |s| {
-        s.card_progress(diego_card).unwrap().line == 100
-    });
-    mark_drawn_numbers(&mut t.session, diego_card);
-    let diego_claim = t
-        .session
-        .claim(t.diego, diego_card, Figure::Line)
-        .unwrap()
-        .value;
-    draw_until(&mut t.session, &mut t.random, |s| {
-        s.card_progress(alejandro_card).unwrap().line == 100
-            && s.drum().position() > diego_claim.position
-    });
-    mark_drawn_numbers(&mut t.session, alejandro_card);
-    t.session
-        .claim(t.alejandro, alejandro_card, Figure::Line)
-        .unwrap();
-
-    t.session.pause().unwrap();
-
-    assert_eq!(
-        t.session.suggested_winners(Figure::Line),
-        vec![diego_claim.id]
-    );
-    let winners = t
-        .session
-        .resolve(Figure::Line, &[diego_claim.id])
-        .unwrap()
-        .value;
-    assert_eq!(winners[0].player, t.diego);
-    assert!(
-        t.session
-            .claims()
-            .iter()
-            .any(|c| c.status == ClaimStatus::Discarded)
-    );
+    t.session.resolve(Figure::Line, &[claim.id]).unwrap();
+    assert_eq!(t.session.game_phase(), GamePhase::Drawing);
+    assert!(!t.session.is_figure_open(Figure::Line));
 }
 
 #[test]
@@ -477,7 +565,7 @@ fn paper_held_pool_table(seed: u64) -> (Session, SeededRandom, CardId) {
     let pool_card = session.available_cards()[0];
     let layout = session.card(pool_card).unwrap().layout();
     session.register_physical(player, layout).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     (session, random, pool_card)
 }
 

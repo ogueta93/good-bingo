@@ -36,34 +36,27 @@
 <script lang="ts">
   import { m } from '../../paraglide/messages';
   import { toneOf } from './Ball.svelte';
-  import {
-    BOARD_BULBS,
-    BOARD_CABINET,
-    BOARD_CELLS,
-    BOARD_HEIGHT,
-    BOARD_WIDTH,
-    CELL,
-    HALO,
-    LIT_BALL,
-    SOCKET,
-  } from './board-art';
+  import { boardArt, CELL, HALO, LIT_BALL, SOCKET } from './board-art';
 
   interface Props {
     drawn: readonly number[];
+    columns?: number;
   }
 
-  let { drawn }: Props = $props();
+  let { drawn, columns = 10 }: Props = $props();
+
+  const art = $derived(boardArt(columns));
 
   const id = $props.id();
   const drawnSet = $derived(new Set(drawn));
   const last = $derived(drawn.at(-1));
-  const lastCell = $derived(last === undefined ? undefined : BOARD_CELLS[last - 1]);
+  const lastCell = $derived(last === undefined ? undefined : art.cells[last - 1]);
   const description = $derived(
     drawn.length === 0 ? m.board_empty() : m.board_drawn({ count: drawn.length, numbers: [...drawn].sort((a, b) => a - b).join(', ') }),
   );
 </script>
 
-<svg class="board" viewBox="0 0 {BOARD_WIDTH} {BOARD_HEIGHT}" shape-rendering="crispEdges" role="img" aria-label={description}>
+<svg class="board" viewBox="0 0 {art.width} {art.height}" shape-rendering="crispEdges" role="img" aria-label={description}>
   <defs>
     <filter id="{id}-glow" x="-5%" y="-5%" width="110%" height="110%">
       <feGaussianBlur stdDeviation="1.2" result="blur" />
@@ -77,21 +70,21 @@
     </symbol>
   </defs>
 
-  {#each BOARD_CABINET as { key, path } (key)}
+  {#each art.cabinet as { key, path } (key)}
     {#if !NEON_KEYS.has(key)}<path d={path} style:fill={fillOf(key)} />{/if}
   {/each}
   <g filter="url(#{id}-glow)">
-    {#each BOARD_CABINET as { key, path } (key)}
+    {#each art.cabinet as { key, path } (key)}
       {#if NEON_KEYS.has(key)}<path d={path} style:fill={fillOf(key)} />{/if}
     {/each}
   </g>
 
-  {#each BOARD_BULBS as bulb, index (index)}
+  {#each art.bulbs as bulb, index (index)}
     <rect class="bulb" x={bulb.x} y={bulb.y} width="3" height="3" style:--phase={bulb.phase} />
   {/each}
 
   <g filter="url(#{id}-glow)">
-  {#each BOARD_CELLS as cell (cell.number)}
+  {#each art.cells as cell (cell.number)}
     {@const lit = drawnSet.has(cell.number)}
     <g class={['cell', { drawn: lit, last: cell.number === last }]} data-number={cell.number}>
       <use href="#{id}-{lit ? 'ball' : 'socket'}" x={cell.x} y={cell.y} style:--tone={lit ? toneOf(cell.number) : undefined} />

@@ -21,6 +21,10 @@ export class HostCommands {
     return this.checked(areValidSettings(settings), { type: 'changeConfiguration', ...settings });
   }
 
+  setExtraPot(amountCents: number): Promise<void> {
+    return this.checked(Number.isInteger(amountCents) && amountCents >= 0, { type: 'setExtraPot', amountCents });
+  }
+
   addSeries(count: number): Promise<void> {
     return this.checked(isValidSeriesCount(count), { type: 'addSeries', count });
   }
@@ -90,6 +94,14 @@ export class HostCommands {
     return this.sender.send({ type: 'removePlayer', player });
   }
 
+  addRandomCards(player: number, count: number, max: number): Promise<void> {
+    return this.checked(Number.isInteger(count) && count >= 1 && count <= max, { type: 'quickPick', player, count });
+  }
+
+  setPaid(player: number, paid: boolean): Promise<void> {
+    return this.sender.send({ type: 'setPaid', player, paid });
+  }
+
   releaseRestingCards(player: number): Promise<void> {
     return this.sender.send({ type: 'releaseRestingCards', player });
   }
@@ -103,8 +115,8 @@ export class HostCommands {
     return this.checked(isRegistrable(draft), { type: 'registerPhysicalCard', player, layout: draft.layout });
   }
 
-  releasePaperCard(card: number): Promise<void> {
-    return this.sender.send({ type: 'releasePaperCard', card });
+  releaseCard(card: number): Promise<void> {
+    return this.sender.send({ type: 'releaseCard', card });
   }
 
   regenerateHostCode(): Promise<void> {

@@ -57,7 +57,7 @@ fn reservation_during_a_game_is_rejected() {
     let player = join(&mut session, "Diego");
     let cards = session.available_cards();
     session.reserve(player, cards[0]).unwrap();
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
 
     assert_eq!(
         session.reserve(player, cards[1]),
@@ -135,7 +135,7 @@ fn reservations_persist_between_games() {
     let alejandro = join(&mut session, "Alejandro");
     let diego_cards = session.quick_pick(diego, 2, &mut random).unwrap().value;
     let alejandro_cards = session.quick_pick(alejandro, 3, &mut random).unwrap().value;
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
     win(&mut session, &mut random, Figure::Bingo);
 
     session.open_next_game().unwrap();
@@ -207,7 +207,7 @@ fn players_without_cards_do_not_take_part() {
     let card = session.available_cards()[0];
     session.reserve(diego, card).unwrap();
 
-    session.start_drawing().unwrap();
+    start_drawing(&mut session);
 
     assert!(
         session

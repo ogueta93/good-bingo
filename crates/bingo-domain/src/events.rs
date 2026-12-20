@@ -1,5 +1,6 @@
 use crate::claims::{Claim, Figure};
 use crate::drum::DrawnBall;
+use crate::players::CardStyle;
 use crate::prizes::Settlement;
 use crate::values::{BallNumber, CardId, GameNumber, Money, PlayerId};
 
@@ -10,6 +11,9 @@ pub enum SessionEvent {
         player: PlayerId,
     },
     ConfigurationChanged,
+    ExtraPotChanged {
+        amount: Money,
+    },
     SeriesAdded {
         cards: Vec<CardId>,
     },
@@ -63,6 +67,10 @@ pub enum SessionEvent {
     PlayerRenamed {
         player: PlayerId,
     },
+    CardStyleChanged {
+        player: PlayerId,
+        style: CardStyle,
+    },
     PlayerRestingChanged {
         player: PlayerId,
         resting: bool,
@@ -70,9 +78,9 @@ pub enum SessionEvent {
     PlayerLeft {
         player: PlayerId,
     },
-    CardJoinedGame {
-        card: CardId,
-        pool: Money,
+    PlayerPaidChanged {
+        player: PlayerId,
+        paid: bool,
     },
     GameCorrected {
         game: GameNumber,

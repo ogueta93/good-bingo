@@ -1,20 +1,22 @@
 import { act, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
 import type { GameView } from '../../src/lib/protocol/GameView';
 import type { PlayerSummary } from '../../src/lib/protocol/PlayerSummary';
+import type { ProbabilitiesView } from '../../src/lib/protocol/ProbabilitiesView';
 import type { PublicView } from '../../src/lib/protocol/PublicView';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
 import { m } from '../../src/paraglide/messages';
+import { formatMoney } from '../../src/ui/i18n/format';
 import { renderApp } from '../support/app';
 import { access, FakeSpeaker, MemoryVoicePreference } from '../support/fakes';
 import { hostView, player } from '../support/host-view';
 import { CARD_A_ROWS, CARD_B_ROWS, freeCard } from '../support/player-view';
 
 const DISPLAY = access({ gameCode: 'ABC123', role: 'display', token: 'display-token', player: null });
-const ANA = player(1, 'Ana', { cards: 2 });
-const LUIS = player(2, 'Luis', { cards: 1 });
+const ANA = player(1, 'Ana', { cards: 2, paid: true });
+const LUIS = player(2, 'Luis', { cards: 1, paid: true });
 const RAQUEL = player(3, 'Raquel', { cards: 3, resting: true });
 
 interface Changes {
@@ -27,12 +29,50 @@ function displayView(changes: Changes = {}): SessionView {
   return { ...base, role: 'display', me: null, host: null, ownCards: [] };
 }
 
-function drawing(players: PlayerSummary[], game: Partial<GameView> = {}): SessionView {
-  return displayView({ game: { phase: 'drawing', drawn: [2, 23, 45], ...game }, public: { players } });
+function drawing(
+  players: PlayerSummary[],
+  game: Partial<GameView> = {},
+  probabilities: ProbabilitiesView | null = null,
+): SessionView {
+  return displayView({ game: { phase: 'drawing', drawn: [2, 23, 45], ...game }, public: { players, probabilities } });
 }
 
+function chances(line: Record<number, number>, bingo: Record<number, number> = {}): ProbabilitiesView {
+  const entries = (percents: Record<number, number>) =>
+    Object.entries(percents).map(([id, percent]) => ({ player: Number(id), percent }));
+  return { line: entries(line), bingo: entries(bingo) };
+}
+
+const money = (cents: number) => formatMoney(cents, 'es').replace(/\s/g, ' ');
+
+function stubLayout(width: number, height: number) {
+  const client = (value: number) => ({ configurable: true, get: () => value });
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', client(width));
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', client(height));
+  });
+  afterAll(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
+  });
+}
+
+beforeAll(() => {
+  Element.prototype.animate ??= function animate() {
+    const animation = {
+      onfinish: null as (() => void) | null,
+      cancel() {},
+      finish() {},
+      currentTime: 0,
+      playState: 'finished',
+    };
+    void Promise.resolve().then(() => animation.onfinish?.());
+    return animation as unknown as Animation;
+  };
+});
+
 function claim(id: number, card: number, playerId: number, figure: ClaimView['figure'], status: ClaimView['status']): ClaimView {
-  return { id, card, player: playerId, figure, position: 3, status, correct: status !== 'rejected' };
+  return { id, card, player: playerId, figure, position: 3, status, correct: status !== 'rejected', marks: [] };
 }
 
 async function displayApp(view: SessionView, speaker = new FakeSpeaker(), voice = new MemoryVoicePreference(false)) {
@@ -65,16 +105,16 @@ describe('display during card selection', () => {
   it('invites players with the game code and a QR link', async () => {
     await displayApp(displayView());
     expect(screen.getByText(m.display_join_title())).toBeInTheDocument();
-    expect(screen.getByText('ABC123')).toBeInTheDocument();
+    expect(document.querySelector('.code-value')).toHaveTextContent('ABC123');
     expect(screen.getByRole('img', { name: m.invite_players_qr_label({ gameCode: 'ABC123' }) })).toBeInTheDocument();
   });
 
-  it('lists the players with their cards and who is resting', async () => {
+  it('lists the players with their cards, who has paid and who is resting', async () => {
     await displayApp(displayView());
     const list = screen.getAllByRole('listitem').map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
     expect(list).toEqual([
-      `Ana ${m.display_player_cards({ count: 2 })}`,
-      `Luis ${m.display_player_cards({ count: 1 })}`,
+      `Ana ${m.display_player_cards({ count: 2 })} ${m.paid_badge()}`,
+      `Luis ${m.display_player_cards({ count: 1 })} ${m.paid_badge()}`,
       `Raquel ${m.player_resting()}`,
     ]);
   });
@@ -92,29 +132,26 @@ describe('display while drawing', () => {
     expect(document.querySelector('svg.board .cell.last')).toHaveAttribute('data-number', '45');
   });
 
-  it('ranks the players for the line, leaving out those resting', async () => {
+  it('ranks the paid players for the line by their chance', async () => {
     await displayApp(
-      drawing([
-        player(1, 'Ana', { progress: { line: 40, bingo: 20 } }),
-        player(2, 'Luis', { progress: { line: 80, bingo: 10 } }),
-        { ...RAQUEL, progress: { line: 100, bingo: 50 } },
-      ]),
+      drawing(
+        [ANA, LUIS, { ...RAQUEL, paid: false }, player(4, 'Eva', { cards: 0, paid: true })],
+        {},
+        chances({ 1: 40, 2: 55.6, 3: 90, 4: 0 }),
+      ),
     );
     expect(standings()).toHaveAccessibleName(m.display_standings_label({ figure: m.figure_line() }));
     expect(standingNames()).toEqual(['Luis', 'Ana']);
-    expect(within(row('Luis')!).getByText('80%')).toBeInTheDocument();
+    expect(within(row('Luis')!).getByText('56%')).toBeInTheDocument();
+    expect(within(row('Ana')!).getByText('40%')).toBeInTheDocument();
   });
 
   it('ranks for the bingo once the line is won', async () => {
-    await displayApp(
-      drawing(
-        [player(1, 'Ana', { progress: { line: 100, bingo: 60 } }), player(2, 'Luis', { progress: { line: 80, bingo: 30 } })],
-        { lineOpen: false },
-      ),
-    );
+    await displayApp(drawing([ANA, LUIS], { lineOpen: false }, chances({ 1: 10, 2: 90 }, { 1: 60, 2: 0.4 })));
     expect(standings()).toHaveAccessibleName(m.display_standings_label({ figure: m.figure_bingo() }));
     expect(standingNames()).toEqual(['Ana', 'Luis']);
     expect(within(row('Ana')!).getByText('60%')).toBeInTheDocument();
+    expect(within(row('Luis')!).getByText('<1%')).toBeInTheDocument();
   });
 
   describe('when the order changes', () => {
@@ -122,13 +159,8 @@ describe('display while drawing', () => {
     afterEach(() => vi.useRealTimers());
 
     it('marks who climbs and who drops for a while', async () => {
-      const app = await displayApp(
-        drawing([player(1, 'Ana', { progress: { line: 60, bingo: 0 } }), player(2, 'Luis', { progress: { line: 20, bingo: 0 } })]),
-      );
-      await update(
-        app,
-        drawing([player(1, 'Ana', { progress: { line: 60, bingo: 0 } }), player(2, 'Luis', { progress: { line: 80, bingo: 0 } })]),
-      );
+      const app = await displayApp(drawing([ANA, LUIS], {}, chances({ 1: 60, 2: 20 })));
+      await update(app, drawing([ANA, LUIS], {}, chances({ 1: 60, 2: 80 })));
       expect(standingNames()).toEqual(['Luis', 'Ana']);
       expect(row('Luis')).toHaveClass('up');
       expect(row('Ana')).toHaveClass('down');
@@ -142,7 +174,7 @@ describe('display while drawing', () => {
   it('announces pending claims by nickname', async () => {
     await displayApp(drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 21, 2, 'line', 'pending')] }));
     const announcement = screen.getByRole('region', { name: m.display_claims_label() });
-    expect(announcement).toHaveTextContent(m.display_claims_line({ nickname: 'Luis' }));
+    expect(announcement).toHaveTextContent(m.display_claims_line({ names: 'Luis' }));
   });
 
   it('drops the announcement once the claim is resolved', async () => {
@@ -159,27 +191,30 @@ describe('display while drawing', () => {
       const app = await displayApp(drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 21, 2, 'line', 'pending')] }));
       await update(app, drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 21, 2, 'line', 'rejected')] }));
       expect(screen.queryByRole('region', { name: m.display_claims_label() })).not.toBeInTheDocument();
-      expect(screen.getByText(m.display_rejected_line({ nickname: 'Luis' }))).toBeInTheDocument();
+      expect(screen.getByText(m.display_rejected_line({ names: 'Luis' }))).toBeInTheDocument();
 
       await act(() => vi.advanceTimersByTime(6000));
-      expect(screen.queryByText(m.display_rejected_line({ nickname: 'Luis' }))).not.toBeInTheDocument();
+      expect(screen.queryByText(m.display_rejected_line({ names: 'Luis' }))).not.toBeInTheDocument();
     });
   });
 });
 
 describe('display when the game is finished', () => {
-  const finished = (payouts: { card: number; player: number; figure: 'line' | 'bingo' }[]) =>
+  stubLayout(1600, 900);
+
+  const finished = (payouts: { card: number; player: number; figure: 'line' | 'bingo' }[], carryOverCents = 0) =>
     displayView({
       public: { players: [ANA, LUIS] },
       game: {
         phase: 'finished',
-        drawn: [2, 13, 23, 45, 71, 6, 18, 34, 58, 80, 8, 27, 49, 64, 87],
+        drawn: [2, 13, 23, 45, 71, 6, 18, 34, 58, 80, 8, 27, 49, 64, 87, 4, 36, 52, 77],
         lineOpen: false,
         bingoOpen: false,
         winningCards: [freeCard(21, CARD_A_ROWS), freeCard(22, CARD_B_ROWS)],
         settlement: {
           poolCents: 300,
           hostShareCents: 30,
+          carryOverCents,
           payouts: payouts.map((payout) => ({ ...payout, amountCents: payout.figure === 'line' ? 60 : 210 })),
         },
       },
@@ -188,8 +223,19 @@ describe('display when the game is finished', () => {
   it('shows each winning card with its drawn numbers marked', async () => {
     await displayApp(finished([{ card: 22, player: 2, figure: 'line' }, { card: 21, player: 1, figure: 'bingo' }]));
     expect(winnerCard('Ana', 21)?.querySelectorAll('.cell.marked')).toHaveLength(15);
-    expect(winnerCard('Luis', 22)?.querySelectorAll('.cell.marked')).toHaveLength(1);
+    expect(winnerCard('Luis', 22)?.querySelectorAll('.cell.marked')).toHaveLength(5);
     expect(screen.getByRole('heading', { name: m.settlement_title({ number: 1 }) })).toBeInTheDocument();
+  });
+
+  it('ends the prize table with the money going to the next game extra pot', async () => {
+    await displayApp(finished([{ card: 21, player: 1, figure: 'bingo' }], 14));
+    const row = screen.getByText(m.settlement_carry_over()).closest('li, tr, .row, div');
+    expect(row).toHaveTextContent(money(14));
+  });
+
+  it('shows no extra pot row when nothing is carried over', async () => {
+    await displayApp(finished([{ card: 21, player: 1, figure: 'bingo' }]));
+    expect(screen.queryByText(m.settlement_carry_over())).not.toBeInTheDocument();
   });
 
   it('follows a correction of the winners', async () => {
@@ -200,16 +246,116 @@ describe('display when the game is finished', () => {
   });
 });
 
+describe('display announcements', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  const extraPotAnnouncement = () => screen.queryByRole('region', { name: m.display_extra_pot_label() });
+
+  it('announces a new extra pot for a few seconds', async () => {
+    const app = await displayApp(displayView());
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'extraPotChanged', amountCents: 150 } }));
+    expect(extraPotAnnouncement()).toHaveTextContent(m.display_extra_pot({ amount: money(150) }));
+
+    await act(() => vi.advanceTimersByTime(6000));
+    expect(extraPotAnnouncement()).not.toBeInTheDocument();
+  });
+
+  it('announces that the extra pot was removed', async () => {
+    const app = await displayApp(displayView({ game: { extraPotCents: 150 } }));
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'extraPotChanged', amountCents: 0 } }));
+    expect(extraPotAnnouncement()).toHaveTextContent(m.display_extra_pot_removed());
+  });
+
+  it('shows the extra pot beside the pool before the game', async () => {
+    await displayApp(displayView({ game: { extraPotCents: 150 } }));
+    expect(screen.getByText(m.extra_pot_badge({ amount: money(150) }))).toBeInTheDocument();
+  });
+
+  it('announces an expelled player for a few seconds', async () => {
+    const app = await displayApp(displayView());
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'playerExpelled', nickname: 'Ana' } }));
+    const announcement = screen.getByRole('region', { name: m.display_expelled_label() });
+    expect(announcement).toHaveTextContent(m.display_expelled({ names: 'Ana' }));
+
+    await act(() => vi.advanceTimersByTime(6000));
+    expect(screen.queryByRole('region', { name: m.display_expelled_label() })).not.toBeInTheDocument();
+  });
+});
+
+describe('display win celebration', () => {
+  stubLayout(1600, 900);
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  const lineClaims = (status: ClaimView['status']) => [
+    claim(1, 21, 1, 'line', status),
+    claim(2, 22, 1, 'line', status),
+    claim(3, 23, 2, 'line', status),
+  ];
+  const winningCards = [freeCard(21, CARD_A_ROWS), freeCard(22, CARD_B_ROWS), freeCard(23, CARD_A_ROWS)];
+
+  function lineWon(rounding: boolean, status: ClaimView['status']): SessionView {
+    const view = drawing([ANA, LUIS], {
+      prizePoolCents: 900,
+      claims: lineClaims(status),
+      lineOpen: status !== 'won',
+      winningCards: status === 'won' ? winningCards : [],
+    });
+    return { ...view, public: { ...view.public, config: { ...view.public.config, rounding } } };
+  }
+
+  async function celebrate(rounding: boolean) {
+    const app = await displayApp(lineWon(rounding, 'pending'));
+    await update(app, lineWon(rounding, 'won'));
+    return app;
+  }
+
+  const congrats = () => screen.queryByRole('region', { name: m.display_congrats_label() });
+  const stickers = () => [...congrats()!.querySelectorAll('.sticker .amount')].map((sticker) => sticker.textContent?.replace(/\s/g, ' '));
+  const tags = () => [...congrats()!.querySelectorAll('.tag .label')].map((tag) => tag.textContent);
+
+  it('groups the winning cards of each player under one name tag', async () => {
+    await celebrate(false);
+    expect(tags()).toEqual(['Ana', 'Luis']);
+    expect(congrats()!.querySelectorAll('.group.shared')).toHaveLength(1);
+  });
+
+  it('shows the total of a marquee with several cards when paid per card', async () => {
+    await celebrate(false);
+    expect(congrats()).toHaveTextContent(m.display_prize_per_card({ amount: money(60) }));
+    expect(stickers()).toEqual([money(120)]);
+  });
+
+  it('shows every marquee total and no per-card amount with rounding', async () => {
+    await celebrate(true);
+    expect(congrats()).not.toHaveTextContent(m.display_prize_per_card({ amount: money(60) }));
+    expect(stickers()).toEqual([money(120), money(60)]);
+  });
+
+  it('ends the line celebration after six seconds', async () => {
+    await celebrate(false);
+    await act(() => vi.advanceTimersByTime(5900));
+    expect(congrats()).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTime(200));
+    await act(() => Promise.resolve());
+    expect(congrats()).not.toBeInTheDocument();
+  });
+});
+
 describe('display voice', () => {
+  const voiceButton = () => screen.queryByRole('button', { name: m.voice_label() });
+
   it('can be turned on and confirms it out loud', async () => {
     const user = userEvent.setup();
     const speaker = new FakeSpeaker();
     const voice = new MemoryVoicePreference(false);
     await displayApp(displayView(), speaker, voice);
-    await user.click(screen.getByRole('button', { name: m.voice_on_button() }));
+    expect(voiceButton()).toHaveAttribute('aria-pressed', 'false');
+    await user.click(voiceButton()!);
     expect(speaker.spoken).toEqual([{ text: m.voice_ready(), lang: 'es-ES' }]);
     expect(voice.on).toBe(true);
-    expect(screen.getByRole('button', { name: m.voice_off_button() })).toHaveAttribute('aria-pressed', 'true');
+    expect(voiceButton()).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('calls new balls while it is on', async () => {
@@ -230,19 +376,19 @@ describe('display voice', () => {
     expect(speaker.spoken.at(-1)).toEqual({ text: m.call_rejected_bingo({ nickname: 'Luis' }), lang: 'es-ES' });
   });
 
-  it('asks for a tap when the browser needs one first', async () => {
+  it('glows asking for a tap when the browser needs one first', async () => {
     const user = userEvent.setup();
     const speaker = new FakeSpeaker(true, false);
     await displayApp(displayView(), speaker, new MemoryVoicePreference(true));
-    const activate = screen.getByRole('button', { name: m.voice_activate_button() });
+    expect(voiceButton()!.closest('.voice')).toHaveClass('waiting');
     speaker.activated = true;
-    await user.click(activate);
-    expect(screen.getByRole('button', { name: m.voice_off_button() })).toBeInTheDocument();
+    await user.click(voiceButton()!);
+    expect(voiceButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(voiceButton()!.closest('.voice')).not.toHaveClass('waiting');
   });
 
-  it('says when the device cannot speak', async () => {
+  it('offers no voice button when the device cannot speak', async () => {
     await displayApp(displayView(), new FakeSpeaker(false));
-    expect(screen.getByText(m.voice_unavailable())).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: m.voice_on_button() })).not.toBeInTheDocument();
+    expect(voiceButton()).not.toBeInTheDocument();
   });
 });

@@ -65,9 +65,10 @@ fn domain_code(error: &SessionError) -> ErrorCode {
         SessionError::NoCardsSold => ErrorCode::NoCardsSold,
         SessionError::DrumEmpty => ErrorCode::DrumEmpty,
         SessionError::GamePaused => ErrorCode::GamePaused,
-        SessionError::GameNotPaused => ErrorCode::GameNotPaused,
+        SessionError::ClaimsPending => ErrorCode::ClaimsPending,
         SessionError::NumberNotOnCard => ErrorCode::NumberNotOnCard,
         SessionError::PhysicalCardNotMarkable => ErrorCode::PhysicalCardNotMarkable,
+        SessionError::CardUnderReview(_) => ErrorCode::CardUnderReview,
         SessionError::HostOnlyClaim => ErrorCode::HostOnlyClaim,
         SessionError::FigureClosed => ErrorCode::FigureClosed,
         SessionError::NoWinnersSelected => ErrorCode::NoWinnersSelected,
@@ -77,6 +78,10 @@ fn domain_code(error: &SessionError) -> ErrorCode {
         SessionError::InvalidName => ErrorCode::InvalidNickname,
         SessionError::NameTaken => ErrorCode::NicknameTaken,
         SessionError::PlayerNotResting(_) => ErrorCode::PlayerNotResting,
+        SessionError::PlayerPaid(_) => ErrorCode::PlayerPaid,
+        SessionError::NothingToPay(_) => ErrorCode::NothingToPay,
+        SessionError::PlayerResting(_) => ErrorCode::PlayerResting,
+        SessionError::NoPlayersPaid => ErrorCode::NoPlayersPaid,
         SessionError::InvalidWinner(_) => ErrorCode::InvalidWinner,
     }
 }

@@ -22,6 +22,8 @@
     variant?: ButtonVariant;
     icon?: IconName;
     busy?: boolean;
+    size?: 'normal' | 'small';
+    iconOnly?: boolean;
     children: Snippet;
   }
 
@@ -29,6 +31,8 @@
     variant = 'primary',
     icon,
     busy = false,
+    size = 'normal',
+    iconOnly = false,
     type = 'button',
     disabled = false,
     class: className,
@@ -39,7 +43,7 @@
 
 <button
   {...rest}
-  class={['button', `tone-${TONES[variant]}`, className]}
+  class={['button', `tone-${TONES[variant]}`, { small: size === 'small', 'icon-only': iconOnly }, className]}
   {type}
   disabled={disabled || busy}
   aria-busy={busy}
@@ -47,7 +51,7 @@
   {#if icon}
     <PixelIcon name={icon} tone={TONES[variant]} class="button-icon" />
   {/if}
-  <span class="label">{@render children()}</span>
+  <span class={['label', { 'visually-hidden': iconOnly }]}>{@render children()}</span>
   {#if busy}
     <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
   {/if}
@@ -89,6 +93,23 @@
     transition:
       transform 60ms steps(1),
       filter 120ms;
+  }
+
+  .button.small {
+    min-height: 2.25rem;
+    min-width: 2.25rem;
+    padding: var(--space-1) var(--space-3);
+    gap: var(--space-1);
+    font-size: var(--text-s);
+  }
+
+  .button.icon-only {
+    gap: 0;
+    padding-inline: var(--space-1);
+  }
+
+  .button.icon-only :global(.button-icon) {
+    margin: 0;
   }
 
   .button:hover:not(:disabled) {
