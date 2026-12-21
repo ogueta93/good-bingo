@@ -83,6 +83,57 @@
   }
 
   @media (orientation: landscape) and (max-height: 32rem) {
+    dialog:not(.fullscreen) {
+      width: min(40rem, calc(100% - 2 * var(--space-3)));
+      max-height: calc(100dvh - 2 * var(--space-2));
+      overflow: hidden;
+    }
+
+    dialog.wide:not(.fullscreen) {
+      width: min(60rem, 96vw);
+    }
+
+    dialog:not(.fullscreen) > :global(.panel) {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 2 * var(--space-2) - 4 * var(--px));
+    }
+
+    dialog > :global(.panel) > :global(.band) {
+      padding-block: var(--space-1);
+    }
+
+    dialog:not(.fullscreen) > :global(.panel) > :global(.content) {
+      display: flex;
+      flex-direction: row;
+      min-height: 0;
+      padding: var(--space-3);
+    }
+
+    dialog:not(.fullscreen) .body {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      display: grid;
+      align-content: start;
+      gap: var(--space-3);
+    }
+
+    dialog:not(.fullscreen) .actions {
+      position: static;
+      flex-direction: column-reverse;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      align-items: stretch;
+      width: 12rem;
+      margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-3);
+      padding: var(--space-3);
+      overflow-y: auto;
+      border-top: 0;
+      border-left: var(--px) solid var(--tone-deep);
+      box-shadow: none;
+    }
+
     dialog.fullscreen > :global(.panel) > :global(.content) {
       flex-direction: row;
     }

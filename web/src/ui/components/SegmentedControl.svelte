@@ -1,10 +1,13 @@
 <script lang="ts" generics="T extends string">
   import NeonFrame from './NeonFrame.svelte';
+  import PixelIcon from './PixelIcon.svelte';
+  import type { IconName } from './pixel-icons';
 
   interface Option {
     value: T;
     label: string;
     title?: string;
+    icon?: IconName;
   }
 
   interface Props {
@@ -28,7 +31,8 @@
       class={['option', { selected: option.value === value }]}
     >
       <input type="radio" {name} value={option.value} bind:group={value} />
-      {#if option.title}<span aria-hidden="true" title={option.title}>{option.label}</span><span class="visually-hidden">{option.title}</span>{:else}<span>{option.label}</span>{/if}
+      {#if option.icon}<PixelIcon name={option.icon} class="option-icon" />{/if}
+      {#if option.title}<span aria-hidden="true" title={option.title}>{option.label}</span><span class="visually-hidden">{option.title}</span>{:else}<span class="option-label">{option.label}</span>{/if}
     </NeonFrame>
   {/each}
 </fieldset>
@@ -50,6 +54,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: var(--space-1);
     min-height: var(--touch-target);
     padding: var(--space-2);
     text-align: center;

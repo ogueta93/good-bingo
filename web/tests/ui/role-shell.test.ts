@@ -1,9 +1,10 @@
-import { act, screen, waitFor } from '@testing-library/svelte';
+import { act, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { m } from '../../src/paraglide/messages';
-import { access, startingView } from '../support/fakes';
+import { access, FakeFullscreen, startingView } from '../support/fakes';
 import { renderApp } from '../support/app';
+import { FakeSpeaker, MemoryVoicePreference } from '../support/fakes';
 
 const PLAY = { name: 'role', role: 'player', gameCode: 'ABC123' } as const;
 const DIEGO = access({ gameCode: 'ABC123', role: 'player', token: 'diego-token', player: 1 });
@@ -128,5 +129,65 @@ describe('role screens', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: m.join_button() })).toBeInTheDocument());
     expect(app.transport.latest.closed).toBe(true);
     expect(app.accesses.all()).toEqual([DIEGO, OTHER]);
+  });
+});
+
+describe('fullscreen button', () => {
+  const ROLES = [
+    { role: 'player', stored: DIEGO, view: 'diego' },
+    { role: 'host', stored: HOST, view: 'host' },
+    { role: 'display', stored: access({ gameCode: 'ABC123', role: 'display', token: 'display-token', player: null }), view: 'diego' },
+  ] as const;
+
+  async function connected(role: (typeof ROLES)[number], fullscreen: FakeFullscreen) {
+    const app = renderApp(
+      { name: 'role', role: role.role, gameCode: 'ABC123' },
+      [role.stored],
+      undefined,
+      new FakeSpeaker(),
+      new MemoryVoicePreference(),
+      { fullscreen },
+    );
+    await act(() => {
+      app.transport.latest.open();
+      app.transport.latest.receive({ type: 'snapshot', view: startingView(role.view) });
+    });
+    return app;
+  }
+
+  it.each(ROLES)('is offered to the $role and asks to toggle fullscreen', async (role) => {
+    const fullscreen = new FakeFullscreen();
+    await connected(role, fullscreen);
+
+    const bar = screen.getByRole('banner');
+    await userEvent.click(within(bar).getByRole('button', { name: m.fullscreen_enter_button() }));
+
+    expect(fullscreen.toggles).toBe(1);
+  });
+
+  it.each(ROLES)('is hidden from the $role where fullscreen is not available', async (role) => {
+    await connected(role, new FakeFullscreen(false));
+
+    expect(screen.queryByRole('button', { name: m.fullscreen_enter_button() })).not.toBeInTheDocument();
+  });
+
+  it('follows the browser entering and leaving fullscreen', async () => {
+    const fullscreen = new FakeFullscreen();
+    await connected(ROLES[0], fullscreen);
+
+    await act(() => fullscreen.change(true));
+    expect(screen.getByRole('button', { name: m.fullscreen_leave_button() })).toHaveAttribute('aria-pressed', 'true');
+
+    await act(() => fullscreen.change(false));
+    expect(screen.getByRole('button', { name: m.fullscreen_enter_button() })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('keeps the accessible names of the icon-only top bar actions, in Spanish', async () => {
+    await connected(ROLES[0], new FakeFullscreen());
+
+    expect(m.fullscreen_enter_button({}, { locale: 'es' })).not.toBe(m.fullscreen_enter_button({}, { locale: 'en' }));
+    expect(screen.getByRole('button', { name: m.fullscreen_enter_button({}, { locale: 'es' }) })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: m.leave_title({}, { locale: 'es' }) })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: m.resting_title({}, { locale: 'es' }) })).toBeInTheDocument();
   });
 });

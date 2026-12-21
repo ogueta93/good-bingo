@@ -159,6 +159,7 @@
     display: grid;
     gap: var(--space-2);
     min-width: 0;
+    container-type: inline-size;
   }
 
   .track {
@@ -203,6 +204,12 @@
     color: var(--text-strong);
     font-family: var(--font-pixel);
     text-align: center;
+  }
+
+  @container (max-width: 22rem) {
+    .track {
+      grid-auto-columns: 100%;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

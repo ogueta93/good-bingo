@@ -14,9 +14,10 @@
     nicknameOf: (player: number) => string;
     highlightPlayer?: number;
     summarized?: readonly Figure[];
+    spread?: boolean;
   }
 
-  let { settlement, gameNumber, nicknameOf, highlightPlayer, summarized = [] }: Props = $props();
+  let { settlement, gameNumber, nicknameOf, highlightPlayer, summarized = [], spread = false }: Props = $props();
 
   const FIGURES: readonly Figure[] = ['line', 'bingo'];
 
@@ -82,4 +83,4 @@
   });
 </script>
 
-<PayoutPanel title={m.settlement_title({ number: gameNumber })} sign={m.payout_sign()} {sections} />
+<PayoutPanel title={m.settlement_title({ number: gameNumber })} sign={m.payout_sign()} {sections} {spread} />

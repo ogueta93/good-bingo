@@ -33,7 +33,7 @@
   }
 </script>
 
-<Dialog bind:open title={m.arbitration_title()} sheet>
+<Dialog bind:open title={m.arbitration_title()} sheet wide>
   {#if open}
     <Arbitration {selection} />
   {/if}
@@ -65,5 +65,13 @@
 
   .buttons > :global(.button:not(:first-child)) {
     flex: 1 1 auto;
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .buttons {
+      flex: none;
+      flex-direction: column-reverse;
+      gap: var(--space-2);
+    }
   }
 </style>

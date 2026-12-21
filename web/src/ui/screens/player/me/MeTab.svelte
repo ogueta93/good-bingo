@@ -26,6 +26,7 @@
 </script>
 
 {#if self}
+<div class="me">
   <Panel title={m.me_title()}>
     <form class="stack" onsubmit={rename} novalidate>
       <TextField
@@ -57,12 +58,36 @@
       onchange={(style) => context.commands.setCardStyle(style)}
     />
   </Panel>
+</div>
 {/if}
 
 <style>
+  .me {
+    display: grid;
+    gap: var(--space-4);
+    align-items: start;
+  }
+
   .stack {
     display: grid;
     gap: var(--space-2);
+  }
+
+  .stack > :global(.button) {
+    justify-self: start;
+  }
+
+  @media (orientation: landscape) and (min-width: 40rem) {
+    .me {
+      grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .me {
+      grid-template-columns: minmax(13rem, 0.7fr) minmax(0, 2fr);
+      gap: var(--space-3);
+    }
   }
 
   .hint {

@@ -39,6 +39,7 @@
 {#if selectedPlayer}
   <PlayerDetail player={selectedPlayer} onback={() => (selected = null)} />
 {:else}
+  <div class={['layout', { adding: context.can('addPlayer') }]}>
   {#if context.can('addPlayer')}
     <AddPlayerForm />
   {/if}
@@ -92,6 +93,7 @@
       </ul>
     {/if}
   </Panel>
+  </div>
 {/if}
 
 <ConfirmDialog
@@ -103,6 +105,18 @@
 />
 
 <style>
+  .layout {
+    display: grid;
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  @media (orientation: landscape) and (min-width: 48rem) {
+    .layout.adding {
+      grid-template-columns: minmax(15rem, 0.8fr) minmax(0, 1.6fr);
+    }
+  }
+
   .players {
     display: grid;
     gap: var(--space-2);
@@ -174,5 +188,43 @@
 
   .hint {
     color: var(--text-muted);
+  }
+
+  @media (orientation: landscape) and (min-width: 48rem) {
+    .players :global(.row) {
+      grid-template-columns: minmax(0, 1fr) auto auto auto;
+      padding: var(--space-2) var(--space-3);
+    }
+
+    .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badges:last-child {
+      grid-column: auto;
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .layout.adding {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+
+    .players :global(.expel) {
+      min-width: 2.5rem;
+      padding-inline: var(--space-2);
+    }
+
+    .players :global(.expel .label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 </style>

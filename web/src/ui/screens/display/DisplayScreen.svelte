@@ -226,7 +226,13 @@
   }
 
   .settlement {
+    --payout-text: clamp(var(--text-s), 1.15vw, 1.75rem);
+
     padding: var(--space-3);
+  }
+
+  .settlement :global(.payout) {
+    width: clamp(24rem, 34vw, 46rem);
   }
 
   .winners {

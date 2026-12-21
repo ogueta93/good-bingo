@@ -43,6 +43,7 @@ export default defineConfig(({ mode }) => {
         },
         {
           extends: true,
+          resolve: { conditions: ['browser'] },
           test: {
             name: 'browser',
             include: ['tests/browser/**/*.test.ts'],

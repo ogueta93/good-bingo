@@ -62,9 +62,9 @@
           label={m.card_view_label()}
           bind:value={cardView.current}
           options={[
-            { value: 'carousel', label: m.card_view_carousel() },
-            { value: 'list', label: m.card_view_list() },
-            { value: 'compact', label: m.card_view_compact() },
+            { value: 'carousel', label: m.card_view_carousel(), icon: 'viewCarousel' },
+            { value: 'list', label: m.card_view_list(), icon: 'viewList' },
+            { value: 'compact', label: m.card_view_compact(), icon: 'viewCompact' },
           ]}
         />
       </div>
@@ -80,11 +80,13 @@
       {/snippet}
     </Carousel>
   {:else}
-    {#each items as item (key(item))}
-      <div class="slot" animate:flip={{ duration: reorderMs }}>
-        {@render card(item, { compact: view === 'compact', bleed: true })}
-      </div>
-    {/each}
+    <div class="slots">
+      {#each items as item (key(item))}
+        <div class="slot" animate:flip={{ duration: reorderMs }}>
+          {@render card(item, { compact: view === 'compact', bleed: true })}
+        </div>
+      {/each}
+    </div>
   {/if}
 </section>
 
@@ -98,6 +100,27 @@
 
   .my-cards.compact {
     gap: var(--space-3);
+  }
+
+  .slots {
+    --card-min: 20rem;
+
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
+    gap: var(--space-4) var(--space-3);
+    align-items: start;
+  }
+
+  .compact .slots {
+    --card-min: 13rem;
+
+    gap: var(--space-3);
+  }
+
+  @media (orientation: portrait) and (max-width: 40rem) {
+    .slots {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .heading {
@@ -130,7 +153,7 @@
     padding: var(--space-1) var(--space-2);
   }
 
-  @media (max-width: 30rem) {
+  @media (max-width: 30rem), (orientation: landscape) and (max-height: 32rem) {
     .heading {
       flex-wrap: nowrap;
     }
@@ -146,11 +169,81 @@
     }
 
     .views :global(.segmented .option) {
+      min-width: 2.5rem;
       padding: var(--space-1);
+    }
+
+    .views :global(.option-label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 
   .slot {
     min-width: 0;
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .my-cards {
+      gap: var(--space-1);
+    }
+
+    .slots {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .carousel :global(.carousel) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .carousel :global(.carousel .nav) {
+      display: contents;
+    }
+
+    .carousel :global(.carousel .track) {
+      grid-row: 1;
+      grid-column: 2;
+      grid-auto-columns: min(100%, max(12.5rem, calc((var(--cards-height, 100dvh) - var(--card-chrome-height)) * 3.9)));
+    }
+
+    .carousel :global(.carousel .nav > .button:first-child) {
+      grid-row: 1;
+      grid-column: 1;
+    }
+
+    .carousel :global(.carousel .nav > .button:last-child) {
+      grid-row: 1;
+      grid-column: 3;
+    }
+
+    .carousel :global(.carousel .position) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .carousel {
+      --card-chrome-height: 10.5rem;
+    }
+
+    .views :global(.segmented .option),
+    .views > :global(.button) {
+      min-height: 2rem;
+      padding-block: 0;
+    }
+
+    .heading {
+      min-height: var(--heading-min-height, auto);
+      padding-left: var(--heading-inset, 0);
+    }
   }
 </style>

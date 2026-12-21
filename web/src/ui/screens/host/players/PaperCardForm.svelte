@@ -160,7 +160,7 @@
   }
 </script>
 
-<Dialog bind:open title={m.register_paper_card_title({ nickname: player.nickname })} sheet>
+<Dialog bind:open title={m.register_paper_card_title({ nickname: player.nickname })} sheet wide>
 <form id="{id}-form" class="form" onsubmit={submit} novalidate aria-label={m.register_paper_card_button()}>
   <div class="intro">
     <p class="hint">{m.paper_card_hint()}</p>
@@ -236,6 +236,32 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2) var(--space-3);
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .form {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-2) var(--space-4);
+      align-items: start;
+    }
+
+    .form > :global(*) {
+      grid-column: 1 / -1;
+    }
+
+    .form > .row {
+      grid-column: 1;
+    }
+
+    .form > :global(.card-frame) {
+      grid-column: 2;
+      grid-row: 2 / span 3;
+      align-self: center;
+    }
+
+    input {
+      min-height: 2.5rem;
+    }
   }
 
   .hint {

@@ -44,12 +44,13 @@
     variant={resting ? 'claim' : 'secondary'}
     icon="rest"
     class="action"
+    title={resting ? m.resting_state() : m.resting_title()}
     aria-haspopup="dialog"
     onclick={() => (restOpen = true)}
   >
     {resting ? m.resting_state() : m.resting_title()}
   </Button>
-  <Button variant="secondary" icon="exit" class="action" aria-haspopup="dialog" onclick={() => (leaveOpen = true)}>
+  <Button variant="secondary" icon="exit" class="action" title={m.leave_title()} aria-haspopup="dialog" onclick={() => (leaveOpen = true)}>
     {m.leave_title()}
   </Button>
 </div>
@@ -132,23 +133,16 @@
     }
 
     .actions :global(.action) {
+      margin-inline: 0;
+    }
+
+    .actions :global(.action) {
       flex-direction: column;
       gap: 0;
       min-width: 3.5rem;
       padding: var(--space-1) var(--space-1);
       font-size: 0.6875rem;
       line-height: 1.1;
-    }
-  }
-
-  @media (max-width: 21rem) {
-    .actions :global(.action .label) {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
   }
 </style>

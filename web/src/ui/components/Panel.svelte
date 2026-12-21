@@ -154,4 +154,19 @@
     padding: var(--space-4);
     min-width: 0;
   }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .band {
+      padding-block: var(--space-1);
+    }
+
+    .band.with-aside {
+      padding-block: var(--px);
+    }
+
+    .content {
+      gap: var(--space-3);
+      padding: var(--space-3);
+    }
+  }
 </style>

@@ -46,6 +46,18 @@
     animation: claim-call 900ms steps(2, jump-none) infinite alternate;
   }
 
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .claim-bar {
+      padding-inline: 0;
+    }
+
+    .claim-bar :global(.button) {
+      min-height: 2.5rem;
+      padding: var(--space-1) var(--space-2);
+      font-size: var(--text-s);
+    }
+  }
+
   @keyframes claim-call {
     to {
       filter: brightness(1.25) drop-shadow(0 0 calc(3 * var(--px)) var(--neon-gold));

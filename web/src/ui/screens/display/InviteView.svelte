@@ -179,7 +179,7 @@
 
   .players {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     gap: var(--space-2);
     padding: 0;
     list-style: none;
@@ -197,9 +197,11 @@
   }
 
   .name {
+    overflow: hidden;
     color: var(--text-strong);
     font-weight: 700;
-    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .cards {

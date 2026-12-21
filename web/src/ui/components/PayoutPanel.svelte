@@ -20,18 +20,22 @@
     sign: string;
     sections: readonly Section[];
     headingLevel?: 2 | 3;
+    /** Lays the sections side by side on wide landscape screens. */
+    spread?: boolean;
   }
 
-  let { title, sign, sections, headingLevel = 2 }: Props = $props();
+  let { title, sign, sections, headingLevel = 2, spread = false }: Props = $props();
+
+  const titledCount = $derived(sections.filter((section) => section.title).length);
 </script>
 
-<NeonFrame tone="gold" fill="dark" class="payout">
+<NeonFrame tone="gold" fill="dark" class={['payout', { spread }]}>
   <div class="marquee" aria-hidden="true"></div>
   <svelte:element this={`h${headingLevel}`} class="sign neon-text tone-pink"
     ><span aria-hidden="true">{sign}</span><span class="visually-hidden">{title}</span></svelte:element
   >
   {#each sections as section, index (section.title ?? index)}
-    <section class="section">
+    <section class={['section', { wide: !section.title || titledCount === 1 }]}>
       {#if section.title}
         <svelte:element this={`h${headingLevel + 1}`} class="section-title">{section.title}</svelte:element>
       {/if}
@@ -60,6 +64,27 @@
     gap: var(--space-2);
     width: min(100%, 24rem);
     padding: calc(var(--bulb) + var(--space-3));
+  }
+
+  @media (orientation: landscape) and (min-width: 48rem) {
+    :global(.payout.spread) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
+      gap: var(--space-2) var(--space-4);
+      width: min(100%, 50rem);
+    }
+
+    :global(.payout.spread) > :is(.sign, .wide) {
+      grid-column: 1 / -1;
+    }
+
+    :global(.payout.spread) > .section {
+      grid-template-rows: auto 1fr;
+    }
+
+    :global(.payout.spread) > .wide {
+      grid-template-rows: auto;
+    }
   }
 
   .marquee {
@@ -124,7 +149,7 @@
     background: var(--neon-violet-deep);
     color: var(--gold-300);
     font-family: var(--font-pixel);
-    font-size: var(--text-s);
+    font-size: var(--payout-text, var(--text-s));
     letter-spacing: 0.08em;
     line-height: 1.2;
     text-transform: uppercase;
@@ -132,11 +157,12 @@
 
   .rows {
     display: grid;
+    align-content: start;
     margin: 0;
     border: var(--px) solid var(--neon-gold-deep);
     background: var(--ink-800);
     font-family: var(--font-pixel);
-    font-size: var(--text-s);
+    font-size: var(--payout-text, var(--text-s));
     line-height: 1.25;
   }
 
@@ -172,7 +198,7 @@
 
   .label {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   dt :global(.pixel-icon) {

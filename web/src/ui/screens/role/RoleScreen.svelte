@@ -9,10 +9,12 @@
   import { sessionCurrency } from '../../i18n/currency.svelte';
   import { reactive } from '../../reactive.svelte';
   import { router } from '../../router/router.svelte';
+  import FullscreenButton from '../../components/FullscreenButton.svelte';
   import SessionBar from './SessionBar.svelte';
   import HostScreen from '../host/HostScreen.svelte';
   import PlayerScreen from '../player/PlayerScreen.svelte';
   import DisplayScreen from '../display/DisplayScreen.svelte';
+  import ScreenTooSmall from '../display/ScreenTooSmall.svelte';
 
   interface Props {
     connection: SessionConnection;
@@ -53,12 +55,13 @@
   />
 {:else}
   <div class={['shell', connection.access.role]}>
-    <SessionBar code={connection.access.gameCode} status={status.current}>
+    <SessionBar code={connection.access.gameCode} status={status.current} compact={connection.access.role === 'host'}>
       {#if connection.access.role === 'display'}
         <VoiceControl />
       {/if}
       <LanguageSelector compact />
-      <Button variant="secondary" onclick={() => (confirmingLeave = true)}>
+      <FullscreenButton />
+      <Button variant="secondary" icon="exit" title={m.leave_device_button()} onclick={() => (confirmingLeave = true)}>
         {m.leave_device_button()}
       </Button>
     </SessionBar>
@@ -71,6 +74,7 @@
         <HostScreen sender={connection} session={session.current} />
       {:else if session.current && connection.access.role === 'display'}
         <DisplayScreen session={session.current} online={status.current.kind === 'connected'} />
+        <ScreenTooSmall onleave={() => (confirmingLeave = true)} />
       {:else}
         <p class="loading">{m.loading()}</p>
       {/if}
@@ -113,6 +117,16 @@
     align-content: stretch;
     padding: var(--space-3) var(--space-4);
     overflow: hidden;
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .shell.host {
+      padding-left: var(--rail-width);
+    }
+
+    .host .content {
+      padding: var(--space-1) var(--space-3);
+    }
   }
 
   .loading {

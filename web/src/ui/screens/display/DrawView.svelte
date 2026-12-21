@@ -100,7 +100,6 @@
     padding-inline: var(--space-2);
   }
 
-
   .countdown {
     font-size: var(--text-l);
   }
@@ -109,7 +108,7 @@
     .draw {
       grid-template-areas: 'standings board stage';
       grid-template-rows: minmax(0, 1fr);
-      grid-template-columns: minmax(12rem, 22rem) auto minmax(0, 1fr);
+      grid-template-columns: minmax(12rem, min(22rem, 29vw)) auto minmax(0, 1fr);
       align-items: start;
     }
 
@@ -117,7 +116,7 @@
       width: min(
         calc((100dvh - 8rem) * 1.05),
         calc(100vw - 40rem),
-        calc(100vw - 23rem - 120 * var(--art-px))
+        calc(100vw - min(23rem, 31vw) - 120 * var(--art-px))
       );
     }
 

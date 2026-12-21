@@ -46,6 +46,20 @@ describe('TabBar', () => {
     expect(tab('Game')).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('moves with the up and down arrows when laid out as a side rail', async () => {
+    const user = userEvent.setup();
+    render(TabBar, { id: 'host', label: 'Sections', tabs: TABS, value: 'game' });
+    const tab = (name: string) => screen.getByRole('tab', { name });
+
+    await user.click(tab('Game'));
+    await user.keyboard('{ArrowDown}');
+    expect(tab('Players')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Players')).toHaveFocus();
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(tab('Results')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Results')).toHaveFocus();
+  });
+
   it('points each tab at its panel', () => {
     render(TabBar, { id: 'host', label: 'Sections', tabs: TABS, value: 'game' });
     expect(screen.getByRole('tab', { name: 'Players' })).toHaveAttribute('aria-controls', 'host-panel-players');
@@ -295,20 +309,35 @@ describe('Countdown', () => {
     expect(screen.getByRole('timer')).toHaveTextContent('8');
   });
 
-  it('never trusts a device clock that is far behind the server', () => {
+  it('never trusts a device clock that is far behind the server', async () => {
     vi.useFakeTimers({ now: 1_000_000 });
     render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 600_000, drawnCount: 0 });
+    await act(() => vi.advanceTimersByTime(BALL_SHOWN_MS + 250));
+    expect(screen.getByRole('timer')).toHaveTextContent('5');
+    await act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.getByRole('timer')).toHaveTextContent('4');
+  });
+
+  it('waits at zero when it appears while the drawn ball is still being shown', async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 1_000 + 5_000, drawnCount: 3 });
+    expect(screen.getByRole('timer')).toHaveTextContent('0');
+    await act(() => vi.advanceTimersByTime(1_000));
     expect(screen.getByRole('timer')).toHaveTextContent('5');
   });
 
-  it('starts counting the next interval once a new ball is shown', async () => {
+  it('stays at zero while a new ball is shown, then counts the full interval down', async () => {
     vi.useFakeTimers({ now: 1_000_000 });
     const view = render(Countdown, { intervalSeconds: 5, nextDrawAt: 1_000_000 + 5_000, drawnCount: 3 });
     await view.rerender({ intervalSeconds: 5, nextDrawAt: 1_000_000 + 99_000, drawnCount: 4 });
+    expect(screen.getByRole('timer')).toHaveTextContent('0');
+    await act(() => vi.advanceTimersByTime(BALL_SHOWN_MS - 250));
+    expect(screen.getByRole('timer')).toHaveTextContent('0');
+    await act(() => vi.advanceTimersByTime(500));
     expect(screen.getByRole('timer')).toHaveTextContent('5');
-    await act(() => vi.advanceTimersByTime(BALL_SHOWN_MS));
-    expect(screen.getByRole('timer')).toHaveTextContent('5');
-    await act(() => vi.advanceTimersByTime(2_100));
+    await act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.getByRole('timer')).toHaveTextContent('4');
+    await act(() => vi.advanceTimersByTime(1_100));
     expect(screen.getByRole('timer')).toHaveTextContent('3');
   });
 

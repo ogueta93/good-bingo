@@ -40,7 +40,14 @@
 
   function onkeydown(event: KeyboardEvent) {
     const index = tabs.findIndex((tab) => tab.value === value);
-    const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 };
+    const moves: Record<string, number> = {
+      ArrowRight: index + 1,
+      ArrowDown: index + 1,
+      ArrowLeft: index - 1,
+      ArrowUp: index - 1,
+      Home: 0,
+      End: tabs.length - 1,
+    };
     const target = moves[event.key];
     if (target === undefined) {
       return;
@@ -98,11 +105,16 @@
     min-height: var(--touch-target);
     min-width: 0;
     padding: var(--space-2) var(--px);
-    font-size: var(--text-s);
-    hyphens: auto;
-    overflow-wrap: anywhere;
+    font-size: min(var(--text-s), 3.4vw);
     line-height: 1.2;
     cursor: pointer;
+  }
+
+  .tab-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .tabs :global(.tab:has(.tab-icon)) {
@@ -116,6 +128,27 @@
   .tabs :global(.tab:not(.selected)) {
     color: var(--text-normal);
     text-shadow: none;
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .tabs {
+      grid-auto-columns: auto;
+      grid-auto-rows: minmax(2.75rem, 4.5rem);
+      grid-auto-flow: row;
+      align-content: center;
+      gap: var(--space-2);
+      height: 100%;
+      padding: var(--space-2);
+      border-top: 0;
+      border-right: var(--px) solid var(--neon-violet-deep);
+    }
+
+    .tabs :global(.tab) {
+      min-height: 0;
+      padding-inline: 0;
+      font-size: 0.6875rem;
+      letter-spacing: 0;
+    }
   }
 
   .alert {

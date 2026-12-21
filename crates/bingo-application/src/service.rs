@@ -759,6 +759,7 @@ impl SessionService {
         self.auto_draw.refresh(
             self.session.game_phase(),
             self.session.drum().is_empty(),
+            self.session.has_pending_claims(),
             ball_drawn,
             now,
         );

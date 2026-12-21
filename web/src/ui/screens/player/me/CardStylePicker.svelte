@@ -44,6 +44,13 @@
     border: 0;
   }
 
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .picker {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
+      gap: var(--space-2);
+    }
+  }
+
   .option {
     display: grid;
     gap: var(--space-1);

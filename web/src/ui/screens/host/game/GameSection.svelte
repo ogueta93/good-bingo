@@ -50,6 +50,20 @@
           <LastBallRoll drawn={game.drawn} />
         {/if}
         <StageViewToggle withStandings />
+        {#if context.can('abortGame')}
+          <span class="divider" aria-hidden="true"></span>
+          <Button
+            size="small"
+            variant="danger"
+            icon="cross"
+            iconOnly
+            class="abort"
+            title={m.abort_game_button()}
+            onclick={() => (confirmingAbort = true)}
+          >
+            {m.abort_game_button()}
+          </Button>
+        {/if}
       </div>
     {:else}
       <span class="phase">{view.public.closed ? m.session_closed() : phaseName(game.phase)}</span>
@@ -82,7 +96,9 @@
               <ActionButton icon="ball" bind:busy={drawing} action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
             {/if}
             {#if context.can('pause')}
-              <ActionButton variant="secondary" action={() => context.commands.pause()}>{m.pause_button()}</ActionButton>
+              <ActionButton variant="secondary" icon="pause" class="pause" title={m.pause_button()} action={() => context.commands.pause()}>
+                {m.pause_button()}
+              </ActionButton>
             {/if}
             {#if context.can('resume')}
               <ActionButton action={() => context.commands.resume()}>{m.resume_button()}</ActionButton>
@@ -90,11 +106,6 @@
           </div>
           {#if context.can('autoDraw')}
             <AutoDrawControls />
-          {/if}
-          {#if context.can('abortGame')}
-            <div class="abort">
-              <Button variant="danger" size="small" icon="cross" onclick={() => (confirmingAbort = true)}>{m.abort_game_button()}</Button>
-            </div>
           {/if}
         </section>
       {:else if game.phase === 'finished'}
@@ -214,7 +225,7 @@
   }
 
   .stage {
-    --stage-height: clamp(12rem, 42dvh, 26rem);
+    --stage-height: clamp(10rem, 30dvh, 20rem);
   }
 
   .controls {
@@ -234,7 +245,7 @@
 
   @media (min-width: 48rem) {
     .play {
-      grid-template-columns: minmax(0, 1fr) 17rem;
+      grid-template-columns: minmax(0, 1fr) 18rem;
       align-items: start;
     }
 
@@ -251,20 +262,78 @@
     }
   }
 
-  .notice {
-    color: var(--warning);
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .play {
+      grid-template-columns: minmax(0, 1fr) 17rem;
+      gap: var(--space-3);
+      align-items: center;
+    }
+
+    .stage {
+      --stage-height: clamp(6rem, calc(100dvh - var(--session-bar-height) - 6.25rem), 15rem);
+    }
+
+    .controls {
+      gap: var(--space-1);
+      padding-top: 0;
+      padding-left: var(--space-3);
+      border-top: 0;
+      border-left: var(--px) solid var(--neon-violet-deep);
+    }
+
+    .controls-title {
+      display: none;
+    }
+
+    .buttons {
+      flex-wrap: nowrap;
+    }
+
+    .buttons :global(.button) {
+      min-height: 2.25rem;
+      padding-block: var(--space-1);
+    }
+
+    .buttons :global(.pause .button) {
+      min-width: 2.5rem;
+      padding-inline: var(--space-2);
+    }
+
+    .buttons :global(.pause .label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .start-bar {
+      position: static;
+    }
   }
 
-  .abort {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: var(--space-2);
+  .notice {
+    color: var(--warning);
   }
 
   .buttons {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  .divider {
+    align-self: stretch;
+    width: var(--px);
+    margin-inline: var(--space-1);
+    background: var(--neon-violet-deep);
+  }
+
+  .stage-controls :global(.abort) {
+    min-width: 2rem;
+    min-height: 2rem;
+    padding: var(--space-1);
   }
 
   .hint {

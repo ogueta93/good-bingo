@@ -64,6 +64,8 @@ export function allowedHostActions(view: SessionView): ReadonlySet<HostAction> {
   }
   if (pendingClaims(view).length > 0) {
     actions.delete('drawBall');
+    actions.delete('pause');
+    actions.delete('resume');
   }
   if (isDrumEmpty(view)) {
     actions.delete('drawBall');
