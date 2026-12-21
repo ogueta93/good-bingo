@@ -223,7 +223,7 @@
     }
   }
 
-  @media (max-height: 30rem) {
+  @media (orientation: landscape) and (max-height: 32rem) {
     .entry {
       gap: var(--space-2);
       padding-block: var(--space-2);

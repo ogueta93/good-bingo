@@ -19,53 +19,66 @@
   let confirming = $state(false);
 </script>
 
-<Panel title={m.invite_title()}>
-  <p class="hint">{m.invite_hint({ gameCode })}</p>
-  <Reveal showLabel={m.show_invite_codes_button()}>
-    <div class="links">
-      <div class="link">
-        <QrCode value={playerLink} label={m.invite_players_qr_label({ gameCode })} />
-        <p>{m.invite_players()}</p>
-        <ShareLink url={playerLink} message={m.share_message_players({ gameCode })} />
+<div class="access">
+  <Panel title={m.invite_title()}>
+    <p class="hint">{m.invite_hint({ gameCode })}</p>
+    <Reveal showLabel={m.show_invite_codes_button()}>
+      <div class="links">
+        <div class="link">
+          <QrCode value={playerLink} label={m.invite_players_qr_label({ gameCode })} />
+          <p>{m.invite_players()}</p>
+          <ShareLink url={playerLink} message={m.share_message_players({ gameCode })} />
+        </div>
+        <div class="link">
+          <QrCode value={displayLink} label={m.invite_display_qr_label({ gameCode })} />
+          <p>{m.invite_display()}</p>
+          <ShareLink url={displayLink} message={m.share_message_display({ gameCode })} />
+        </div>
       </div>
-      <div class="link">
-        <QrCode value={displayLink} label={m.invite_display_qr_label({ gameCode })} />
-        <p>{m.invite_display()}</p>
-        <ShareLink url={displayLink} message={m.share_message_display({ gameCode })} />
-      </div>
-    </div>
-  </Reveal>
-</Panel>
-
-<Panel title={m.host_access_title()}>
-  <p class="hint">{m.host_access_hint()}</p>
-  <Reveal bind:shown showLabel={m.show_host_code_button()}>
-    <div class="link">
-      <QrCode value={link} label={m.host_access_qr_label()} />
-      <p class="code">{hostCode}</p>
-      <ShareLink url={link} message={m.share_message_host({ gameCode })} />
-    </div>
-  </Reveal>
-</Panel>
-
-{#if context.can('regenerateHostCode')}
-  <Panel title={m.regenerate_host_code_title()}>
-    <p class="hint">{m.regenerate_host_code_hint()}</p>
-    <Button variant="danger" onclick={() => (confirming = true)}>{m.regenerate_host_code_button()}</Button>
+    </Reveal>
   </Panel>
-  <ConfirmDialog
-    bind:open={confirming}
-    title={m.regenerate_host_code_title()}
-    text={m.regenerate_host_code_confirm_text()}
-    confirmLabel={m.regenerate_host_code_button()}
-    onconfirm={async () => {
-      await context.commands.regenerateHostCode();
-      shown = true;
-    }}
-  />
-{/if}
+
+  <Panel title={m.host_access_title()}>
+    <p class="hint">{m.host_access_hint()}</p>
+    <Reveal bind:shown showLabel={m.show_host_code_button()}>
+      <div class="link">
+        <QrCode value={link} label={m.host_access_qr_label()} />
+        <p class="code">{hostCode}</p>
+        <ShareLink url={link} message={m.share_message_host({ gameCode })} />
+      </div>
+    </Reveal>
+    {#if context.can('regenerateHostCode')}
+      <Button variant="danger" onclick={() => (confirming = true)}>{m.regenerate_host_code_button()}</Button>
+    {/if}
+  </Panel>
+
+  {#if context.can('regenerateHostCode')}
+    <ConfirmDialog
+      bind:open={confirming}
+      title={m.regenerate_host_code_title()}
+      text={m.regenerate_host_code_confirm_text()}
+      confirmLabel={m.regenerate_host_code_button()}
+      onconfirm={async () => {
+        await context.commands.regenerateHostCode();
+        shown = true;
+      }}
+    />
+  {/if}
+</div>
 
 <style>
+  .access {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  @media (orientation: landscape) and (min-width: 48rem) {
+    .access {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+
   .links {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));

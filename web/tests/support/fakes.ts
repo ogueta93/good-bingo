@@ -3,6 +3,7 @@ import type { ServerMessage } from '../../src/lib/protocol/ServerMessage';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
 import type {
   AccessStore,
+  Fullscreen,
   NetworkSignals,
   RealtimeHandlers,
   RealtimeSocket,
@@ -210,5 +211,27 @@ export class MemoryVoicePreference implements VoicePreference {
 
   save(on: boolean): void {
     this.on = on;
+  }
+}
+
+export class FakeFullscreen implements Fullscreen {
+  active = false;
+  toggles = 0;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(readonly available = true) {}
+
+  async toggle(): Promise<void> {
+    this.toggles += 1;
+  }
+
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  change(active: boolean): void {
+    this.active = active;
+    this.listeners.forEach((listener) => listener());
   }
 }

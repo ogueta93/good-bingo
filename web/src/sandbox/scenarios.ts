@@ -369,6 +369,11 @@ function drawing(balls: number): Scenario {
   return { role: 'display', steps: [{ afterMs: 0, world: { ...BASE_WORLD, players: players(8, 2), drawn: withExtraBalls([], balls) } }] };
 }
 
+function playerWithSixCards(): Scenario {
+  const table = players(6, 6);
+  return { role: 'player', steps: [{ afterMs: 0, world: { ...BASE_WORLD, players: table, drawn: withExtraBalls([], 40) } }] };
+}
+
 const HOST_CHANGE_EVERY_MS = 1500;
 
 function hostChangesPlayer(): Scenario {
@@ -572,6 +577,11 @@ export const SCENARIO_GROUPS: Readonly<Record<string, Readonly<Record<string, ()
     'game-starts-unpaid-player': gameStartsPlayer(false),
     paused,
     'drawing-30-balls': () => drawing(30),
+    'auto-draw-running': () => ({
+      role: 'host',
+      steps: [{ afterMs: 0, world: { ...BASE_WORLD, players: players(8, 2), drawn: withExtraBalls([], 12), autoDrawSeconds: 8 } }],
+    }),
+    'player-six-cards': playerWithSixCards,
   },
 };
 

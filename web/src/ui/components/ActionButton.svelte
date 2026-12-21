@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { ClassValue } from 'svelte/elements';
   import type { IconName } from './pixel-icons';
   import { Submission } from '../submission.svelte';
   import Button, { type ButtonVariant } from './Button.svelte';
@@ -13,6 +14,8 @@
     wide?: boolean;
     busy?: boolean;
     size?: 'normal' | 'small';
+    title?: string;
+    class?: ClassValue;
     children: Snippet;
   }
 
@@ -24,6 +27,8 @@
     wide = false,
     busy = $bindable(false),
     size = 'normal',
+    title,
+    class: className,
     children,
   }: Props = $props();
 
@@ -34,8 +39,8 @@
   });
 </script>
 
-<div class={['action', { wide }]}>
-  <Button {variant} {icon} {size} {disabled} busy={submission.busy} onclick={() => submission.run(action)}>
+<div class={['action', { wide }, className]}>
+  <Button {variant} {icon} {size} {disabled} {title} busy={submission.busy} onclick={() => submission.run(action)}>
     {@render children()}
   </Button>
   {#if submission.failure}

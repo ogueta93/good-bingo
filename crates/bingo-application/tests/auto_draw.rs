@@ -356,7 +356,7 @@ fn a_second_claim_at_the_same_ball_keeps_the_game_paused() {
 }
 
 #[test]
-fn resuming_after_a_claim_restarts_the_full_interval() {
+fn resuming_with_a_claim_waiting_holds_the_countdown_until_it_is_resolved() {
     let mut table = drawing_table();
     auto(&mut table, Some(5)).unwrap();
     let applied = claim_line(&mut table);
@@ -368,12 +368,37 @@ fn resuming_after_a_claim_restarts_the_full_interval() {
         })
         .unwrap();
     table.host(Command::Resume);
-    assert_eq!(next_draw_at(&table), shown_plus(&table, 5));
+    assert_eq!(phase(&table), GamePhase::Drawing);
+    assert_eq!(next_draw_at(&table), None);
 
     table.advance(30);
     assert!(table.tick().is_none(), "no ball while the claim waits");
     let drawn = table.drawn();
     table.host(Command::RejectClaim { claim });
+    assert_eq!(
+        next_draw_at(&table),
+        Some(table.now.plus_seconds(5).millis())
+    );
+    assert!(table.tick().is_none(), "the full interval runs first");
+    table.advance(5);
     assert!(table.tick().is_some());
     assert_eq!(table.drawn(), drawn + 1);
+}
+
+#[test]
+fn a_claim_waiting_holds_auto_draw_switched_on_afterwards() {
+    let mut table = drawing_table();
+    claim_line(&mut table);
+    auto(&mut table, Some(5)).unwrap();
+    assert_eq!(phase(&table), GamePhase::Drawing);
+    assert_eq!(next_draw_at(&table), None);
+    assert_eq!(
+        table.view(&table.host).public.auto_draw,
+        AutoDrawView {
+            interval_seconds: Some(5),
+            next_draw_at: None,
+        }
+    );
+    table.advance(30);
+    assert!(table.tick().is_none());
 }

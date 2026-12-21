@@ -331,4 +331,77 @@
     font-size: var(--text-s);
     font-weight: 700;
   }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .catalogue {
+      --stage-height: calc(100dvh - var(--bar-height, 0px) - var(--dock-height, 0px) - 2 * var(--space-2));
+
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--space-3);
+      height: var(--stage-height);
+    }
+
+    .toolbar {
+      position: static;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: center;
+      margin: 0;
+      padding: 0 var(--space-3) 0 0;
+      border-right: var(--px) solid var(--neon-violet-deep);
+      border-bottom: 0;
+      background: none;
+    }
+
+    .free {
+      flex: none;
+    }
+
+    .stage {
+      min-height: 0;
+    }
+
+    .stage :global(.carousel) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .stage :global(.carousel .nav) {
+      display: contents;
+    }
+
+    .stage :global(.carousel .track) {
+      grid-row: 1;
+      grid-column: 2;
+      grid-auto-columns: min(92%, calc((var(--stage-height) - 8rem) * 4.4));
+    }
+
+    .stage :global(.carousel .nav > .button:first-child) {
+      grid-row: 1;
+      grid-column: 1;
+    }
+
+    .stage :global(.carousel .nav > .button:last-child) {
+      grid-row: 1;
+      grid-column: 3;
+    }
+
+    .stage :global(.carousel .position) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .head {
+      flex-wrap: nowrap;
+    }
+
+    .title {
+      font-size: var(--text-s);
+    }
+  }
 </style>

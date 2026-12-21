@@ -63,9 +63,17 @@ describe('allowed host actions', () => {
     expect(allowed({ game: { phase: 'drawing', drawn: [5] } })).not.toContain('pause');
   });
 
-  it('does not offer drawing while a claim waits', () => {
+  it('does not offer drawing or pausing while a claim waits', () => {
     const actions = allowed({ game: { phase: 'drawing', drawn: [5], claims: [PENDING] }, public: AUTO_DRAW });
     expect(actions).not.toContain('drawBall');
+    expect(actions).not.toContain('pause');
+    expect(actions).toContain('resolve');
+    expect(actions).toContain('autoDraw');
+  });
+
+  it('does not offer resuming while a claim waits', () => {
+    const actions = allowed({ game: { phase: 'paused', drawn: [5], claims: [PENDING] }, public: AUTO_DRAW });
+    expect(actions).not.toContain('resume');
     expect(actions).toContain('resolve');
   });
 

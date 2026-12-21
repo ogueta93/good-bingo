@@ -428,6 +428,16 @@ describe('card order while drawing', () => {
     await update(app, view(numbers([CARD_A_ROWS[0]!]), [...DRAWING.drawn, 45]));
     expect(shownCards()).toEqual([m.player_card_label({ card: 22 }), m.player_card_label({ card: 21 })]);
   });
+  it.each(['list', 'compact'] as const)('lays the cards of the %s view in one grid, keeping their order', async (shown) => {
+    cardView.current = shown;
+    await playerApp(view());
+    const slots = document.querySelectorAll('.my-cards .slots > .slot');
+    expect(slots).toHaveLength(2);
+    expect([...slots].map((slot) => slot.querySelector('article')?.getAttribute('aria-label'))).toEqual([
+      m.player_card_label({ card: 21 }),
+      m.player_card_label({ card: 22 }),
+    ]);
+  });
 });
 
 describe('figure announcements', () => {
@@ -440,6 +450,37 @@ describe('figure announcements', () => {
     );
     expect(screen.getByText(spaced(m.you_won_line({ amount: money(40) })))).toBeInTheDocument();
     expect(card(21)).toHaveClass('won');
+  });
+
+  it('keeps a closed announcement closed after reloading, until a new one arrives', async () => {
+    const user = userEvent.setup();
+    const lineWon = playerView({
+      game: { ...DRAWING, lineOpen: false, claims: [claim(1, 21, ANA.id, 'line', 'won')] },
+      public: PAID_PLAYERS,
+    });
+    const first = await playerApp(lineWon);
+    const announcement = spaced(m.you_won_line({ amount: money(40) }));
+    const banner = screen.getByText(announcement).closest('.figure-banner, .neon-frame') as HTMLElement;
+    await user.click(within(banner).getByRole('button', { name: m.close_button() }));
+    expect(screen.queryByText(announcement)).not.toBeInTheDocument();
+    first.unmount();
+
+    const reloaded = await playerApp(lineWon);
+    expect(screen.queryByText(announcement)).not.toBeInTheDocument();
+
+    await update(
+      reloaded,
+      playerView({
+        game: {
+          ...DRAWING,
+          lineOpen: false,
+          bingoOpen: false,
+          claims: [claim(1, 21, ANA.id, 'line', 'won'), claim(2, 30, CARMEN.id, 'bingo', 'won')],
+        },
+        public: PAID_PLAYERS,
+      }),
+    );
+    expect(screen.getByText(m.others_won_bingo({ winners: m.winner_entry({ nickname: 'Carmen', card: 30 }) }))).toBeInTheDocument();
   });
 
   it('announces other winners by name and offers the results', async () => {

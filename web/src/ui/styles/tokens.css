@@ -1,3 +1,9 @@
+/*
+ * Layout breakpoints, repeated literally in component styles because CSS has no custom media yet:
+ * - narrow phone:          (max-width: 30rem)
+ * - short landscape:       (orientation: landscape) and (max-height: 32rem)   phones held sideways
+ * - wide screen:           (min-width: 64rem)
+ */
 :root {
   --ink-900: #0a0716;
   --ink-800: #151030;
@@ -90,6 +96,9 @@
   --radius-m: 8px;
   --border-width: 2px;
   --touch-target: 44px;
+  --rail-width: 6rem;
+  --rail-edge: calc(var(--rail-width) + env(safe-area-inset-left));
+  --session-bar-height: 2.75rem;
 
   --px: 2px;
   --art-px: 2px;
@@ -110,6 +119,13 @@
   :root {
     --px: 3px;
     --art-px: 3px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 32rem) {
+  :root {
+    --px: 2px;
+    --art-px: 2px;
   }
 }
 

@@ -55,9 +55,9 @@
   .floating {
     position: fixed;
     bottom: var(--floating-bottom, var(--space-4));
-    left: 50%;
+    left: calc(50% + var(--content-inset, 0px) / 2);
     z-index: 5;
-    width: min(40rem, calc(100% - 2 * var(--space-4)));
+    width: min(40rem, calc(100% - var(--content-inset, 0px) - 2 * var(--space-4)));
     translate: -50% 0;
     filter: drop-shadow(0 0 calc(6 * var(--px)) var(--ink-900));
   }

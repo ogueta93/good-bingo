@@ -6,6 +6,7 @@
     MAX_AUTO_DRAW_SECONDS,
     MIN_AUTO_DRAW_SECONDS,
   } from '../../../../domain/host-inputs';
+  import { pendingClaims } from '../../../../domain/host-selectors';
   import Button from '../../../components/Button.svelte';
   import Countdown from '../../../components/Countdown.svelte';
   import ErrorMessage from '../../../components/ErrorMessage.svelte';
@@ -39,6 +40,8 @@
     {#if autoDraw.intervalSeconds !== null}
       {#if autoDraw.nextDrawAt !== null}
         <Countdown intervalSeconds={autoDraw.intervalSeconds} nextDrawAt={autoDraw.nextDrawAt} drawnCount={context.view.public.game.drawn.length} />
+      {:else if pendingClaims(context.view).length > 0}
+        <span class="hint">{m.auto_draw_waiting_claims()}</span>
       {:else}
         <span class="hint">{m.auto_draw_waiting()}</span>
       {/if}
@@ -61,7 +64,15 @@
         {running ? m.auto_draw_change_button() : m.auto_draw_start_button()}
       </Button>
       {#if running}
-        <Button variant="secondary" size="small" busy={submission.busy} onclick={() => submission.run(() => context.commands.setAutoDraw(null))}>
+        <Button
+          variant="secondary"
+          size="small"
+          icon="pause"
+          class="stop"
+          title={m.auto_draw_stop_button()}
+          busy={submission.busy}
+          onclick={() => submission.run(() => context.commands.setAutoDraw(null))}
+        >
           {m.auto_draw_stop_button()}
         </Button>
       {/if}
@@ -79,7 +90,7 @@
   .status {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: var(--space-3);
     min-height: 2rem;
   }
@@ -107,5 +118,67 @@
   .hint {
     color: var(--text-muted);
     font-size: var(--text-s);
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .auto {
+      gap: var(--space-1);
+    }
+
+    .status {
+      min-height: 0;
+    }
+
+    .status :global(.countdown) {
+      min-width: 1.75rem;
+      min-height: 1.75rem;
+      font-size: var(--text-s);
+    }
+
+    .form {
+      flex-wrap: nowrap;
+      gap: var(--space-2);
+    }
+
+    .form :global(label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .form :global(.stop) {
+      min-width: 2.25rem;
+      padding-inline: var(--space-2);
+    }
+
+    .form :global(.stop .label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .form :global(.field.inline) {
+      grid-template-columns: 3.5rem;
+      column-gap: 0;
+    }
+
+    .form :global(input) {
+      min-height: 2.25rem;
+    }
+
+    .buttons {
+      flex-wrap: nowrap;
+    }
+
+    .form :global(.button) {
+      min-height: 2.25rem;
+      white-space: nowrap;
+    }
   }
 </style>

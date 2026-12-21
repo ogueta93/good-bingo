@@ -5,7 +5,7 @@ import type { SessionEntry } from '../application/session-entry';
 import type { CommandSender, HostCommands } from '../application/host-commands';
 import type { PlayerCommands, PlayerSender } from '../application/player-commands';
 import type { BallCaller } from '../application/ball-caller';
-import type { Camera, CardLocator, CardRecognizer } from '../application/ports';
+import type { Camera, CardLocator, CardRecognizer, Fullscreen } from '../application/ports';
 import type { Quad } from '../domain/card-geometry';
 
 /** Development only: opens the card scanner of a player when the host screen starts. */
@@ -21,6 +21,7 @@ export interface Services {
   readonly entry: SessionEntry;
   readonly ballCaller: BallCaller;
   readonly camera: Camera;
+  readonly fullscreen: Fullscreen;
   readonly recognizer: CardRecognizer;
   readonly locator: CardLocator;
   readonly scanPreset?: ScanPreset;

@@ -69,6 +69,14 @@ export interface CardLocator {
   locate(picture: ImageBitmap, around: Quad | null): Quad | null;
 }
 
+export interface Fullscreen {
+  /** False where the browser cannot put the page in fullscreen, such as Safari on iPhone. */
+  readonly available: boolean;
+  readonly active: boolean;
+  toggle(): Promise<void>;
+  onChange(listener: () => void): () => void;
+}
+
 export interface Camera {
   readonly available: boolean;
   open(): Promise<MediaStream>;

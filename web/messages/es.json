@@ -174,6 +174,7 @@
   "series_added": "Se han añadido {cards} cartones nuevos.",
   "auto_draw_title": "Bola automática",
   "auto_draw_waiting": "En pausa: seguirá al reanudar.",
+  "auto_draw_waiting_claims": "En espera: revisa los cantos para seguir.",
   "field_auto_draw_interval": "Cada (s)",
   "invalid_interval_hint": "Debe estar entre {min} y {max} segundos.",
   "auto_draw_start_button": "Activar",
@@ -329,7 +330,6 @@
   "host_access_qr_label": "Código QR para usar otro dispositivo como mando de Game Master",
   "show_host_code_button": "Mostrar código de Game Master",
   "regenerate_host_code_title": "Cambiar el código de Game Master",
-  "regenerate_host_code_hint": "Hazlo si el código se ha compartido con quien no debía.",
   "regenerate_host_code_button": "Cambiar código",
   "regenerate_host_code_confirm_text": "El código actual dejará de funcionar y los demás mandos de Game Master se desconectarán. Este dispositivo sigue con acceso.",
   "claim_recorded": "Canto anotado. Revísalo en Partida.",
@@ -825,5 +825,10 @@
   "claim_candidate": "{nickname} tiene {figure} sin cantar (cartón {card})",
   "unclaimed_title": "Sin cantar: {figure}",
   "candidate_choice": "{nickname} · cartón {card}",
-  "claim_for_them_button": "Cantar en su nombre"
+  "claim_for_them_button": "Cantar en su nombre",
+  "fullscreen_enter_button": "Pantalla completa",
+  "fullscreen_leave_button": "Salir de pantalla completa",
+  "display_too_small_title": "Pantalla demasiado pequeña para el modo TV",
+  "display_too_small_text": "El modo TV necesita una pantalla horizontal de al menos {width} × {height}. Gira el dispositivo, agranda la ventana o pasa a pantalla completa.",
+  "display_leave_button": "Salir del modo TV"
 }

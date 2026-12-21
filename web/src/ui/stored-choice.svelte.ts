@@ -3,14 +3,21 @@ export interface StoredChoice<T extends string> {
 }
 
 export function storedChoice<T extends string>(key: string, values: readonly T[], fallback: T): StoredChoice<T> {
+  return storedValue(key, (stored) => values.find((value) => value === stored) ?? fallback);
+}
+
+export function storedText(key: string): StoredChoice<string> {
+  return storedValue(key, (stored) => stored ?? '');
+}
+
+function storedValue<T extends string>(key: string, parse: (stored: string | null) => T): StoredChoice<T> {
   let current = $state<T>(read());
 
   function read(): T {
     try {
-      const stored = globalThis.localStorage?.getItem(key);
-      return values.find((value) => value === stored) ?? fallback;
+      return parse(globalThis.localStorage?.getItem(key) ?? null);
     } catch {
-      return fallback;
+      return parse(null);
     }
   }
 

@@ -13,6 +13,7 @@
 
 {#if settlement}
   <SettlementPanel
+    spread
     {settlement}
     gameNumber={context.view.public.game.number}
     nicknameOf={(player) => nicknameOf(context.view, player)}

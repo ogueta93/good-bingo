@@ -50,4 +50,20 @@
     display: grid;
     gap: var(--space-3);
   }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .form {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .form > :global(:not(.button)) {
+      grid-column: 1;
+    }
+
+    .form > :global(.button) {
+      grid-row: 1;
+      grid-column: 2;
+    }
+  }
 </style>

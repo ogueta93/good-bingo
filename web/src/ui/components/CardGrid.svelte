@@ -181,6 +181,12 @@
       inset 0 0 0 var(--px) var(--card-cell-ring);
   }
 
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .touch .cell {
+      min-height: 1.75rem;
+    }
+  }
+
   .cell {
     position: relative;
     display: grid;

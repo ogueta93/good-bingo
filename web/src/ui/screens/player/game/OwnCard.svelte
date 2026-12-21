@@ -190,4 +190,32 @@
     background: var(--neon-gold);
     color: var(--ink-900);
   }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .own-card {
+      gap: var(--space-1);
+    }
+
+    .head {
+      flex-wrap: nowrap;
+      column-gap: var(--space-2);
+    }
+
+    .title {
+      font-size: var(--text-s);
+      white-space: nowrap;
+    }
+
+    .series,
+    .paper {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .to-go {
+      padding: 2px var(--space-1);
+    }
+  }
 </style>

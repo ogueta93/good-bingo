@@ -11,6 +11,7 @@ import { BrowserTimer } from './adapters/browser-timer';
 import { BrowserWebSocketTransport } from './adapters/browser-websocket';
 import { serverEndpoints } from './adapters/config';
 import { GridLocator } from './adapters/grid-locator';
+import { BrowserFullscreen } from './adapters/browser-fullscreen';
 import { FetchSessionApi } from './adapters/fetch-session-api';
 import { LocalStorageAccessStore } from './adapters/local-storage-access-store';
 import { LocalStorageVoicePreference } from './adapters/local-storage-voice-preference';
@@ -41,6 +42,7 @@ const target = document.getElementById('app') as HTMLElement;
 const context = servicesContext({
   entry,
   ballCaller,
+  fullscreen: new BrowserFullscreen(document),
   camera: new BrowserCamera(window.isSecureContext, navigator.mediaDevices),
   recognizer: new TesseractCardRecognizer(new URL('ocr/', document.baseURI).href),
   locator: new GridLocator(),

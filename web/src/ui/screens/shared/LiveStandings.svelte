@@ -204,6 +204,46 @@
     }
   }
 
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .standings {
+      gap: var(--space-1);
+    }
+
+    .standings :global(.header) {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: var(--space-2);
+      padding: 2px var(--space-2);
+    }
+
+    .caption {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .figure {
+      font-size: var(--text-m);
+    }
+
+    .row {
+      padding: 2px var(--space-2);
+    }
+
+    .name {
+      font-size: var(--text-m);
+    }
+
+    .standings :global(.rows) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-3);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .up {
       animation: none;
