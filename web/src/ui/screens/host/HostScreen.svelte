@@ -4,7 +4,7 @@
   import type { CommandSender } from '../../../application/host-commands';
   import type { SessionState } from '../../../domain/session-state';
   import { allowedHostActions } from '../../../domain/host-controls';
-  import { pendingClaims } from '../../../domain/host-selectors';
+  import { hasClaimsToReview } from '../../../domain/host-selectors';
   import TabBar, { panelId, tabId } from '../../components/TabBar.svelte';
   import { router } from '../../router/router.svelte';
   import { services } from '../../services';
@@ -38,8 +38,9 @@
     return TABS.find((tab) => tab === requested) ?? 'game';
   }
 
-  let tab = $state<Tab>(tabFromRoute());
-  let selectedPlayer = $state<number | null>(null);
+  let tab = $state<Tab>(services().scanPreset?.opened === false ? 'players' : tabFromRoute());
+  const scanPreset = services().scanPreset;
+  let selectedPlayer = $state<number | null>(scanPreset?.opened === false ? scanPreset.player : null);
 
   $effect(() => {
     const current = untrack(() => router.current);
@@ -63,7 +64,7 @@
     },
   });
 
-  const claimsWaiting = $derived(pendingClaims(view).length > 0);
+  const claimsWaiting = $derived(hasClaimsToReview(view));
   const playing = $derived(view.public.game.phase !== 'cardSelection' && !view.public.closed);
   let hudHeight = $state(0);
   let tabBarHeight = $state(0);

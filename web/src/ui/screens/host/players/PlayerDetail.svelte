@@ -15,6 +15,7 @@
   import { locale } from '../../../i18n/locale.svelte';
   import { Submission } from '../../../submission.svelte';
   import { host } from '../host-context';
+  import { services } from '../../../services';
   import LinkCodePanel from './LinkCodePanel.svelte';
   import PaperCardForm from './PaperCardForm.svelte';
   import PlayerCard from './PlayerCard.svelte';
@@ -32,7 +33,8 @@
   const canRegister = $derived(context.can('registerPaperCard') && !player.paid);
   const renaming = new Submission();
   let nickname = $state(untrack(() => player.nickname));
-  let registering = $state(false);
+  const scanPreset = services().scanPreset;
+  let registering = $state(scanPreset?.opened === false && scanPreset.player === untrack(() => player.id));
   let confirmingRelease = $state(false);
   let confirmingRemove = $state(false);
   const randomMax = $derived(randomCardsMax(context.view, player));

@@ -24,6 +24,8 @@
     readonly id: number;
     readonly text: string;
     readonly icon: IconName;
+    /** Stays until the player closes it. */
+    readonly sticky?: boolean;
   }
 
   let queue = $state<Shown[]>([]);
@@ -38,6 +40,9 @@
     if (shown.kind === 'extraPotChanged') {
       if (shown.amountCents === 0) return { text: m.extra_pot_removed_notice(), icon: 'bag' };
       return { text: m.extra_pot_changed_notice({ amount: formatMoney(shown.amountCents, locale.current) }), icon: 'bag' };
+    }
+    if (shown.kind === 'gameAborted') {
+      return { text: m.game_aborted_notice({ number: shown.game }), icon: 'cross', sticky: true };
     }
     return describe(shown.change);
   }
@@ -69,7 +74,7 @@
   });
 
   $effect(() => {
-    if (!shown) return;
+    if (!shown || shown.sticky) return;
     const timer = setTimeout(dismiss, SHOWN_MS);
     return () => clearTimeout(timer);
   });

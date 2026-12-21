@@ -272,6 +272,16 @@ describe('display announcements', () => {
     expect(screen.getByText(m.extra_pot_badge({ amount: money(150) }))).toBeInTheDocument();
   });
 
+  it('announces an aborted game for a few seconds', async () => {
+    const app = await displayApp(displayView({ game: { phase: 'drawing', drawn: [42] } }));
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'gameAborted', game: 1 } }));
+    const announcement = screen.getByRole('region', { name: m.display_aborted_label() });
+    expect(announcement).toHaveTextContent(m.display_aborted({ number: 1 }));
+
+    await act(() => vi.advanceTimersByTime(9000));
+    expect(screen.queryByRole('region', { name: m.display_aborted_label() })).not.toBeInTheDocument();
+  });
+
   it('announces an expelled player for a few seconds', async () => {
     const app = await displayApp(displayView());
     await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'playerExpelled', nickname: 'Ana' } }));

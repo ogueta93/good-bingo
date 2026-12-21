@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from '../../../paraglide/messages';
-  import { pendingClaims } from '../../../domain/host-selectors';
+  import { claimCandidates, pendingClaims } from '../../../domain/host-selectors';
   import Button from '../../components/Button.svelte';
   import ClaimVerdict from '../../components/ClaimVerdict.svelte';
   import NeonFrame from '../../components/NeonFrame.svelte';
@@ -17,9 +17,10 @@
 
   const context = host();
   const claims = $derived(pendingClaims(context.view));
+  const candidates = $derived(claimCandidates(context.view));
 </script>
 
-{#if claims.length > 0}
+{#if claims.length > 0 || candidates.length > 0}
   <div class="floating" bind:clientHeight={height}>
     <NeonFrame as="section" tone="gold" fill="dark" class="banner" aria-live="assertive" aria-label={m.claims_banner_label()}>
       <ul>
@@ -33,6 +34,15 @@
               })}
             </span>
             <ClaimVerdict correct={claim.correct} />
+          </li>
+        {/each}
+        {#each candidates as candidate (candidate.card)}
+          <li class="candidate">
+            {m.claim_candidate({
+              nickname: nicknameOf(context.view, candidate.player),
+              figure: figureName(candidate.figure),
+              card: candidate.card,
+            })}
           </li>
         {/each}
       </ul>
@@ -80,5 +90,12 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .candidate {
+    color: var(--text-strong);
+    font-family: var(--font-body, inherit);
+    font-weight: 400;
+    text-shadow: none;
   }
 </style>

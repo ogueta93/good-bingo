@@ -18,7 +18,8 @@ export type SessionNotice =
   | { readonly kind: 'hostChange'; readonly change: HostChange }
   | { readonly kind: 'gameStarted' }
   | { readonly kind: 'playerExpelled'; readonly nickname: string }
-  | { readonly kind: 'extraPotChanged'; readonly amountCents: number };
+  | { readonly kind: 'extraPotChanged'; readonly amountCents: number }
+  | { readonly kind: 'gameAborted'; readonly game: number };
 
 export interface SessionState {
   readonly view: SessionView;
@@ -53,6 +54,7 @@ export function applyEvent(state: SessionState, event: Event): SessionState {
   }
   const view = projectEvent(state.view, event);
   if (event.type === 'extraPotChanged') return { view, notice: { kind: 'extraPotChanged', amountCents: event.amountCents } };
+  if (event.type === 'gameAborted') return { view, notice: { kind: 'gameAborted', game: event.game } };
   return event.type === 'drawingStarted' ? { view, notice: { kind: 'gameStarted' } } : { ...state, view };
 }
 
@@ -120,6 +122,17 @@ function projectEvent(view: SessionView, event: Exclude<Event, { type: 'changedB
       return withGame(resolveFigure(view, event.figure, event.claims), { winningCards: event.winningCards });
     case 'gameFinished':
       return withStats(withGame(withPublic(view, { probabilities: null }), { phase: 'finished', settlement: event.settlement }), event.stats);
+    case 'gameAborted':
+      return withGame(withPublic(view, { probabilities: null }), {
+        phase: 'cardSelection',
+        prizePoolCents: 0,
+        drawn: [],
+        lineOpen: true,
+        bingoOpen: true,
+        claims: [],
+        settlement: null,
+        winningCards: [],
+      });
     case 'nextGameOpened':
       return withGame(withPublic(view, { probabilities: null }), {
         number: event.game,

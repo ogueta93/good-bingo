@@ -2,7 +2,7 @@
   import { m } from '../../../../paraglide/messages';
   import { isDrumEmpty } from '../../../../domain/host-controls';
   import { paidPlayers, pendingClaims } from '../../../../domain/host-selectors';
-  import { extraPotCents, prizePoolCents } from '../../../../domain/prize-pool';
+  import { extraPotCents, figurePrizeCents, prizePoolCents } from '../../../../domain/prize-pool';
   import { formatMoney } from '../../../i18n/format';
   import { locale } from '../../../i18n/locale.svelte';
   import LastBallRoll from '../../shared/LastBallRoll.svelte';
@@ -10,11 +10,10 @@
   import ActionButton from '../../../components/ActionButton.svelte';
   import Button from '../../../components/Button.svelte';
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';
-  import HudCounter from '../../../components/HudCounter.svelte';
   import Panel from '../../../components/Panel.svelte';
+  import StatStrip, { type Stat } from '../../../components/StatStrip.svelte';
   import { phaseName } from '../../shared/figure-names';
   import GameStage from '../../shared/GameStage.svelte';
-  import PrizeCounters from '../../shared/PrizeCounters.svelte';
   import StageViewToggle from '../../shared/StageViewToggle.svelte';
   import { host } from '../host-context';
   import AutoDrawControls from './AutoDrawControls.svelte';
@@ -27,7 +26,15 @@
   const playingCards = $derived(
     view.public.players.filter((player) => !player.resting).reduce((total, player) => total + player.cards, 0),
   );
+  const money = (cents: number) => formatMoney(cents, locale.current);
+  const stats = $derived<Stat[]>([
+    { label: m.hud_cards(), value: playingCards, icon: 'ticket', tone: 'cyan' },
+    { label: m.hud_pool(), value: money(prizePoolCents(view)), icon: 'bag', tone: 'green', badge: extraPotCents(view) > 0 ? m.extra_pot_badge({ amount: money(extraPotCents(view)) }) : null },
+    { label: m.hud_line_prize(), value: money(figurePrizeCents(view, 'line')), icon: 'line', tone: 'violet' },
+    { label: m.hud_bingo_prize(), value: money(figurePrizeCents(view, 'bingo')), icon: 'winner', tone: 'gold' },
+  ]);
   let confirmingClose = $state(false);
+  let confirmingAbort = $state(false);
   let configuring = $state(false);
   const anyPaid = $derived(paidPlayers(view).length > 0);
   let drawing = $state(false);
@@ -50,11 +57,7 @@
   {/snippet}
   {#if game.phase === 'cardSelection'}
     <div class="selection">
-      <div class="counters">
-        <HudCounter icon="ticket" label={m.hud_cards()} value={playingCards} />
-        <HudCounter icon="bag" tone="green" label={m.hud_pool()} value={formatMoney(prizePoolCents(view), locale.current)} badge={extraPotCents(view) > 0 ? m.extra_pot_badge({ amount: formatMoney(extraPotCents(view), locale.current) }) : null} />
-        <PrizeCounters {view} />
-      </div>
+      <StatStrip {stats} columns={stats.length} />
       {#if context.can('setPaid') && view.public.players.length > 0}
         <PaymentList />
       {/if}
@@ -87,6 +90,11 @@
           </div>
           {#if context.can('autoDraw')}
             <AutoDrawControls />
+          {/if}
+          {#if context.can('abortGame')}
+            <div class="abort">
+              <Button variant="danger" size="small" icon="cross" onclick={() => (confirmingAbort = true)}>{m.abort_game_button()}</Button>
+            </div>
           {/if}
         </section>
       {:else if game.phase === 'finished'}
@@ -125,6 +133,14 @@
   <SettingsForm bind:open={configuring} />
 {/if}
 
+<ConfirmDialog
+  bind:open={confirmingAbort}
+  title={m.abort_game_confirm_title({ number: game.number })}
+  text={m.abort_game_confirm_text()}
+  confirmLabel={m.abort_game_button()}
+  onconfirm={() => context.commands.abortGame()}
+/>
+
 {#if context.can('closeSession')}
   <Panel title={m.close_session_title()} tone="red">
     <p class="hint">{m.close_session_hint()}</p>
@@ -159,6 +175,10 @@
     flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--space-4);
+  }
+
+  .selection > :global(.stat-strip) {
+    flex: 1 1 100%;
   }
 
   .selection > :global(.payments) {
@@ -231,14 +251,14 @@
     }
   }
 
-  .counters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
   .notice {
     color: var(--warning);
+  }
+
+  .abort {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--space-2);
   }
 
   .buttons {

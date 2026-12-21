@@ -85,6 +85,14 @@ describe('allowed host actions', () => {
     expect(actions).not.toContain('registerPaperCard');
   });
 
+  it.each(['drawing', 'paused'] as const)('offers aborting the game while %s', (phase) => {
+    expect(allowed({ game: { phase, drawn: [5] } })).toContain('abortGame');
+  });
+
+  it.each(['cardSelection', 'finished'] as const)('does not offer aborting the game during %s', (phase) => {
+    expect(allowed({ game: { phase } })).not.toContain('abortGame');
+  });
+
   it('does not offer drawing with an empty drum', () => {
     const actions = allowed({ game: { phase: 'drawing', drawn: ALL_BALLS }, public: AUTO_DRAW });
     expect(actions).not.toContain('drawBall');

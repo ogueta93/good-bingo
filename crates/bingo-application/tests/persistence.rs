@@ -93,7 +93,12 @@ impl Chaos {
                 self.host(table, Command::StartDrawing);
             }
             5 => {
-                let command = [Command::Pause, Command::Resume, Command::OpenNextGame];
+                let command = [
+                    Command::Pause,
+                    Command::Resume,
+                    Command::AbortGame,
+                    Command::OpenNextGame,
+                ];
                 let command = self.pick(&command).unwrap();
                 self.host(table, command);
             }
@@ -430,6 +435,23 @@ fn replay_reproduces_complete_games() {
         table.host(Command::OpenNextGame);
     }
     table.host(Command::CloseSession);
+    assert_replay_matches(&table);
+}
+
+#[test]
+fn replay_reproduces_aborted_games() {
+    let mut table = Table::seeded(13);
+    let (_, diego) = table.player("Diego");
+    let (_, alejandro) = table.player("Alejandro");
+    table.quick_pick(diego, 2);
+    table.quick_pick(alejandro, 1);
+    table.host(Command::SetExtraPot { amount_cents: 150 });
+    table.start_drawing();
+    table.win(Figure::Line);
+    table.host(Command::AbortGame);
+    assert_replay_matches(&table);
+    table.start_drawing();
+    table.win(Figure::Bingo);
     assert_replay_matches(&table);
 }
 

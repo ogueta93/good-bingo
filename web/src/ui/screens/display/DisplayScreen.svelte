@@ -101,6 +101,19 @@
     extraPotTimer = setTimeout(() => (extraPot = null), EXTRA_POT_SHOWN_MS);
   });
 
+  const ABORTED_SHOWN_MS = 8000;
+  let aborted = $state<number | null>(null);
+  let abortedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  $effect(() => {
+    const notice = session.notice;
+    if (!notice || notice === announcedNotice || notice.kind !== 'gameAborted') return;
+    announcedNotice = notice;
+    aborted = notice.game;
+    clearTimeout(abortedTimer);
+    abortedTimer = setTimeout(() => (aborted = null), ABORTED_SHOWN_MS);
+  });
+
   $effect(() => {
     const notice = session.notice;
     if (!notice || notice === announcedNotice || notice.kind !== 'playerExpelled') return;
@@ -158,7 +171,7 @@
 </script>
 
 <div class="display">
-  <FloatingAnnouncement {view} {rejections} {expelled} {extraPot} {celebrating} />
+  <FloatingAnnouncement {view} {rejections} {expelled} {extraPot} {aborted} {celebrating} />
 
   {#if view.public.closed}
     <p class="closed">{m.session_closed()}</p>

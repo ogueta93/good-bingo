@@ -6,7 +6,9 @@ import type { StoredAccess } from '../domain/access';
 import { PROTOCOL_VERSION } from '../lib/protocol/protocolVersion';
 import type { ViewRole } from '../lib/protocol/ViewRole';
 import SandboxApp from './SandboxApp.svelte';
-import { ACTIVE_SCENARIO, SCENARIO_GROUPS, SCENARIOS } from './scenarios';
+import type { Services } from '../ui/services';
+import { samplePreset, sampleCamera, sandboxRecognizer } from './scanner';
+import { ACTIVE_SCENARIO, SCENARIO_GROUPS, SCENARIOS, type Scenario } from './scenarios';
 
 const ROLES: readonly ViewRole[] = ['display', 'host', 'player'];
 
@@ -33,5 +35,24 @@ export function startSandbox(
   });
   connection.start();
   const picker = params.get('picker') === 'off' ? null : { groups: Object.entries(SCENARIO_GROUPS).map(([title, items]) => ({ title, names: Object.keys(items) })), scenario: name, roles: ROLES, role };
-  mount(SandboxApp, { target, context, props: { connection, picker } });
+  mount(SandboxApp, { target, context: withScanner(context, scenario), props: { connection, picker } });
+}
+
+function withScanner(context: Map<unknown, unknown>, scenario: Scenario): Map<unknown, unknown> {
+  if (scenario.scanner === undefined) {
+    return context;
+  }
+  const [[key, services]] = [...context.entries()] as [[unknown, Services]];
+  const { start, reader } = scenario.scanner;
+  return new Map([
+    [
+      key,
+      {
+        ...services,
+        camera: start === 'camera' ? sampleCamera() : services.camera,
+        recognizer: sandboxRecognizer(reader, services.recognizer),
+        scanPreset: samplePreset(1, start),
+      } satisfies Services,
+    ],
+  ]);
 }

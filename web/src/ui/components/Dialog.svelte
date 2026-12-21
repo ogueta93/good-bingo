@@ -7,11 +7,13 @@
     title: string;
     sheet?: boolean;
     wide?: boolean;
+    /** Fills the whole screen and lets the content grow into it, beside the actions on short landscape screens. */
+    fullscreen?: boolean;
     children: Snippet;
     actions: Snippet;
   }
 
-  let { open = $bindable(), title, sheet = false, wide = false, children, actions }: Props = $props();
+  let { open = $bindable(), title, sheet = false, wide = false, fullscreen = false, children, actions }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
   const titleId = $props.id();
@@ -28,7 +30,7 @@
   });
 </script>
 
-<dialog class={{ sheet, wide }} bind:this={dialog} aria-labelledby={titleId} onclose={() => (open = false)}>
+<dialog class={{ sheet, wide, fullscreen }} bind:this={dialog} aria-labelledby={titleId} onclose={() => (open = false)}>
   <Panel {title} {titleId}>
     <div class="body">{@render children()}</div>
     <div class="actions">{@render actions()}</div>
@@ -48,6 +50,54 @@
 
   dialog.wide {
     width: min(44rem, calc(100% - 2 * var(--space-4)));
+  }
+
+  dialog.fullscreen {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow: hidden;
+  }
+
+  dialog.fullscreen > :global(.panel) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100% - 4 * var(--px));
+  }
+
+  dialog.fullscreen > :global(.panel) > :global(.content) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .fullscreen .body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    dialog.fullscreen > :global(.panel) > :global(.content) {
+      flex-direction: row;
+    }
+
+    .fullscreen .actions {
+      position: static;
+      flex-direction: column-reverse;
+      justify-content: center;
+      align-items: stretch;
+      width: 13rem;
+      margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+      border-top: 0;
+      border-left: var(--px) solid var(--tone-deep);
+      box-shadow: none;
+    }
   }
 
   dialog::backdrop {

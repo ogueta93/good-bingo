@@ -24,10 +24,12 @@
     rejections?: readonly Rejection[];
     expelled?: readonly string[];
     extraPot?: number | null;
+    /** Number of a game the host just aborted. */
+    aborted?: number | null;
     celebrating?: Figure | null;
   }
 
-  let { view, rejections = [], expelled = [], extraPot = null, celebrating = null }: Props = $props();
+  let { view, rejections = [], expelled = [], extraPot = null, aborted = null, celebrating = null }: Props = $props();
 
   const DOCK_SCALE = 0.4;
   const CLOSE_MS = 700;
@@ -58,6 +60,7 @@
     void rejected;
     void expelled;
     void extraPot;
+    void aborted;
     void paused;
     if (!announcement) return;
     const observer = new ResizeObserver(() => (height = announcement.offsetHeight));
@@ -78,12 +81,12 @@
   const paused = $derived(view.public.game.phase === 'paused');
 
   const celebrated = $derived(celebrating !== null && prizes.length > 0);
-  const docking = $derived(calls.length > 0 || rejected.length > 0 || expelled.length > 0 || extraPot !== null || (!celebrated && paused));
+  const docking = $derived(calls.length > 0 || rejected.length > 0 || expelled.length > 0 || extraPot !== null || aborted !== null || (!celebrated && paused));
 
   let docked = $state(false);
   $effect.pre(() => {
     if (celebrated) docked = true;
-    else if (calls.length === 0 && rejected.length === 0 && expelled.length === 0 && extraPot === null) docked = false;
+    else if (calls.length === 0 && rejected.length === 0 && expelled.length === 0 && extraPot === null && aborted === null) docked = false;
   });
 
   const names = (nicknames: readonly string[]) =>
@@ -133,6 +136,11 @@
           <p>{rejectedText(entry.figure, entry.nicknames)}</p>
         {/each}
       </div>
+    </NeonFrame>
+  {:else if aborted !== null}
+    <NeonFrame as="section" tone="red" fill="dark" class="announcement rejected" aria-label={m.display_aborted_label()}>
+      <PixelIcon name="cross" tone="red" />
+      <p>{m.display_aborted({ number: aborted })}</p>
     </NeonFrame>
   {:else if expelled.length > 0}
     <NeonFrame as="section" tone="red" fill="dark" class="announcement rejected" aria-label={m.display_expelled_label()}>

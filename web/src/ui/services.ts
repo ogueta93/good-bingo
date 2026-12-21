@@ -5,10 +5,25 @@ import type { SessionEntry } from '../application/session-entry';
 import type { CommandSender, HostCommands } from '../application/host-commands';
 import type { PlayerCommands, PlayerSender } from '../application/player-commands';
 import type { BallCaller } from '../application/ball-caller';
+import type { Camera, CardLocator, CardRecognizer } from '../application/ports';
+import type { Quad } from '../domain/card-geometry';
+
+/** Development only: opens the card scanner of a player when the host screen starts. */
+export interface ScanPreset {
+  readonly player: number;
+  readonly picture?: () => Promise<ImageBitmap>;
+  readonly corners?: Quad;
+  readonly read?: boolean;
+  opened: boolean;
+}
 
 export interface Services {
   readonly entry: SessionEntry;
   readonly ballCaller: BallCaller;
+  readonly camera: Camera;
+  readonly recognizer: CardRecognizer;
+  readonly locator: CardLocator;
+  readonly scanPreset?: ScanPreset;
   connect(access: StoredAccess): SessionConnection;
   hostCommands(sender: CommandSender): HostCommands;
   playerCommands(sender: PlayerSender, player: () => number | null): PlayerCommands;

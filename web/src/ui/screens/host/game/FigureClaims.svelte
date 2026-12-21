@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { m } from '../../../../paraglide/messages';
   import type { Figure } from '../../../../lib/protocol/Figure';
-  import { pendingClaims, suggestedWinners } from '../../../../domain/host-selectors';
+  import { claimCandidates, pendingClaims, suggestedWinners } from '../../../../domain/host-selectors';
   import ActionButton from '../../../components/ActionButton.svelte';
   import CardGrid from '../../../components/CardGrid.svelte';
   import ClaimVerdict from '../../../components/ClaimVerdict.svelte';
@@ -22,6 +22,7 @@
 
   const context = host();
   const claims = $derived(pendingClaims(context.view, figure));
+  const candidates = $derived(claimCandidates(context.view).filter((candidate) => candidate.figure === figure));
   const suggested = $derived(suggestedWinners(context.view, figure));
   const selected = $derived(selection.of(figure));
   const id = $props.id();
@@ -91,6 +92,26 @@
       </li>
     {/each}
   </ul>
+  {#if candidates.length > 0}
+    <h4 class="unclaimed">{m.unclaimed_title({ figure: figureName(figure) })}</h4>
+    <ul class="claims">
+      {#each candidates as candidate (candidate.card)}
+        {@const nickname = nicknameOf(context.view, candidate.player)}
+        <li>
+          <p class="choice">{m.candidate_choice({ nickname, card: candidate.card })}</p>
+          <CardGrid
+            layout={layoutOf(candidate.card)}
+            label={m.card_label({ card: candidate.card, nickname })}
+            drawn={context.view.public.game.drawn}
+            cardStyle={cardStyleOf(context.view, candidate.player)}
+          />
+          <ActionButton variant="claim" icon="winner" action={() => context.commands.claim(candidate.card, figure)}>
+            {m.claim_for_them_button()}
+          </ActionButton>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </section>
 
 <style>
@@ -124,6 +145,14 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);
+  }
+
+  .unclaimed {
+    margin: var(--space-2) 0 0;
+    color: var(--text-muted);
+    font-family: var(--font-pixel);
+    font-size: var(--text-s);
+    text-transform: uppercase;
   }
 
   .marks-legend {
