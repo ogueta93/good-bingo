@@ -10,12 +10,16 @@
     type Layout,
   } from '../../../../domain/paper-card';
   import { heldCardsOf } from '../../../../domain/host-selectors';
+  import type { ScanProposal } from '../../../../domain/card-reading';
   import Button from '../../../components/Button.svelte';
   import CardGrid from '../../../components/CardGrid.svelte';
   import Dialog from '../../../components/Dialog.svelte';
   import ErrorMessage from '../../../components/ErrorMessage.svelte';
   import { Submission } from '../../../submission.svelte';
   import { host } from '../host-context';
+  import { services } from '../../../services';
+  import { untrack } from 'svelte';
+  import CardScanner from './scan/CardScanner.svelte';
 
   interface Props {
     player: PlayerSummary;
@@ -31,6 +35,9 @@
   let texts = $state<string[]>(Array(ROWS * NUMBERS_PER_ROW).fill(''));
   let attempted = $state(false);
   let registeredNumbers = $state<string | null>(null);
+  const scanPreset = services().scanPreset;
+  let scanning = $state(scanPreset?.opened === false && scanPreset.player === untrack(() => player.id));
+  let toCheck = $state<ReadonlySet<number>>(new Set());
 
   const rows = $derived(
     Array.from({ length: ROWS }, (_, row) =>
@@ -85,7 +92,21 @@
   const uniqueMessages = $derived([...new Set(visibleProblems.filter((problem) => problem.kind !== 'missing').map(describe))]);
   const missingCount = $derived(attempted ? draft.problems.filter((problem) => problem.kind === 'missing').length : 0);
 
+  function fill(proposal: ScanProposal) {
+    texts = proposal.rows.flat().map((number) => (number === null ? '' : String(number)));
+    toCheck = new Set([...proposal.doubtful, ...texts.flatMap((text, position) => (text === '' ? [position] : []))]);
+    attempted = false;
+    registeredNumbers = null;
+  }
+
+  function checked(position: number) {
+    if (toCheck.has(position)) {
+      toCheck = new Set([...toCheck].filter((other) => other !== position));
+    }
+  }
+
   function oninput(position: number, event: Event & { currentTarget: HTMLInputElement }) {
+    checked(position);
     const digits = event.currentTarget.value.replace(/\D/g, '').slice(0, 2);
     texts[position] = digits;
     event.currentTarget.value = digits;
@@ -132,6 +153,7 @@
       await context.commands.registerPaperCard(player.id, rows);
       registeredNumbers = numbersKey(layout);
       texts = Array(ROWS * NUMBERS_PER_ROW).fill('');
+      toCheck = new Set();
       attempted = false;
       inputs[0]?.focus();
     });
@@ -140,7 +162,10 @@
 
 <Dialog bind:open title={m.register_paper_card_title({ nickname: player.nickname })} sheet>
 <form id="{id}-form" class="form" onsubmit={submit} novalidate aria-label={m.register_paper_card_button()}>
-  <p class="hint">{m.paper_card_hint()}</p>
+  <div class="intro">
+    <p class="hint">{m.paper_card_hint()}</p>
+    <Button variant="info" size="small" icon="camera" onclick={() => (scanning = true)}>{m.scan_card_button()}</Button>
+  </div>
   {#each Array.from({ length: ROWS }, (_, row) => row) as row (row)}
     <fieldset class="row">
       <legend>{m.paper_card_row({ row: row + 1 })}</legend>
@@ -154,6 +179,7 @@
           maxlength="2"
           aria-label={m.paper_card_cell({ row: row + 1, entry: (position % NUMBERS_PER_ROW) + 1 })}
           aria-invalid={invalidInputs.has(position)}
+          class:check={toCheck.has(position) && !invalidInputs.has(position)}
           oninput={(event) => oninput(position, event)}
           onkeydown={(event) => onkeydown(position, event)}
         />
@@ -167,6 +193,10 @@
     {problemCells}
     {problemColumns}
   />
+
+  {#if toCheck.size > 0}
+    <p class="to-check" role="status">{m.paper_scan_to_check({ count: toCheck.size })}</p>
+  {/if}
 
   {#if uniqueMessages.length > 0 || missingCount > 0}
     <ul class="problems" role="alert">
@@ -192,13 +222,24 @@
   {/snippet}
 </Dialog>
 
+<CardScanner bind:open={scanning} nickname={player.nickname} onread={fill} preset={scanning ? scanPreset : undefined} />
+
 <style>
   .form {
     display: grid;
     gap: var(--space-3);
   }
 
+  .intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+  }
+
   .hint {
+    flex: 1 1 14rem;
     margin: 0;
     color: var(--text-muted);
   }
@@ -229,6 +270,16 @@
     font-size: var(--text-l);
     font-variant-numeric: tabular-nums;
     text-align: center;
+  }
+
+  input.check {
+    border-color: var(--warning);
+    box-shadow: 0 0 0 var(--px) var(--warning);
+  }
+
+  .to-check {
+    margin: 0;
+    color: var(--warning);
   }
 
   input[aria-invalid='true'] {

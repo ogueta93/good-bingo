@@ -6,6 +6,8 @@ export function contentSecurityPolicy(serverUrl: string): Plugin {
   socket.protocol = server.protocol === 'https:' ? 'wss:' : 'ws:';
   const policy = [
     "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "worker-src 'self'",
     `connect-src 'self' ${server.origin} ${socket.origin}`,
     "img-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",

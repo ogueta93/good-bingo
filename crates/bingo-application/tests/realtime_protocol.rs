@@ -39,6 +39,7 @@ fn host_commands() -> Vec<Command> {
             figure: Figure::Line,
             claims: vec![1],
         },
+        Command::AbortGame,
         Command::OpenNextGame,
         Command::CloseSession,
         Command::RegenerateHostCode,

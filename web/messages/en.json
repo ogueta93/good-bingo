@@ -783,5 +783,47 @@
   "display_extra_pot": "Extra pot for this game: {amount}",
   "settlement_carry_over": "To next game's extra pot",
   "extra_pot_removed_notice": "The Game Master removed the extra pot for this game.",
-  "display_extra_pot_removed": "No extra pot for this game"
+  "display_extra_pot_removed": "No extra pot for this game",
+  "scan_card_button": "Scan card",
+  "scanner_title": "Scan {nickname}'s card",
+  "scanner_frame_hint": "Fit one card inside the frame. It does not need to be exact.",
+  "scanner_capture_button": "Take picture",
+  "scanner_photo_button": "Choose a photo",
+  "scanner_camera_unavailable": "The live camera is not available here. Choose a photo instead.",
+  "scanner_adjust_hint": "Check that the grid sits on the card's numbers; if not, drag its corners.",
+  "scanner_read_button": "Read numbers",
+  "scanner_retake_button": "Another picture",
+  "scanner_preparing": "Preparing the reader…",
+  "scanner_reading": "Reading the numbers…",
+  "scanner_failed": "The card could not be read.",
+  "scanner_retry_button": "Try again",
+  "scanner_type_button": "Type it instead",
+  "scanner_picture_label": "Picture of the card",
+  "scanner_corner_label": "Corner {corner}",
+  "paper_scan_to_check": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} number to check",
+        "countPlural=other": "{count} numbers to check"
+      }
+    }
+  ],
+  "scanner_rotate_hint": "Turn the phone sideways to see the card bigger.",
+  "abort_game_button": "Abort game",
+  "abort_game_confirm_title": "Abort game {number}?",
+  "abort_game_confirm_text": "The game goes back to choosing cards with the same number. Players keep their cards and payments, and any prize won in it is cancelled.",
+  "game_aborted_notice": "Game {number} was cancelled. It starts again from choosing cards; you keep your cards and your payment.",
+  "display_aborted_label": "Game cancelled",
+  "display_aborted": "Game {number} cancelled: back to choosing cards",
+  "claim_candidate": "{nickname} has {figure} unclaimed (card {card})",
+  "unclaimed_title": "Not claimed: {figure}",
+  "candidate_choice": "{nickname} · card {card}",
+  "claim_for_them_button": "Claim on their behalf"
 }

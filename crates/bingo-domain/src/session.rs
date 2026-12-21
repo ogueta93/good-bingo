@@ -491,6 +491,21 @@ impl Session {
         ))
     }
 
+    /// Replays the game from card selection: the same number, a fresh game, payments and cards kept.
+    pub fn abort_game(&mut self) -> Result<CommandOutcome<GameNumber>, SessionError> {
+        self.ensure_open()?;
+        if !self.game.is_in_play() {
+            return Err(SessionError::InvalidSessionState);
+        }
+        let game = self.game.number();
+        self.extra_pot = self.game.extra_pot();
+        self.game = Game::new(game);
+        Ok(CommandOutcome::new(
+            game,
+            vec![SessionEvent::GameAborted { game }],
+        ))
+    }
+
     pub fn close(&mut self) -> Result<CommandOutcome<()>, SessionError> {
         self.ensure_open()?;
         if self.game.is_in_play() {

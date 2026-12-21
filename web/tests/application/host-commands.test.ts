@@ -35,6 +35,7 @@ describe('host commands', () => {
     await commands.claim(61, 'bingo');
     await commands.resolve('line', [4, 5]);
     await commands.correctWinners([], [11]);
+    await commands.abortGame();
     await commands.openNextGame();
     await commands.closeSession();
     await commands.setResting(2, true);
@@ -66,6 +67,7 @@ describe('host commands', () => {
       { type: 'claim', card: 61, figure: 'bingo' },
       { type: 'resolve', figure: 'line', claims: [4, 5] },
       { type: 'correctWinners', line: [], bingo: [11] },
+      { type: 'abortGame' },
       { type: 'openNextGame' },
       { type: 'closeSession' },
       { type: 'setResting', player: 2, resting: true },

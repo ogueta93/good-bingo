@@ -56,6 +56,32 @@ describe('session state', () => {
     expect(next.view.public.probabilities).toBeNull();
   });
 
+  it('replays an aborted game from card selection with the same number', () => {
+    const playing = stateWith({
+      number: 3,
+      phase: 'paused',
+      prizePoolCents: 950,
+      extraPotCents: 0,
+      drawn: [4, 18, 33],
+      lineOpen: false,
+      claims: [{ id: 1, card: 11, player: 1, figure: 'line', position: 2, status: 'won', correct: true, marks: [] }],
+    });
+
+    const aborted = applyEvent(playing, { type: 'gameAborted', game: 3 });
+
+    expect(aborted.view.public.game).toMatchObject({
+      number: 3,
+      phase: 'cardSelection',
+      drawn: [],
+      lineOpen: true,
+      bingoOpen: true,
+      claims: [],
+      settlement: null,
+    });
+    expect(aborted.view.public.players).toEqual(playing.view.public.players);
+    expect(aborted.notice).toEqual({ kind: 'gameAborted', game: 3 });
+  });
+
   it('opens the next game without extra pot when nothing was left over', () => {
     const next = applyEvent(stateWith({ phase: 'finished', settlement: null }), { type: 'nextGameOpened', game: 2 });
 

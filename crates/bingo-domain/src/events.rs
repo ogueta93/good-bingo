@@ -63,6 +63,9 @@ pub enum SessionEvent {
     NextGameOpened {
         game: GameNumber,
     },
+    GameAborted {
+        game: GameNumber,
+    },
     SessionClosed,
     PlayerRenamed {
         player: PlayerId,

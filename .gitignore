@@ -32,3 +32,4 @@ web/node_modules/
 web/dist/
 web/project.inlang/cache/
 web/.kit-pieces/
+web/.vitest/

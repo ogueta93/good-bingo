@@ -3,6 +3,7 @@ import type { Figure } from '../lib/protocol/Figure';
 import type { HeldCardView } from '../lib/protocol/HeldCardView';
 import type { PlayerSummary } from '../lib/protocol/PlayerSummary';
 import type { SessionView } from '../lib/protocol/SessionView';
+import { isFigureComplete } from './figures';
 import { MAX_CARDS_PER_PLAYER } from './player-controls';
 
 export function playerById(view: SessionView, id: number): PlayerSummary | undefined {
@@ -36,8 +37,37 @@ export function amountOwedCents(view: SessionView, player: PlayerSummary): numbe
   return player.resting ? 0 : player.cards * view.public.config.priceCents;
 }
 
+/** A card of the game whose open figure is complete with the drawn balls, though nobody claimed it. */
+export interface ClaimCandidate {
+  readonly card: number;
+  readonly player: number;
+  readonly figure: Figure;
+}
+
+export function claimCandidates(view: SessionView): ClaimCandidate[] {
+  const game = view.public.game;
+  if (game.phase !== 'drawing' && game.phase !== 'paused') {
+    return [];
+  }
+  const figure: Figure | null = game.lineOpen ? 'line' : game.bingoOpen ? 'bingo' : null;
+  if (figure === null) {
+    return [];
+  }
+  const claimed = new Set(pendingClaims(view, figure).map((claim) => claim.card));
+  return cardsInGame(view)
+    .filter((held) => !claimed.has(held.card.id) && isFigureComplete(figure, held.card.layout, game.drawn))
+    .map((held) => ({ card: held.card.id, player: held.player, figure }));
+}
+
+export function hasClaimsToReview(view: SessionView): boolean {
+  return pendingClaims(view).length > 0 || claimCandidates(view).length > 0;
+}
+
 export function figuresAwaitingResolution(view: SessionView): Figure[] {
-  return (['line', 'bingo'] as const).filter((figure) => isFigureOpen(view, figure) && pendingClaims(view, figure).length > 0);
+  const candidates = new Set(claimCandidates(view).map((candidate) => candidate.figure));
+  return (['line', 'bingo'] as const).filter(
+    (figure) => isFigureOpen(view, figure) && (pendingClaims(view, figure).length > 0 || candidates.has(figure)),
+  );
 }
 
 export function randomCardsMax(view: SessionView, player: PlayerSummary): number {

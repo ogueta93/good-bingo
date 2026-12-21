@@ -196,6 +196,9 @@ impl SessionService {
                     stats: self.stats_view(),
                 })]
             }
+            SessionEvent::GameAborted { game } => {
+                vec![Notice::all(Event::GameAborted { game: game.value() })]
+            }
             SessionEvent::NextGameOpened { game } => {
                 vec![Notice::all(Event::NextGameOpened { game: game.value() })]
             }

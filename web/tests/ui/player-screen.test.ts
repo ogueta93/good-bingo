@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
 import type { Command } from '../../src/lib/protocol/Command';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
@@ -192,6 +192,27 @@ describe('extra pot notices', () => {
     await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'extraPotChanged', amountCents: 0 } }));
     expect(screen.getByText(m.extra_pot_removed_notice())).toBeInTheDocument();
     expect(statBadge(m.hud_pool())).toBeUndefined();
+  });
+});
+
+describe('aborted game notice', () => {
+  it('stays until the player closes it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const app = await playerApp(playerView({ game: { phase: 'drawing', drawn: [42] } }));
+      await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'gameAborted', game: 1 } }));
+      const notice = () => screen.queryByText(m.game_aborted_notice({ number: 1 }));
+      expect(notice()).toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTime(20000));
+      expect(notice()).toBeInTheDocument();
+
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(within(notice()!.closest('[role="status"]')!).getByRole('button', { name: m.close_button() }));
+      expect(notice()).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

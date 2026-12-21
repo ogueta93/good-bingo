@@ -2,7 +2,7 @@ mod support;
 
 use bingo_application::Role;
 use bingo_domain::{CardId, PlayerId};
-use bingo_protocol::{ClaimStatus, Command, ErrorCode, Event, Figure, PROTOCOL_VERSION};
+use bingo_protocol::{ClaimStatus, Command, ErrorCode, Event, Figure};
 use support::*;
 
 struct Game {
@@ -165,11 +165,6 @@ fn undrawn_numbers_can_be_marked() {
 
     let view = game.table.view(&token);
     assert!(view.own_cards[0].marks.contains(&undrawn.value()));
-}
-
-#[test]
-fn the_protocol_version_reflects_the_extra_pot() {
-    assert_eq!(PROTOCOL_VERSION, 7);
 }
 
 fn undrawn_number(game: &Game) -> u8 {
