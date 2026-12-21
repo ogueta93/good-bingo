@@ -82,3 +82,10 @@ The sandbox SHALL include scenarios that open the host's card scanner on a made-
 #### Scenario: Corner adjustment without a camera
 - **WHEN** the host opens the scanner scenario for the corner adjustment on a computer without a camera
 - **THEN** the sample picture is shown with the four corner handles
+
+### Requirement: Scenario with many cards
+The sandbox SHALL offer a scenario where the player holds six cards during the draw, with different progress on each card, so the card views can be checked in several columns on every screen size.
+
+#### Scenario: Six cards in the sandbox
+- **WHEN** the developer opens the six cards scenario as a player
+- **THEN** the player follows the draw with six cards and can switch between the carousel, the list and the compact view
