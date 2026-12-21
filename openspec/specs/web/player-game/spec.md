@@ -310,3 +310,10 @@ When the host changes the extra pot, each player SHALL get a dismissible notice 
 #### Scenario: Player told about the extra pot
 - **WHEN** the host sets the extra pot to 1.50 €
 - **THEN** the player sees a notice that the extra pot is 1.50 € and joins the pool when the game starts
+
+### Requirement: Aborted game notice for players
+When the host aborts a game, every player's phone SHALL show a floating notice saying the game was cancelled, that it starts again from card selection and that they keep their cards and payment. The notice SHALL stay until the player closes it.
+
+#### Scenario: Player told about the abort
+- **WHEN** the host aborts game 2 while Ana is playing
+- **THEN** Ana's phone shows card selection and a notice that game 2 was cancelled, which stays until she closes it

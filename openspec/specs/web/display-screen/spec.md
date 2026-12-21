@@ -311,3 +311,10 @@ When the host changes the extra pot, the display SHALL announce the new amount a
 #### Scenario: Carried over in the prize table
 - **WHEN** a game finishes with 0.14 € carried over
 - **THEN** the prize table ends with a row saying 0.14 € goes to the next game's extra pot
+
+### Requirement: Aborted game announced
+When the host aborts a game, the display SHALL show a banner for a few seconds saying the game was cancelled and goes back to card selection, and then show the card selection invitation.
+
+#### Scenario: Game aborted
+- **WHEN** the host aborts game 2
+- **THEN** the display shows "Game 2 cancelled: back to choosing cards", which disappears after a few seconds over the card selection invitation
