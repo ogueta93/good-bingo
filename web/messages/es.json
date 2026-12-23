@@ -488,7 +488,6 @@
   "others_won_line": "Línea para {winners}",
   "others_won_bingo": "Bingo para {winners}",
   "winner_entry": "{nickname} (cartón nº {card})",
-  "my_balance_title": "Tu saldo",
   "balance_net": "Neto",
   "your_prize": "{label} (tú)",
   "me_title": "Tu nombre",
@@ -832,5 +831,99 @@
   "volume_voice": "Voz",
   "volume_effects": "Efectos",
   "volume_music": "Música",
-  "sound_panel_close": "Cerrar"
+  "sound_panel_close": "Cerrar",
+  "stats_title": "Estadísticas de la sesión",
+  "stats_you_title": "Tú",
+  "stats_session_title": "La sesión",
+  "stats_others_title": "Otros jugadores",
+  "stats_games_title": "Partidas",
+  "stats_ranking_title": "Clasificación",
+  "stats_cards_title": "Cartones más premiados",
+  "stats_numbers_title": "Números",
+  "stats_lines": "Líneas",
+  "stats_bingos": "Bingos",
+  "stats_biggest_prize": "Mayor premio",
+  "stats_best_card": "Mejor cartón",
+  "stats_position": "Puesto en la clasificación",
+  "stats_position_value": "{position}º",
+  "stats_total_prizes": "Repartido en premios",
+  "stats_most_drawn": "El número que más sale",
+  "stats_least_drawn": "El número que menos sale",
+  "stats_most_drawn_list": "Los que más salen",
+  "stats_least_drawn_list": "Los que menos salen",
+  "stats_draws": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 vez",
+        "countPlural=other": "{count} veces"
+      }
+    }
+  ],
+  "stats_top_winners": "Los que más ganan",
+  "stats_podium": "Podio",
+  "stats_line_leader": "Más líneas",
+  "stats_bingo_leader": "Más bingos",
+  "stats_lucky_card": "Cartón de la suerte",
+  "stats_prizes": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 premio",
+        "countPlural=other": "{count} premios"
+      }
+    }
+  ],
+  "stats_card": "Cartón {card}",
+  "stats_fastest_game": "Partida más rápida",
+  "stats_slowest_game": "Partida más lenta",
+  "stats_game_balls": "Partida {game} · {balls} bolas",
+  "stats_biggest_pool": "Bote más grande",
+  "stats_average_pool": "Bote medio",
+  "stats_average_line_balls": "Bolas para línea (media)",
+  "stats_average_bingo_balls": "Bolas para bingo (media)",
+  "stats_figures": "Líneas {lines} · Bingos {bingos}",
+  "stats_cards_played": "Cartones {cards}",
+  "stats_lines_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 línea",
+        "countPlural=other": "{count} líneas"
+      }
+    }
+  ],
+  "stats_bingos_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 bingo",
+        "countPlural=other": "{count} bingos"
+      }
+    }
+  ]
 }

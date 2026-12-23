@@ -34,7 +34,10 @@ pub use progress::Progress;
 pub use random::RandomSource;
 pub use series::Series;
 pub use session::{CommandOutcome, Session, SessionConfig};
-pub use stats::{CardStats, GameRecord, PlayerStats, SessionTotals};
+pub use stats::{
+    CardStats, FigureLeader, FigureLeaders, GameBalls, GameHighlights, GameRecord, NUMBERS,
+    PlayerHighlights, PlayerStats, SessionTotals,
+};
 pub use values::{
     Balance, BallNumber, CardId, Currency, DrawPosition, GameNumber, Money, Percentage, PlayerId,
     SeriesId, ValueError,

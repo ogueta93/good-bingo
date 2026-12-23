@@ -398,7 +398,7 @@ impl Game {
     }
 }
 
-fn figure_complete(card: &Card, figure: Figure, numbers: NumberSet) -> bool {
+pub(crate) fn figure_complete(card: &Card, figure: Figure, numbers: NumberSet) -> bool {
     match figure {
         Figure::Line => card.rows().iter().any(|row| row.is_subset_of(numbers)),
         Figure::Bingo => card.numbers().is_subset_of(numbers),

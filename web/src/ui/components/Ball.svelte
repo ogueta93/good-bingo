@@ -10,7 +10,7 @@
   import { BALL_GRID, BALL_SHADES } from './ball-art';
   import { digitRuns, digitsWidth, GLYPH_HEIGHT } from './pixel-digits';
 
-  type Size = 'l' | 'xl';
+  type Size = 'm' | 'l' | 'xl';
 
   interface Props {
     number: number;
@@ -72,6 +72,7 @@
     white-space: nowrap;
   }
 
+  .m { --size: calc(24 * var(--art-px)); }
   .l { --size: calc(36 * var(--art-px)); }
   .xl { --size: calc(60 * var(--art-px)); }
 </style>

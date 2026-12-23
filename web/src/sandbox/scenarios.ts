@@ -6,6 +6,7 @@ import type { Figure } from '../lib/protocol/Figure';
 import { claimsFor, numbersOf, players, rowOf, withExtraBalls } from './builders';
 import { SPECIAL_SCENES } from '../domain/special-numbers';
 import { BASE_WORLD, type SandboxPlayer, type World } from './world';
+import { madeUpStats } from './stats';
 import type { SandboxScanner, ScannerStart, ScriptedReader } from './scanner';
 
 export interface SandboxStep {
@@ -493,6 +494,23 @@ function specialNumber(ball: number): Scenario {
   };
 }
 
+const STATS_GAMES = 3;
+
+function withSessionStats(scenario: Scenario, me = BASE_WORLD.me): Scenario {
+  return {
+    ...scenario,
+    steps: scenario.steps.map((step) => ({ ...step, world: { ...step.world, me, stats: madeUpStats(step.world.players, STATS_GAMES) } })),
+  };
+}
+
+function statsBetweenGames(): Scenario {
+  const table = players(6, 2).map((player, index) => ({ ...player, paid: index % 2 === 0 }));
+  return withSessionStats({
+    role: 'display',
+    steps: [{ afterMs: 0, world: { ...BASE_WORLD, gameNumber: STATS_GAMES + 1, phase: 'cardSelection', players: table } }],
+  });
+}
+
 const SHUFFLE_EVERY_MS = 4000;
 const SHUFFLE_PASSES = [2, 1, 1];
 const SHUFFLE_ORDERS = [
@@ -585,6 +603,11 @@ export const SCENARIO_GROUPS: Readonly<Record<string, Readonly<Record<string, ()
     'draw-twelve-balls': () => ballByBall(withExtraBalls(SPECIAL_NUMBERS, 12, 7).slice(0, 12)),
     'standings-shuffle': standingsShuffle,
     'full-game': fullGame,
+  },
+  Statistics: {
+    'stats-display-rotation': statsBetweenGames,
+    'stats-results': () => withSessionStats({ ...results([1], [1]), role: 'host' }),
+    'stats-results-nothing-won': () => withSessionStats({ ...results([1], [1]), role: 'player' }, 5),
   },
   'Special numbers': Object.fromEntries(SPECIAL_NUMBERS.map((ball) => [`special-${ball}`, () => specialNumber(ball)])),
   'Line claims': {

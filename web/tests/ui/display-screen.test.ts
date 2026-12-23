@@ -13,6 +13,7 @@ import { SCENE_MS, sceneStartMs, type PhraseStarts } from '../../src/domain/spec
 import phraseStarts from '../../src/assets/sound/voice/phrase-starts.json';
 import { BALL_SHOWN_MS } from '../../src/lib/protocol/ballTiming';
 import { renderApp } from '../support/app';
+import { numberDraws, playerStats, sessionStats } from '../support/stats';
 import { access, FakeAudioPlayer, MemoryVoicePreference } from '../support/fakes';
 import { hostView, player } from '../support/host-view';
 import { CARD_A_ROWS, CARD_B_ROWS, freeCard } from '../support/player-view';
@@ -513,5 +514,62 @@ describe('special number scenes', () => {
     expect(scene()).toHaveAttribute('data-ball', '90');
     await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 90, 7] }));
     expect(scene()).toBeNull();
+  });
+});
+
+describe('session statistics on the display', () => {
+  const STATS_EVERY_MS = 10_000;
+  const playersHeading = () => screen.queryByRole('heading', { name: m.display_players_title({ count: 3 }) });
+  const statsHeading = () => screen.queryByRole('heading', { name: m.stats_title() });
+
+  const afterTwoGames = sessionStats({
+    gamesPlayed: 2,
+    totalPrizesCents: 1800,
+    hostShareCents: 777,
+    playerRanking: [
+      playerStats({ player: 1, nickname: 'Ana', totalWonCents: 1200, position: 1, linesWon: 2 }),
+      playerStats({ player: 2, nickname: 'Luis', totalWonCents: 600, position: 2, bingosWon: 1 }),
+      playerStats({ player: 3, nickname: 'Raquel', totalWonCents: 0, position: 3 }),
+    ],
+    fastestGame: { game: 2, balls: 41 },
+    slowestGame: { game: 1, balls: 63 },
+    numberDraws: numberDraws({ 7: 2, 3: 2 }),
+    lineLeader: { player: 1, count: 2 },
+    bingoLeader: { player: 2, count: 1 },
+  });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps the player list before the first game finishes', async () => {
+    await displayApp(displayView());
+    await act(() => vi.advanceTimersByTime(STATS_EVERY_MS * 3));
+    expect(playersHeading()).toBeInTheDocument();
+    expect(statsHeading()).toBeNull();
+  });
+
+  it('alternates the player list with the statistics every ten seconds', async () => {
+    await displayApp(displayView({ public: { stats: afterTwoGames } }));
+    expect(playersHeading()).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTime(STATS_EVERY_MS));
+    expect(statsHeading()).toBeInTheDocument();
+    expect(playersHeading()).toBeNull();
+    await act(() => vi.advanceTimersByTime(STATS_EVERY_MS));
+    expect(playersHeading()).toBeInTheDocument();
+  });
+
+  it('shows the podium, the games, the leaders and the numbers, but not the host share', async () => {
+    await displayApp(displayView({ public: { stats: afterTwoGames } }));
+    await act(() => vi.advanceTimersByTime(STATS_EVERY_MS));
+    const podium = screen.getByRole('list', { name: m.stats_podium() });
+    expect(within(podium).getAllByRole('listitem').map((row) => row.querySelector('.name')?.textContent?.trim())).toEqual(['Ana', 'Luis']);
+    expect(screen.getByText(m.stats_game_balls({ game: 2, balls: 41 }))).toBeInTheDocument();
+    expect(screen.getByText(m.stats_game_balls({ game: 1, balls: 63 }))).toBeInTheDocument();
+    expect(screen.getByText(m.stats_lines_count({ count: 2 }))).toBeInTheDocument();
+    expect(screen.getByText(m.stats_bingos_count({ count: 1 }))).toBeInTheDocument();
+    const most = screen.getByText(m.stats_most_drawn_list()).closest('figure')!;
+    expect(within(most).getAllByRole('listitem')[0]).toHaveTextContent('3');
+    expect(screen.getByText(m.stats_least_drawn_list())).toBeInTheDocument();
+    expect(screen.queryByText(money(777))).toBeNull();
   });
 });

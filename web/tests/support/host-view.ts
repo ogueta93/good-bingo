@@ -5,6 +5,7 @@ import type { HostView } from '../../src/lib/protocol/HostView';
 import type { PlayerSummary } from '../../src/lib/protocol/PlayerSummary';
 import type { PublicView } from '../../src/lib/protocol/PublicView';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
+import { sessionStats } from './stats';
 
 export const PAPER_ROWS: TypedRows = [
   [3, 25, 41, 60, 88],
@@ -73,14 +74,7 @@ export function hostView(changes: ViewChanges = {}): SessionView {
       players: [DIEGO, CARMEN],
       availableCards: [],
       probabilities: null,
-      stats: {
-        gamesPlayed: 0,
-        totalPoolsCents: 0,
-        totalPrizesCents: 0,
-        hostShareCents: 0,
-        cardRanking: [],
-        playerRanking: [],
-      },
+      stats: sessionStats(),
       ...changes.public,
       game: {
         number: 1,

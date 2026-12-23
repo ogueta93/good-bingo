@@ -1,13 +1,13 @@
 use bingo_domain::{
     CardId, CardOrigin as DomainOrigin, CardStats, CardStyle as DomainCardStyle, Claim,
     ClaimStatus as DomainClaimStatus, Currency as DomainCurrency, Figure as DomainFigure,
-    GamePhase as DomainPhase, Money, PlayerId, PlayerStats, Settlement,
+    FigureLeader, GameBalls, GamePhase as DomainPhase, Money, PlayerId, PlayerStats, Settlement,
 };
 use bingo_protocol::{
-    CardOrigin, CardStatsView, CardStyle, CardView, ClaimStatus, ClaimView, ConfigView, Currency,
-    Figure, GamePhase, GameView, HeldCardView, HostView, Layout, OwnCardView, PayoutView,
-    PlayerProgressView, PlayerStatsView, PlayerSummary, ProgressView, PublicView, SessionView,
-    SettlementView, StatsView, ViewRole,
+    BestCardView, CardOrigin, CardStatsView, CardStyle, CardView, ClaimStatus, ClaimView,
+    ConfigView, Currency, Figure, FigureLeaderView, GameBallsView, GamePhase, GameView,
+    HeldCardView, HostView, Layout, OwnCardView, PayoutView, PlayerProgressView, PlayerStatsView,
+    PlayerSummary, ProgressView, PublicView, SessionView, SettlementView, StatsView, ViewRole,
 };
 
 use crate::access::{Role, TokenHash};
@@ -197,6 +197,8 @@ impl SessionService {
 
     pub(crate) fn stats_view(&self) -> StatsView {
         let totals = self.session.totals();
+        let highlights = self.session.game_highlights();
+        let leaders = self.session.figure_leaders();
         StatsView {
             games_played: totals.games_played,
             total_pools_cents: cents(totals.total_pools),
@@ -214,6 +216,15 @@ impl SessionService {
                 .iter()
                 .map(|stats| self.player_stats_view(stats))
                 .collect(),
+            biggest_pool_cents: cents(highlights.biggest_pool),
+            average_pool_cents: cents(highlights.average_pool),
+            fastest_game: highlights.fastest.map(game_balls_view),
+            slowest_game: highlights.slowest.map(game_balls_view),
+            average_line_balls_tenths: highlights.average_line_balls_tenths,
+            average_bingo_balls_tenths: highlights.average_bingo_balls_tenths,
+            number_draws: self.session.number_frequencies().to_vec(),
+            line_leader: leaders.line.map(figure_leader_view),
+            bingo_leader: leaders.bingo.map(figure_leader_view),
         }
     }
 
@@ -247,6 +258,7 @@ impl SessionService {
 
     fn player_stats_view(&self, stats: &PlayerStats) -> PlayerStatsView {
         let known = self.session.player(stats.player);
+        let highlights = self.session.player_highlights(stats.player);
         PlayerStatsView {
             player: stats.player.value(),
             nickname: known
@@ -260,7 +272,27 @@ impl SessionService {
             bingos_won: stats.bingos_won,
             total_won_cents: cents(stats.total_won),
             net_balance_cents: i32::try_from(stats.net_balance().cents()).unwrap_or(i32::MIN),
+            position: highlights.position,
+            biggest_prize_cents: highlights.biggest_prize.map(cents),
+            best_card: highlights.best_card.map(|(card, won)| BestCardView {
+                card: card.value(),
+                won_cents: cents(won),
+            }),
         }
+    }
+}
+
+fn game_balls_view(game: GameBalls) -> GameBallsView {
+    GameBallsView {
+        game: game.game.value(),
+        balls: game.balls,
+    }
+}
+
+fn figure_leader_view(leader: FigureLeader) -> FigureLeaderView {
+    FigureLeaderView {
+        player: leader.player.value(),
+        count: leader.count,
     }
 }
 
