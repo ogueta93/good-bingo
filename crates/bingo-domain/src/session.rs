@@ -13,7 +13,10 @@ use crate::prizes::{PrizeDistribution, Settlement};
 use crate::probability::{WinProbabilities, WinProbabilityEstimator};
 use crate::progress::Progress;
 use crate::random::RandomSource;
-use crate::stats::{CardStats, GameRecord, PlayerStats, SessionLedger, SessionTotals};
+use crate::stats::{
+    CardStats, FigureLeaders, GameHighlights, GameRecord, NUMBERS, PlayerHighlights, PlayerStats,
+    SessionLedger, SessionTotals,
+};
 use crate::values::{BallNumber, CardId, Currency, GameNumber, Money, Percentage, PlayerId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -651,6 +654,22 @@ impl Session {
 
     pub fn player_ranking_by_amount(&self) -> Vec<PlayerStats> {
         self.ledger.player_ranking_by_amount()
+    }
+
+    pub fn game_highlights(&self) -> GameHighlights {
+        self.ledger.game_highlights()
+    }
+
+    pub fn number_frequencies(&self) -> [u32; NUMBERS] {
+        self.ledger.number_frequencies()
+    }
+
+    pub fn player_highlights(&self, player: PlayerId) -> PlayerHighlights {
+        self.ledger.player_highlights(player)
+    }
+
+    pub fn figure_leaders(&self) -> FigureLeaders {
+        self.ledger.figure_leaders()
     }
 
     fn submit_claim(

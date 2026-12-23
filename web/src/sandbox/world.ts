@@ -6,7 +6,9 @@ import type { Currency } from '../lib/protocol/Currency';
 import type { Figure } from '../lib/protocol/Figure';
 import type { GamePhase } from '../lib/protocol/GamePhase';
 import type { SessionView } from '../lib/protocol/SessionView';
+import type { StatsView } from '../lib/protocol/StatsView';
 import type { ViewRole } from '../lib/protocol/ViewRole';
+import { NO_STATS } from '../domain/session-stats';
 import { card } from './builders';
 
 export interface SandboxPlayer {
@@ -36,6 +38,7 @@ export interface World {
   readonly carryOverCents?: number;
   readonly autoDrawSeconds: number | null;
   readonly me: number;
+  readonly stats?: StatsView;
 }
 
 export const BASE_WORLD: World = {
@@ -172,7 +175,7 @@ export function viewFor(world: World, role: ViewRole): SessionView {
       })),
       availableCards: world.phase === 'cardSelection' ? availableCards(world) : [],
       probabilities: world.phase === 'drawing' || world.phase === 'paused' ? madeUpChances(world, drawn) : null,
-      stats: { gamesPlayed: world.gameNumber - 1, totalPoolsCents: 0, totalPrizesCents: 0, hostShareCents: 0, cardRanking: [], playerRanking: [] },
+      stats: world.stats ?? { ...NO_STATS, gamesPlayed: world.gameNumber - 1 },
     },
   };
 }

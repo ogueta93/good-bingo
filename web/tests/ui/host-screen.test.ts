@@ -11,6 +11,7 @@ import { formatMoney } from '../../src/ui/i18n/format';
 import PrizeCounters from '../../src/ui/screens/shared/PrizeCounters.svelte';
 import { renderApp } from '../support/app';
 import { access } from '../support/fakes';
+import { numberDraws, playerStats, sessionStats } from '../support/stats';
 import { CARMEN, DIEGO, PAPER_ROWS, held, hostView, layoutOf } from '../support/host-view';
 
 const HOST = access({ gameCode: 'ABC123', role: 'host', token: 'host-token', player: null });
@@ -646,5 +647,67 @@ describe('special number scenes on the host screen', () => {
     await act(() => app.transport.latest.receive({ type: 'snapshot', view: hostView({ game: { phase: 'drawing', drawn: [42, 22] } }) }));
     await act(() => vi.advanceTimersByTime(10_000));
     expect(document.querySelector('.special-scene')).toBeNull();
+  });
+});
+
+describe('host session statistics', () => {
+  const money = (cents: number) => formatMoney(cents, 'es').replace(/\s/g, ' ');
+  const stats = sessionStats({
+    gamesPlayed: 3,
+    totalPoolsCents: 3600,
+    totalPrizesCents: 3240,
+    hostShareCents: 360,
+    biggestPoolCents: 1400,
+    averagePoolCents: 1200,
+    fastestGame: { game: 1, balls: 48 },
+    slowestGame: { game: 2, balls: 61 },
+    averageLineBallsTenths: 195,
+    averageBingoBallsTenths: 523,
+    playerRanking: [
+      playerStats({ player: 2, nickname: 'Carmen', gamesPlayed: 3, cardsPlayed: 6, totalSpentCents: 600, totalWonCents: 2400, netBalanceCents: 1800, linesWon: 1, bingosWon: 2 }),
+      playerStats({ player: 1, nickname: 'Diego', left: true, gamesPlayed: 3, cardsPlayed: 3, totalSpentCents: 300, netBalanceCents: -300, position: 2 }),
+    ],
+    cardRanking: [
+      { card: 61, gamesPlayed: 3, linesWon: 1, bingosWon: 2, totalWonCents: 2400 },
+      { card: 11, gamesPlayed: 3, linesWon: 0, bingosWon: 0, totalWonCents: 0 },
+    ],
+    numberDraws: numberDraws({ 7: 3, 3: 2 }),
+  });
+
+  it('says there are no results before the first game', async () => {
+    await hostApp(hostView(), 'results');
+    expect(screen.getByText(m.no_results())).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: m.stats_ranking_title() })).toBeNull();
+  });
+
+  it('shows the game highlights', async () => {
+    await hostApp(hostView({ public: { stats } }), 'results');
+    expect(screen.getByText(m.stats_biggest_pool()).nextElementSibling).toHaveTextContent(money(1400));
+    expect(screen.getByText(m.stats_average_pool()).nextElementSibling).toHaveTextContent(money(1200));
+    expect(screen.getByText(m.stats_fastest_game()).nextElementSibling).toHaveTextContent(m.stats_game_balls({ game: 1, balls: 48 }));
+    expect(screen.getByText(m.stats_slowest_game()).nextElementSibling).toHaveTextContent(m.stats_game_balls({ game: 2, balls: 61 }));
+    expect(screen.getByText(m.stats_average_line_balls()).nextElementSibling).toHaveTextContent('19,5');
+    expect(screen.getByText(m.stats_average_bingo_balls()).nextElementSibling).toHaveTextContent('52,3');
+  });
+
+  it('ranks the players with their figures, and players who left', async () => {
+    await hostApp(hostView({ public: { stats } }), 'results');
+    const rows = within(screen.getByRole('list', { name: m.stats_ranking_title() })).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Carmen');
+    expect(rows[0]).toHaveTextContent(m.stats_cards_played({ cards: 6 }));
+    expect(rows[0]).toHaveTextContent(m.stats_figures({ lines: 1, bingos: 2 }));
+    expect(rows[1]).toHaveTextContent(m.player_left());
+  });
+
+  it('lists the awarded cards and the most and least drawn numbers', async () => {
+    await hostApp(hostView({ public: { stats } }), 'results');
+    const cards = within(screen.getByRole('list', { name: m.stats_cards_title() })).getAllByRole('listitem');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toHaveTextContent(m.stats_card({ card: 61 }));
+    const most = within(screen.getByText(m.stats_most_drawn_list()).closest('figure')!).getAllByRole('listitem');
+    expect(most).toHaveLength(5);
+    expect(most[0]).toHaveTextContent(m.stats_draws({ count: 3 }));
+    const least = within(screen.getByText(m.stats_least_drawn_list()).closest('figure')!).getAllByRole('listitem');
+    expect(least[0]).toHaveTextContent(m.stats_draws({ count: 0 }));
   });
 });

@@ -36,6 +36,8 @@ fn record(number: u32, price: u64, cards: &[(u32, u32)], payouts: Vec<Payout>) -
         cards: cards.iter().map(|&(c, p)| (card(c), player(p))).collect(),
         payouts,
         host_share: euros(prize_pool.cents().saturating_sub(paid.cents())),
+        line_balls: None,
+        bingo_balls: None,
     }
 }
 
@@ -170,4 +172,228 @@ fn tied_cards_are_ordered_by_identifier() {
         .collect();
     assert_eq!(by_prizes, vec![card(4), card(12)]);
     assert_eq!(by_amount, vec![card(4), card(12)]);
+}
+
+fn played(record: GameRecord, line_balls: Option<u32>, bingo_balls: u32) -> GameRecord {
+    GameRecord {
+        line_balls,
+        bingo_balls: Some(bingo_balls),
+        ..record
+    }
+}
+
+fn ledger(records: Vec<GameRecord>) -> SessionLedger {
+    let mut ledger = SessionLedger::default();
+    for record in records {
+        ledger.append(record);
+    }
+    ledger
+}
+
+fn balls(numbers: &[u8]) -> Vec<BallNumber> {
+    numbers
+        .iter()
+        .map(|&number| BallNumber::new(number).unwrap())
+        .collect()
+}
+
+#[test]
+fn no_games_have_no_highlights() {
+    assert_eq!(
+        ledger(Vec::new()).game_highlights(),
+        GameHighlights::default()
+    );
+}
+
+#[test]
+fn game_highlights_over_three_games() {
+    let ledger = ledger(vec![
+        played(record(1, 100, &[(1, 1); 10], Vec::new()), Some(18), 48),
+        played(record(2, 100, &[(1, 1); 14], Vec::new()), None, 61),
+        played(record(3, 100, &[(1, 1); 12], Vec::new()), Some(21), 48),
+    ]);
+
+    let highlights = ledger.game_highlights();
+
+    assert_eq!(highlights.biggest_pool, euros(1400));
+    assert_eq!(highlights.average_pool, euros(1200));
+    assert_eq!(
+        highlights
+            .fastest
+            .map(|game| (game.game.value(), game.balls)),
+        Some((1, 48))
+    );
+    assert_eq!(
+        highlights
+            .slowest
+            .map(|game| (game.game.value(), game.balls)),
+        Some((2, 61))
+    );
+    assert_eq!(highlights.average_line_balls_tenths, Some(195));
+    assert_eq!(highlights.average_bingo_balls_tenths, Some(523));
+}
+
+#[test]
+fn numbers_are_counted_over_every_game() {
+    let first = GameRecord {
+        draw_history: balls(&[7, 3, 90]),
+        ..record(1, 100, &[], Vec::new())
+    };
+    let second = GameRecord {
+        draw_history: balls(&[7, 1]),
+        ..record(2, 100, &[], Vec::new())
+    };
+
+    let draws = ledger(vec![first, second]).number_frequencies();
+
+    assert_eq!(draws[6], 2);
+    assert_eq!(draws[0], 1);
+    assert_eq!(draws[2], 1);
+    assert_eq!(draws[89], 1);
+    assert_eq!(draws.iter().sum::<u32>(), 5);
+}
+
+#[test]
+fn biggest_prize_adds_up_the_cards_that_won_one_figure() {
+    let ledger = ledger(vec![record(
+        1,
+        100,
+        &[(4, 1), (7, 1)],
+        vec![
+            payout(4, 1, Figure::Line, 400),
+            payout(7, 1, Figure::Line, 400),
+            payout(4, 1, Figure::Bingo, 600),
+        ],
+    )]);
+
+    let highlights = ledger.player_highlights(player(1));
+
+    assert_eq!(highlights.biggest_prize, Some(euros(800)));
+    assert_eq!(highlights.best_card, Some((card(4), euros(1000))));
+    assert_eq!(highlights.position, 1);
+}
+
+#[test]
+fn best_card_ties_go_to_the_lowest_card() {
+    let ledger = ledger(vec![record(
+        1,
+        100,
+        &[(9, 1), (3, 1)],
+        vec![
+            payout(9, 1, Figure::Line, 200),
+            payout(3, 1, Figure::Bingo, 200),
+        ],
+    )]);
+
+    assert_eq!(
+        ledger.player_highlights(player(1)).best_card,
+        Some((card(3), euros(200)))
+    );
+}
+
+#[test]
+fn players_with_the_same_winnings_share_a_position() {
+    let ledger = ledger(vec![record(
+        1,
+        100,
+        &[(1, 1), (2, 2), (3, 3)],
+        vec![
+            payout(1, 1, Figure::Line, 500),
+            payout(2, 2, Figure::Bingo, 500),
+        ],
+    )]);
+
+    assert_eq!(ledger.player_highlights(player(1)).position, 1);
+    assert_eq!(ledger.player_highlights(player(2)).position, 1);
+    assert_eq!(ledger.player_highlights(player(3)).position, 3);
+}
+
+#[test]
+fn a_player_who_won_nothing_has_no_prize_or_card() {
+    let ledger = ledger(vec![record(
+        1,
+        100,
+        &[(1, 1), (2, 2)],
+        vec![payout(1, 1, Figure::Bingo, 180)],
+    )]);
+
+    let highlights = ledger.player_highlights(player(2));
+
+    assert_eq!(highlights.biggest_prize, None);
+    assert_eq!(highlights.best_card, None);
+    assert_eq!(highlights.position, 2);
+}
+
+#[test]
+fn figure_leaders_break_ties_by_money() {
+    let ledger = ledger(vec![
+        record(
+            1,
+            100,
+            &[(1, 1), (2, 2), (3, 3)],
+            vec![
+                payout(1, 1, Figure::Line, 100),
+                payout(3, 3, Figure::Bingo, 300),
+            ],
+        ),
+        record(
+            2,
+            100,
+            &[(1, 1), (2, 2), (3, 3)],
+            vec![
+                payout(2, 2, Figure::Line, 300),
+                payout(3, 3, Figure::Bingo, 300),
+            ],
+        ),
+    ]);
+
+    let leaders = ledger.figure_leaders();
+
+    assert_eq!(
+        leaders.line,
+        Some(FigureLeader {
+            player: player(2),
+            count: 1
+        })
+    );
+    assert_eq!(
+        leaders.bingo,
+        Some(FigureLeader {
+            player: player(3),
+            count: 2
+        })
+    );
+}
+
+#[test]
+fn figure_leaders_with_the_same_money_go_to_the_first_player() {
+    let ledger = ledger(vec![record(
+        1,
+        100,
+        &[(5, 5), (2, 2)],
+        vec![
+            payout(5, 5, Figure::Line, 200),
+            payout(2, 2, Figure::Line, 200),
+        ],
+    )]);
+
+    assert_eq!(
+        ledger.figure_leaders().line,
+        Some(FigureLeader {
+            player: player(2),
+            count: 1
+        })
+    );
+}
+
+#[test]
+fn nobody_leads_a_figure_nobody_won() {
+    let ledger = ledger(vec![record(
+        1,
+        100,
+        &[(1, 1)],
+        vec![payout(1, 1, Figure::Bingo, 90)],
+    )]);
+
+    assert_eq!(ledger.figure_leaders().line, None);
 }

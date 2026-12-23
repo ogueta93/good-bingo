@@ -488,7 +488,6 @@
   "others_won_line": "Line goes to {winners}",
   "others_won_bingo": "Bingo goes to {winners}",
   "winner_entry": "{nickname} (card {card})",
-  "my_balance_title": "Your balance",
   "balance_net": "Net",
   "your_prize": "{label} (you)",
   "me_title": "Your name",
@@ -832,5 +831,99 @@
   "volume_voice": "Voice",
   "volume_effects": "Effects",
   "volume_music": "Music",
-  "sound_panel_close": "Close"
+  "sound_panel_close": "Close",
+  "stats_title": "Session statistics",
+  "stats_you_title": "You",
+  "stats_session_title": "The session",
+  "stats_others_title": "Other players",
+  "stats_games_title": "Games",
+  "stats_ranking_title": "Ranking",
+  "stats_cards_title": "Most awarded cards",
+  "stats_numbers_title": "Numbers",
+  "stats_lines": "Lines",
+  "stats_bingos": "Bingos",
+  "stats_biggest_prize": "Biggest prize",
+  "stats_best_card": "Best card",
+  "stats_position": "Ranking position",
+  "stats_position_value": "#{position}",
+  "stats_total_prizes": "Paid in prizes",
+  "stats_most_drawn": "Most drawn number",
+  "stats_least_drawn": "Least drawn number",
+  "stats_most_drawn_list": "Drawn the most",
+  "stats_least_drawn_list": "Drawn the least",
+  "stats_draws": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "once",
+        "countPlural=other": "{count} times"
+      }
+    }
+  ],
+  "stats_top_winners": "Top winners",
+  "stats_podium": "Podium",
+  "stats_line_leader": "Most lines",
+  "stats_bingo_leader": "Most bingos",
+  "stats_lucky_card": "Lucky card",
+  "stats_prizes": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 prize",
+        "countPlural=other": "{count} prizes"
+      }
+    }
+  ],
+  "stats_card": "Card {card}",
+  "stats_fastest_game": "Fastest game",
+  "stats_slowest_game": "Slowest game",
+  "stats_game_balls": "Game {game} · {balls} balls",
+  "stats_biggest_pool": "Biggest pool",
+  "stats_average_pool": "Average pool",
+  "stats_average_line_balls": "Balls to line (average)",
+  "stats_average_bingo_balls": "Balls to bingo (average)",
+  "stats_figures": "Lines {lines} · Bingos {bingos}",
+  "stats_cards_played": "Cards {cards}",
+  "stats_lines_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 line",
+        "countPlural=other": "{count} lines"
+      }
+    }
+  ],
+  "stats_bingos_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 bingo",
+        "countPlural=other": "{count} bingos"
+      }
+    }
+  ]
 }

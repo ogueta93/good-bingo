@@ -24,7 +24,7 @@ pub type ConnectionId = u64;
 
 #[derive(Debug)]
 pub enum Outgoing {
-    Message(ServerMessage),
+    Message(Box<ServerMessage>),
     Close,
 }
 
@@ -430,7 +430,7 @@ impl SessionActor {
         };
         if connection
             .outbox
-            .try_send(Outgoing::Message(message))
+            .try_send(Outgoing::Message(Box::new(message)))
             .is_err()
         {
             tracing::warn!(game = %self.code.as_str(), "dropping a connection that cannot keep up");
