@@ -23,7 +23,6 @@ pub enum GamePhase {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MarkCorrection {
-    pub marked: NumberSet,
     pub unmarked: NumberSet,
 }
 
@@ -241,12 +240,11 @@ impl Game {
         if played.on_paper {
             return Ok(MarkCorrection::default());
         }
-        let correct = played.card.numbers().intersection(self.drum.drawn());
         let current = self.marks.of(id);
-        self.marks.replace(id, correct);
+        let kept = current.intersection(self.drum.drawn());
+        self.marks.replace(id, kept);
         Ok(MarkCorrection {
-            marked: correct.difference(current),
-            unmarked: current.difference(correct),
+            unmarked: current.difference(kept),
         })
     }
 

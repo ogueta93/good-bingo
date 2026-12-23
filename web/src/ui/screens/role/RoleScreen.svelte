@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MusicControl from '../display/MusicControl.svelte';
   import VoiceControl from '../display/VoiceControl.svelte';
   import { m } from '../../../paraglide/messages';
   import type { SessionConnection } from '../../../application/session-connection';
@@ -58,6 +59,7 @@
     <SessionBar code={connection.access.gameCode} status={status.current} compact={connection.access.role === 'host'}>
       {#if connection.access.role === 'display'}
         <VoiceControl />
+        <MusicControl />
       {/if}
       <LanguageSelector compact />
       <FullscreenButton />

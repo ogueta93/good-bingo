@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { m } from '../../src/paraglide/messages';
 import { access, FakeFullscreen, startingView } from '../support/fakes';
 import { renderApp } from '../support/app';
-import { FakeSpeaker, MemoryVoicePreference } from '../support/fakes';
+import { FakeAudioPlayer, MemoryVoicePreference } from '../support/fakes';
 
 const PLAY = { name: 'role', role: 'player', gameCode: 'ABC123' } as const;
 const DIEGO = access({ gameCode: 'ABC123', role: 'player', token: 'diego-token', player: 1 });
@@ -144,7 +144,7 @@ describe('fullscreen button', () => {
       { name: 'role', role: role.role, gameCode: 'ABC123' },
       [role.stored],
       undefined,
-      new FakeSpeaker(),
+      new FakeAudioPlayer(),
       new MemoryVoicePreference(),
       { fullscreen },
     );
@@ -189,5 +189,26 @@ describe('fullscreen button', () => {
     expect(screen.getByRole('button', { name: m.fullscreen_enter_button({}, { locale: 'es' }) })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: m.leave_title({}, { locale: 'es' }) })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: m.resting_title({}, { locale: 'es' }) })).toBeInTheDocument();
+  });
+});
+
+describe('sound', () => {
+  const SILENT_ROLES = [
+    { role: 'player', stored: DIEGO, view: 'diego' },
+    { role: 'host', stored: HOST, view: 'host' },
+  ] as const;
+
+  it.each(SILENT_ROLES)('stays off on the $role screen', async (role) => {
+    const audio = new FakeAudioPlayer();
+    const app = renderApp({ name: 'role', role: role.role, gameCode: 'ABC123' }, [role.stored], undefined, audio, new MemoryVoicePreference(true));
+    await act(() => {
+      app.transport.latest.open();
+      app.transport.latest.receive({ type: 'snapshot', view: startingView(role.view) });
+    });
+
+    expect(screen.queryByRole('button', { name: m.voice_label() })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.music_button() })).not.toBeInTheDocument();
+    expect(audio.sounds).toEqual([]);
+    expect(audio.loops).toEqual([]);
   });
 });

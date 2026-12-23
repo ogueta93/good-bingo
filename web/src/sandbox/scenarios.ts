@@ -121,6 +121,19 @@ function bingoClaimsOneBySecondThenWinners(perPlayer: WinningCards): Scenario {
   };
 }
 
+function lineClaimAfterNewBall(claimAfterMs: number): Scenario {
+  const { playing, winners } = lineGame([1]);
+  const beforeBall = { ...playing, drawn: playing.drawn.slice(0, -1) };
+  return {
+    role: 'display',
+    steps: [
+      { afterMs: 0, world: beforeBall },
+      { afterMs: 1000, world: playing },
+      { afterMs: 1000 + claimAfterMs, world: { ...playing, claims: claimsFor(playing, 'line', winners, 'pending') } },
+    ],
+  };
+}
+
 type Verdict = 'won' | 'rejected';
 
 interface ClaimRound {
@@ -441,7 +454,116 @@ function gameStartsPlayer(paid: boolean): () => Scenario {
   };
 }
 
+const FIRST_DRAW_MS = 1500;
+const DRAW_EVERY_MS = 6000;
+const SPECIAL_NUMBERS = [15, 22, 25, 33, 69, 88, 90];
+
+/** Draws `balls` one by one, the way the host or auto-draw would, starting with a few balls already out. */
+function ballByBall(balls: readonly number[]): Scenario {
+  const start = withExtraBalls([], 5).filter((number) => !balls.includes(number));
+  const world: World = { ...BASE_WORLD, players: players(6) };
+  return {
+    role: 'display',
+    steps: [0, ...balls.map((_, index) => index + 1)].map((count) => ({
+      afterMs: count === 0 ? 0 : FIRST_DRAW_MS + (count - 1) * DRAW_EVERY_MS,
+      world: { ...world, drawn: [...start, ...balls.slice(0, count)] },
+    })),
+  };
+}
+
+const SHUFFLE_EVERY_MS = 4000;
+const SHUFFLE_PASSES = [2, 1, 1];
+const SHUFFLE_ORDERS = [
+  [0, 6, 3, 9, 1, 7, 4, 10, 2, 8, 5, 11],
+  [11, 2, 8, 5, 0, 9, 3, 6, 10, 1, 7, 4],
+  [5, 10, 0, 7, 3, 11, 8, 1, 6, 4, 9, 2],
+];
+
+/** Players take turns getting a burst of balls on their first row, so a different one jumps to the top every few balls. */
+function standingsShuffle(): Scenario {
+  const table = players(12);
+  const allRows = table.flatMap((player) => [0, 1, 2].map((row) => rowOf(player.cards[0]!, row)));
+  const drawn: number[] = [];
+  const completesALine = (number: number) => allRows.some((row) => row.every((n) => n === number || drawn.includes(n)));
+  SHUFFLE_PASSES.forEach((balls, pass) => {
+    for (const index of SHUFFLE_ORDERS[pass]!) {
+      rowOf(table[index]!.cards[0]!)
+        .filter((number) => !drawn.includes(number))
+        .filter((number) => !completesALine(number))
+        .slice(0, balls)
+        .forEach((number) => {
+          if (!completesALine(number)) drawn.push(number);
+        });
+    }
+  });
+  const world: World = { ...BASE_WORLD, players: table };
+  return {
+    role: 'display',
+    steps: [0, ...drawn.map((_, index) => index + 1)].map((count) => ({
+      afterMs: count * SHUFFLE_EVERY_MS,
+      world: { ...world, drawn: drawn.slice(0, count) },
+    })),
+  };
+}
+
+const FULL_GAME_DRAW_MS = 3500;
+const FULL_GAME_VERDICT_MS = 3000;
+const FULL_GAME_CELEBRATION_MS = 8000;
+
+function interleave(...lists: readonly (readonly number[])[]): number[] {
+  const longest = Math.max(...lists.map((list) => list.length));
+  return Array.from({ length: longest }, (_, index) => lists.flatMap((list) => (index < list.length ? [list[index]!] : []))).flat();
+}
+
+/** A whole game on the display: lobby, a wrong line, the line, a pause, a wrong bingo and the bingo. */
+function fullGame(): Scenario {
+  const table = players(8);
+  const [lineCard, bingoCard, wrongLineCard, wrongBingoCard] = [0, 1, 2, 3].map((index) => table[index]!.cards[0]!);
+  const line = rowOf(lineCard!);
+  const bingo = numbersOf(bingoCard!).filter((number) => !line.includes(number));
+  const filler = withExtraBalls([...line, ...bingo], 8, 3).slice(0, 8);
+  const beforeLine = interleave(filler.slice(0, 4), bingo.slice(0, 4), line.slice(0, -1));
+  const afterLine = interleave(filler.slice(4), bingo.slice(4, -1));
+
+  const steps: SandboxStep[] = [];
+  let at = 0;
+  let world: World = { ...BASE_WORLD, phase: 'cardSelection', players: table };
+  const push = (change: Partial<World>, waitMs: number) => {
+    world = { ...world, ...change };
+    steps.push({ afterMs: at, world });
+    at += waitMs;
+  };
+  const draw = (balls: readonly number[]) => balls.forEach((ball) => push({ drawn: [...world.drawn, ball] }, FULL_GAME_DRAW_MS));
+  const claim = (figure: Figure, target: CardView, verdict: 'won' | 'rejected', change: Partial<World> = {}) => {
+    const settled = world.claims;
+    push({ claims: [...settled, ...claimsFor(world, figure, [target], 'pending')] }, FULL_GAME_VERDICT_MS);
+    push({ ...change, claims: [...settled, ...claimsFor(world, figure, [target], verdict)] }, FULL_GAME_CELEBRATION_MS);
+  };
+
+  push({}, 6000);
+  push({ phase: 'drawing' }, 1500);
+  draw(beforeLine.slice(0, 6));
+  claim('line', wrongLineCard!, 'rejected');
+  draw(beforeLine.slice(6));
+  draw(line.slice(-1));
+  claim('line', lineCard!, 'won', { lineOpen: false });
+  push({ phase: 'paused' }, 8000);
+  push({ phase: 'drawing' }, 1500);
+  draw(afterLine.slice(0, 5));
+  claim('bingo', wrongBingoCard!, 'rejected');
+  draw(afterLine.slice(5));
+  draw(bingo.slice(-1));
+  claim('bingo', bingoCard!, 'won', { bingoOpen: false, phase: 'finished' });
+  return { role: 'display', steps };
+}
+
 export const SCENARIO_GROUPS: Readonly<Record<string, Readonly<Record<string, () => Scenario>>>> = {
+  'Ball calling': {
+    'draw-special-numbers': () => ballByBall(SPECIAL_NUMBERS),
+    'draw-twelve-balls': () => ballByBall(withExtraBalls(SPECIAL_NUMBERS, 12, 7).slice(0, 12)),
+    'standings-shuffle': standingsShuffle,
+    'full-game': fullGame,
+  },
   'Line claims': {
     'five-line-claims': () => lineClaims(each(5)),
     'five-line-claims-one-by-second': () => lineClaimsOneBySecond(each(5)),
@@ -526,6 +648,8 @@ export const SCENARIO_GROUPS: Readonly<Record<string, Readonly<Record<string, ()
     'results-16-line-16-bingo-two-cards-each': () => results(each(16, 2), each(16, 2)),
   },
   'Overlapping messages': {
+    'line-claim-before-ball-is-called': () => lineClaimAfterNewBall(1200),
+    'line-claim-while-ball-is-called': () => lineClaimAfterNewBall(3000),
     'bingo-claim-during-line-celebration-then-won': () => bingoClaimDuringLineCelebration('won'),
     'bingo-claim-during-line-celebration-then-rejected': () => bingoClaimDuringLineCelebration('rejected'),
     'line-claim-during-rejection-then-won': lineClaimDuringRejection,
@@ -585,6 +709,21 @@ export const SCENARIO_GROUPS: Readonly<Record<string, Readonly<Record<string, ()
   },
 };
 
-export const SCENARIOS: Readonly<Record<string, () => Scenario>> = Object.assign({}, ...Object.values(SCENARIO_GROUPS));
+const QUIET_START_MS = 1500;
+
+/** The display only announces claims that arrive after it connects, so claims waiting from the first step come a moment later. */
+function withQuietStart(scenario: Scenario): Scenario {
+  const first = scenario.steps[0];
+  const waiting = first?.world.claims.some((claim) => claim.status === 'pending') ?? false;
+  if (scenario.role !== 'display' || !first || !waiting) return scenario;
+  const quiet = { afterMs: 0, world: { ...first.world, claims: first.world.claims.filter((claim) => claim.status !== 'pending') } };
+  return { ...scenario, steps: [quiet, ...scenario.steps.map((step) => ({ ...step, afterMs: step.afterMs + QUIET_START_MS }))] };
+}
+
+export const SCENARIOS: Readonly<Record<string, () => Scenario>> = Object.fromEntries(
+  Object.values(SCENARIO_GROUPS)
+    .flatMap((group) => Object.entries(group))
+    .map(([name, build]) => [name, () => withQuietStart(build())]),
+);
 
 export const ACTIVE_SCENARIO = 'ten-bingo-claims-then-winners';

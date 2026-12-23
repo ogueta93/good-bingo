@@ -4,7 +4,7 @@ import { SessionConnection } from '../../src/application/session-connection';
 import { SessionEntry } from '../../src/application/session-entry';
 import { HostCommands } from '../../src/application/host-commands';
 import { PlayerCommands } from '../../src/application/player-commands';
-import { BallCaller } from '../../src/application/ball-caller';
+import { DisplaySound } from '../../src/application/display-sound';
 import type { StoredAccess } from '../../src/domain/access';
 import type { JoinRequest } from '../../src/lib/protocol/JoinRequest';
 import type { CreateSessionRequest } from '../../src/lib/protocol/CreateSessionRequest';
@@ -13,7 +13,16 @@ import { locale } from '../../src/ui/i18n/locale.svelte';
 import { router } from '../../src/ui/router/router.svelte';
 import type { Route } from '../../src/ui/router/routes';
 import { servicesContext, type Services } from '../../src/ui/services';
-import { FakeSignals, FakeSpeaker, FakeTimer, FakeTransport, MemoryAccessStore, MemoryVoicePreference } from './fakes';
+import {
+  FakeAudioPlayer,
+  FakeSignals,
+  FakeSoundCatalog,
+  FakeTimer,
+  FakeTransport,
+  MemoryAccessStore,
+  MemoryMixPreference,
+  MemoryVoicePreference,
+} from './fakes';
 
 export class FakeApi implements SessionApi {
   readonly created: CreateSessionRequest[] = [];
@@ -43,7 +52,7 @@ export function renderApp(
   route: Route,
   stored: StoredAccess[] = [],
   prepare: (api: FakeApi) => void = () => {},
-  speaker = new FakeSpeaker(),
+  audio = new FakeAudioPlayer(),
   voice = new MemoryVoicePreference(),
   overrides: Partial<Pick<Services, 'camera' | 'recognizer' | 'locator' | 'fullscreen'>> = {},
 ) {
@@ -57,11 +66,12 @@ export function renderApp(
   const signals = new FakeSignals();
   const connections: SessionConnection[] = [];
   const entry = new SessionEntry(api, accesses, timer);
-  const ballCaller = new BallCaller(speaker, voice);
+  const mix = new MemoryMixPreference();
+  const displaySound = new DisplaySound(audio, new FakeSoundCatalog(), voice, mix, timer, () => 0);
   const view = render(App, {
     context: servicesContext({
       entry,
-      ballCaller,
+      displaySound,
       fullscreen: { available: false, active: false, toggle: async () => {}, onChange: () => () => {} },
       camera: { available: false, open: () => Promise.reject(new Error('No camera')) },
       recognizer: { read: () => Promise.reject(new Error('No recognizer')) },
@@ -82,5 +92,5 @@ export function renderApp(
       playerCommands: (sender, player) => new PlayerCommands(sender, player),
     }),
   });
-  return { ...view, api, accesses, transport, timer, connections, speaker, voice };
+  return { ...view, api, accesses, transport, timer, connections, audio, voice, mix, displaySound };
 }

@@ -279,7 +279,7 @@ fn claims_record_the_marks_of_their_card() {
 }
 
 #[test]
-fn rejecting_a_claim_corrects_the_marks_of_its_card() {
+fn rejecting_a_claim_only_unmarks_the_wrong_marks_of_its_card() {
     let mut t = table(28);
     let card = t.diego_card;
     draw_until(&mut t.session, &mut t.random, |s| {
@@ -305,28 +305,18 @@ fn rejecting_a_claim_corrects_the_marks_of_its_card() {
 
     let outcome = t.session.reject_claim(claim.id).unwrap();
 
-    let expected = t
-        .session
-        .card(card)
-        .unwrap()
-        .numbers()
-        .intersection(t.session.drum().drawn());
-    assert_eq!(t.session.marks_of(card), expected);
+    let marks: Vec<BallNumber> = t.session.marks_of(card).iter().collect();
+    assert_eq!(marks, vec![on_card_drawn[0]]);
     assert!(outcome.events.contains(&SessionEvent::NumberUnmarked {
         card,
         number: undrawn
     }));
-    for &number in &on_card_drawn[1..] {
-        assert!(
-            outcome
-                .events
-                .contains(&SessionEvent::NumberMarked { card, number })
-        );
-    }
-    assert!(!outcome.events.contains(&SessionEvent::NumberMarked {
-        card,
-        number: on_card_drawn[0]
-    }));
+    assert!(
+        !outcome
+            .events
+            .iter()
+            .any(|event| matches!(event, SessionEvent::NumberMarked { .. }))
+    );
 }
 
 #[test]

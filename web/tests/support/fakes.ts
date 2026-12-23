@@ -3,17 +3,21 @@ import type { ServerMessage } from '../../src/lib/protocol/ServerMessage';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
 import type {
   AccessStore,
+  AudioPlayer,
   Fullscreen,
+  MixPreference,
   NetworkSignals,
   RealtimeHandlers,
   RealtimeSocket,
+  PlayingSound,
   RealtimeTransport,
-  Speaker,
+  SoundCatalog,
   Timer,
   TimerHandle,
   VoicePreference,
 } from '../../src/application/ports';
 import { forgetAccess, rememberAccess, type StoredAccess } from '../../src/domain/access';
+import { FULL_MIX, type Mix } from '../../src/domain/sounds';
 import transcripts from '../fixtures/session-transcript.json';
 
 interface Scheduled {
@@ -169,36 +173,120 @@ export function access(overrides: Partial<StoredAccess> = {}): StoredAccess {
   };
 }
 
-export class FakeSpeaker implements Speaker {
-  readonly spoken: { text: string; lang: string }[] = [];
-  cancelled = 0;
+export class FakeSound implements PlayingSound {
+  readonly finished: Promise<void>;
+  readonly fades: { volume: number; fadeMs: number }[] = [];
+  stopped = false;
+  ended = false;
+  private resolve = () => {};
+
+  constructor(
+    readonly url: string,
+    readonly volume: number,
+  ) {
+    this.finished = new Promise((resolve) => (this.resolve = resolve));
+  }
+
+  fadeTo(volume: number, fadeMs: number): void {
+    this.fades.push({ volume, fadeMs });
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.end();
+  }
+
+  end(): void {
+    this.ended = true;
+    this.resolve();
+  }
+}
+
+/** Sounds keep playing until the test ends them, unless `endAtOnce` is set. */
+export class FakeAudioPlayer implements AudioPlayer {
+  readonly sounds: FakeSound[] = [];
+  readonly preloaded: string[] = [];
+  readonly loops: { url: string; volume: number }[] = [];
+  readonly loopVolumes: number[] = [];
+  readonly stoppedLoops: number[] = [];
+  looping: string | null = null;
+  stoppedAll = 0;
   activated: boolean;
-  private finish: (() => void)[] = [];
 
   constructor(
     readonly available = true,
     activated = true,
-    private readonly holdSpeech = false,
+    private readonly endAtOnce = false,
   ) {
     this.activated = activated;
+  }
+
+  get played(): string[] {
+    return this.sounds.map((sound) => sound.url);
+  }
+
+  get playing(): FakeSound[] {
+    return this.sounds.filter((sound) => !sound.ended);
+  }
+
+  sound(url: string): FakeSound | undefined {
+    return this.sounds.find((sound) => sound.url === url);
   }
 
   needsActivation(): boolean {
     return !this.activated;
   }
 
-  speak(text: string, lang: string): Promise<void> {
-    this.spoken.push({ text, lang });
-    if (!this.holdSpeech) return Promise.resolve();
-    return new Promise((resolve) => this.finish.push(resolve));
+  preload(urls: readonly string[]): void {
+    this.preloaded.push(...urls);
   }
 
-  finishSpeaking(): void {
-    this.finish.shift()?.();
+  play(url: string, volume = 1): FakeSound {
+    const sound = new FakeSound(url, volume);
+    this.sounds.push(sound);
+    if (this.endAtOnce) sound.end();
+    return sound;
   }
 
-  cancel(): void {
-    this.cancelled += 1;
+  loop(url: string, volume: number): void {
+    this.loops.push({ url, volume });
+    this.looping = url;
+  }
+
+  loopVolume(volume: number): void {
+    this.loopVolumes.push(volume);
+  }
+
+  stopLoop(fadeMs: number): void {
+    this.stoppedLoops.push(fadeMs);
+    this.looping = null;
+  }
+
+  stopAll(): void {
+    this.stoppedAll += 1;
+    this.playing.forEach((sound) => sound.stop());
+    this.looping = null;
+  }
+}
+
+/** Every clip is found, as `<clip>.mp3`, except the missing ones. */
+export class FakeSoundCatalog implements SoundCatalog {
+  constructor(private readonly missing: readonly string[] = []) {}
+
+  url(clip: string): string | undefined {
+    return this.missing.includes(clip) ? undefined : `${clip}.mp3`;
+  }
+}
+
+export class MemoryMixPreference implements MixPreference {
+  constructor(public mix: Mix = FULL_MIX) {}
+
+  load(): Mix {
+    return this.mix;
+  }
+
+  save(mix: Mix): void {
+    this.mix = mix;
   }
 }
 

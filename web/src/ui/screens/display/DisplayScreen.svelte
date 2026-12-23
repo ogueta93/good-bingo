@@ -5,7 +5,8 @@
   import type { SettlementView } from '../../../lib/protocol/SettlementView';
   import { callouts } from '../../../domain/callouts';
   import { holdRejections, type Callout, type RejectedCallout } from '../../../domain/callouts';
-  import { pendingClaimants, unique } from '../../../domain/display';
+  import { pendingClaimants } from '../../../domain/display';
+  import { announcements, type VoiceLanguage } from '../../../domain/sounds';
   import { figuresToSummarize } from '../../../domain/payouts';
   import type { Figure } from '../../../lib/protocol/Figure';
   import { m } from '../../../paraglide/messages';
@@ -17,7 +18,7 @@
   import DrawView from './DrawView.svelte';
   import InviteView from './InviteView.svelte';
   import WinningCards from './WinningCards.svelte';
-  import { phraseOf } from './voice-phrases';
+  import { ballCallDelayMs } from './draw-sounds.svelte';
 
   interface Props {
     session: SessionState;
@@ -26,11 +27,11 @@
 
   let { session, online }: Props = $props();
 
-  const caller = services().ballCaller;
+  const sound = services().displaySound;
   const view = $derived(session.view);
   const game = $derived(view.public.game);
   const REJECTION_SHOWN_MS = 6000;
-  const CONGRATS_MS: Record<Figure, number> = { line: 6000, bingo: 8000 };
+  const CONGRATS_MS: Record<Figure, number> = { line: 4500, bingo: 8000 };
 
   let previous: SessionView | null = null;
   let held: readonly RejectedCallout[] = [];
@@ -45,11 +46,12 @@
       held = [];
       return;
     }
-    const lang = locale.current;
+    const language: VoiceLanguage = locale.current;
     const round = holdRejections(callouts(previous, next), held, pendingClaimants(next).length > 0);
     held = round.held;
-    const spoken = [...round.others, ...groupedByFigure(round.released, lang)];
-    caller.call(spoken.map((callout) => phraseOf(callout, lang)));
+    const waiting = new Set(previous ? pendingClaimants(previous).map(({ claim }) => claim.figure) : []);
+    const items = announcements([...round.others, ...round.released], waiting);
+    untrack(() => sound.announce(items, language, ballCallDelayMs()));
     untrack(() => {
       round.others.forEach((callout) => announce(callout, next.public.game.number));
       if (round.released.length > 0) showRejections(round.released);
@@ -57,18 +59,22 @@
     previous = next;
   });
 
+  $effect(() => {
+    const playing = online && !view.public.closed && game.phase !== 'drawing';
+    untrack(() => sound.backgroundMusic(playing));
+  });
+
+  $effect(() => () => sound.backgroundMusic(false));
+
+  $effect(() => {
+    const language: VoiceLanguage = locale.current;
+    untrack(() => sound.prepare(language));
+  });
+
   function announce(callout: Callout, gameNumber: number) {
     if (callout.kind === 'won') {
       celebrate(callout.figure, gameNumber);
     }
-  }
-
-  function groupedByFigure(released: readonly RejectedCallout[], lang: string): RejectedCallout[] {
-    const list = new Intl.ListFormat(lang, { type: 'conjunction' });
-    return (['line', 'bingo'] as const).flatMap((figure) => {
-      const names = unique(released.filter((entry) => entry.figure === figure).map((entry) => entry.nickname));
-      return names.length > 0 ? [{ kind: 'rejected' as const, figure, nickname: list.format(names) }] : [];
-    });
   }
 
   function celebrate(figure: Figure, gameNumber: number) {

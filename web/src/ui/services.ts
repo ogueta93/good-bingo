@@ -4,7 +4,7 @@ import type { SessionConnection } from '../application/session-connection';
 import type { SessionEntry } from '../application/session-entry';
 import type { CommandSender, HostCommands } from '../application/host-commands';
 import type { PlayerCommands, PlayerSender } from '../application/player-commands';
-import type { BallCaller } from '../application/ball-caller';
+import type { DisplaySound } from '../application/display-sound';
 import type { Camera, CardLocator, CardRecognizer, Fullscreen } from '../application/ports';
 import type { Quad } from '../domain/card-geometry';
 
@@ -19,7 +19,7 @@ export interface ScanPreset {
 
 export interface Services {
   readonly entry: SessionEntry;
-  readonly ballCaller: BallCaller;
+  readonly displaySound: DisplaySound;
   readonly camera: Camera;
   readonly fullscreen: Fullscreen;
   readonly recognizer: CardRecognizer;
