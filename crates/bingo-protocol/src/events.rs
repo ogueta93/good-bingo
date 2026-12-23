@@ -3,7 +3,7 @@ use ts_rs::TS;
 
 use crate::commands::Figure;
 use crate::views::{
-    AutoDrawView, CardStyle, CardView, ClaimView, ConfigView, HeldCardView, LinkCodeView,
+    AutoDrawView, CardStyle, CardView, ClaimView, ConfigView, GalaView, HeldCardView, LinkCodeView,
     OwnCardView, PlayerProgressView, PlayerSummary, SettlementView, StatsView,
 };
 
@@ -90,7 +90,9 @@ pub enum Event {
     GameAborted {
         game: u32,
     },
-    SessionClosed,
+    SessionClosed {
+        gala: Option<GalaView>,
+    },
     AutoDrawChanged {
         auto_draw: AutoDrawView,
     },

@@ -33,6 +33,7 @@ pub struct PublicView {
     pub available_cards: Vec<CardView>,
     pub probabilities: Option<ProbabilitiesView>,
     pub stats: StatsView,
+    pub gala: Option<GalaView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -303,4 +304,67 @@ pub struct StatsView {
     pub number_draws: Vec<u32>,
     pub line_leader: Option<FigureLeaderView>,
     pub bingo_leader: Option<FigureLeaderView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GalaView {
+    pub awards: Vec<AwardView>,
+    pub podium: Vec<PodiumPlaceView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AwardView {
+    pub kind: AwardKind,
+    pub winners: Vec<u32>,
+    pub figure: AwardFigureView,
+    pub card: Option<CardView>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum AwardKind {
+    PencilSharpener,
+    CardRoyalty,
+    Patron,
+    Charity,
+    Octopus,
+    Sniper,
+    LoyalJinx,
+    Speedy,
+    Patience,
+    OfficialJinx,
+    HotStreak,
+    SharingIsCaring,
+    Gambler,
+    Scrooge,
+    PotHunter,
+    CursedCard,
+    Pinocchio,
+    Myopic,
+    Siesta,
+    Indecisive,
+    CoffeeBreak,
+    NervousFinger,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AwardFigureView {
+    Count { count: u32 },
+    Amount { cents: u32 },
+    Balls { balls: u32 },
+    Times { tenths: u32 },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PodiumPlaceView {
+    pub player: u32,
+    pub won_cents: u32,
 }

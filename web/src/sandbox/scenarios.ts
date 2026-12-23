@@ -3,9 +3,11 @@ import type { Event } from '../lib/protocol/Event';
 import type { HostChange } from '../lib/protocol/HostChange';
 import type { ViewRole } from '../lib/protocol/ViewRole';
 import type { Figure } from '../lib/protocol/Figure';
+import type { GalaView } from '../lib/protocol/GalaView';
 import { claimsFor, numbersOf, players, rowOf, withExtraBalls } from './builders';
 import { SPECIAL_SCENES } from '../domain/special-numbers';
 import { BASE_WORLD, type SandboxPlayer, type World } from './world';
+import { everyAwardGala, madeUpGala } from './gala';
 import { madeUpStats } from './stats';
 import type { SandboxScanner, ScannerStart, ScriptedReader } from './scanner';
 
@@ -503,6 +505,23 @@ function withSessionStats(scenario: Scenario, me = BASE_WORLD.me): Scenario {
   };
 }
 
+function gala(view: GalaView): Scenario {
+  return { role: 'display', steps: [{ afterMs: 0, world: { ...BASE_WORLD, phase: 'finished', players: players(6), gala: view } }] };
+}
+
+function galaPlayerNotice(): Scenario {
+  const table = players(6);
+  const between: World = { ...BASE_WORLD, phase: 'cardSelection', gameNumber: 3, players: table };
+  const view = madeUpGala(table);
+  return {
+    role: 'player',
+    steps: [
+      { afterMs: 0, world: between },
+      { afterMs: 1500, world: { ...between, gala: view }, events: [{ type: 'sessionClosed', gala: view }] },
+    ],
+  };
+}
+
 function statsBetweenGames(): Scenario {
   const table = players(6, 2).map((player, index) => ({ ...player, paid: index % 2 === 0 }));
   return withSessionStats({
@@ -608,6 +627,17 @@ export const SCENARIO_GROUPS: Readonly<Record<string, Readonly<Record<string, ()
     'stats-display-rotation': statsBetweenGames,
     'stats-results': () => withSessionStats({ ...results([1], [1]), role: 'host' }),
     'stats-results-nothing-won': () => withSessionStats({ ...results([1], [1]), role: 'player' }, 5),
+  },
+  'Awards gala': {
+    'gala-display': () => gala(madeUpGala(players(6))),
+    'gala-every-award': () => gala(everyAwardGala(players(6))),
+    'gala-transitions': () => gala(madeUpGala(players(6), 5, 3)),
+    'gala-three-awards-two-places': () => gala(madeUpGala(players(6), 3, 2)),
+    'gala-closed-without-gala': () => ({
+      role: 'display',
+      steps: [{ afterMs: 0, world: { ...BASE_WORLD, phase: 'cardSelection', players: players(4), closed: true } }],
+    }),
+    'gala-player-notice': galaPlayerNotice,
   },
   'Special numbers': Object.fromEntries(SPECIAL_NUMBERS.map((ball) => [`special-${ball}`, () => specialNumber(ball)])),
   'Line claims': {

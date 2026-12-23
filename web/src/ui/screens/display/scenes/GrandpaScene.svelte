@@ -48,7 +48,7 @@
 
 <style>
   .scene {
-    --sprite-px: max(3px, round(down, 1.2cqi, 1px));
+    --sprite-px: max(3px, round(down, 1.2cqmin, 1px));
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -75,7 +75,7 @@
   }
 
   .coin {
-    --sprite-px: max(2px, round(down, 0.9cqi, 1px));
+    --sprite-px: max(2px, round(down, 0.9cqmin, 1px));
     position: absolute;
     bottom: 17%;
     left: 34%;

@@ -3,6 +3,7 @@ import {
   BACKING_RISE_MS,
   BACKING_VOLUME,
   DisplaySound,
+  GALA_MUSIC_VOLUME,
   MUSIC_FADE_MS,
   MUSIC_VOLUME,
 } from '../../src/application/display-sound';
@@ -212,6 +213,77 @@ describe('DisplaySound music', () => {
     expect(sound.track.current).toBe(TRACKS.at(-1));
     sound.stepTrack(1);
     expect(sound.track.current).toBe(TRACKS[0]);
+  });
+});
+
+describe('DisplaySound gala music', () => {
+  const CABARET = 'music/cabaret.mp3';
+
+  it('loops the cabaret track instead of the game music', () => {
+    const { sound, player } = setup();
+    sound.backgroundMusic(true);
+    sound.galaMusic(true);
+    expect(player.looping).toBe(CABARET);
+    expect(player.loops.at(-1)).toEqual({ url: CABARET, volume: GALA_MUSIC_VOLUME });
+    expect(sound.track.current).toBeNull();
+  });
+
+  it('keeps the game music away while the gala plays', () => {
+    const { sound, player } = setup();
+    sound.galaMusic(true);
+    sound.backgroundMusic(true);
+    expect(player.loops).toEqual([{ url: CABARET, volume: GALA_MUSIC_VOLUME }]);
+  });
+
+  it('starts the cabaret track only once', () => {
+    const { sound, player } = setup();
+    sound.galaMusic(true);
+    sound.galaMusic(true);
+    expect(player.loops).toHaveLength(1);
+  });
+
+  it('fades out when the gala ends and lets the game music come back', () => {
+    const { sound, player } = setup();
+    sound.galaMusic(true);
+    sound.galaMusic(false);
+    expect(player.stoppedLoops).toEqual([MUSIC_FADE_MS]);
+    expect(player.looping).toBeNull();
+    sound.backgroundMusic(true);
+    expect(player.looping).toBe(`music/${TRACKS[0]}.mp3`);
+  });
+
+  it('plays at the music level and follows it', () => {
+    const { sound, player } = setup({ mix: new MemoryMixPreference({ voice: 1, effects: 1, music: 0.4 }) });
+    sound.galaMusic(true);
+    expect(player.loops[0]!.volume).toBeCloseTo(GALA_MUSIC_VOLUME * 0.4);
+    sound.setLevel('music', 0.5);
+    expect(player.loopVolumes).toEqual([GALA_MUSIC_VOLUME * 0.5]);
+  });
+
+  it('stays silent while the sound is off', () => {
+    const { sound, player } = setup({ voiceOn: false });
+    sound.galaMusic(true);
+    expect(player.loops).toEqual([]);
+  });
+
+  it('stops with the sound and comes back when it is turned on again', () => {
+    const { sound, player } = setup();
+    sound.galaMusic(true);
+    sound.turnOff();
+    expect(player.looping).toBeNull();
+    sound.turnOn();
+    expect(player.looping).toBe(CABARET);
+    expect(player.loops).toHaveLength(2);
+  });
+
+  it('plays the gala effects at the effects level', () => {
+    const { sound, player } = setup({ mix: new MemoryMixPreference({ voice: 1, effects: 0.5, music: 1 }) });
+    sound.effect('drum-roll');
+    sound.effect('fanfare');
+    expect(player.sounds.map((played) => [played.url, played.volume])).toEqual([
+      ['effects/drum-roll.mp3', 0.5],
+      ['effects/fanfare.mp3', 0.5],
+    ]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCENE_LEAD_MS, isSpecial, sceneOf, sceneStartMs, type PhraseStarts } from '../../src/domain/special-numbers';
+import { SCENE_CUES, SCENE_LEAD_MS, SCENE_MS, SPECIAL_SCENES, isSpecial, sceneOf, sceneStartMs, type PhraseStarts } from '../../src/domain/special-numbers';
 
 const STARTS: PhraseStarts = {
   es: { 22: 2330, 90: 300 },
@@ -30,5 +30,26 @@ describe('special numbers', () => {
   it('never starts before the ball is shown', () => {
     expect(sceneStartMs(90, 'es', 2150, STARTS)).toBe(2150);
     expect(sceneStartMs(90, 'en', 2150, STARTS)).toBe(2150);
+  });
+
+  it('gives every scene sounds that fit within it', () => {
+    for (const scene of Object.values(SPECIAL_SCENES)) {
+      const cues = SCENE_CUES[scene];
+      expect(cues.length).toBeGreaterThan(0);
+      cues.forEach((cue) => expect(cue.atMs).toBeGreaterThanOrEqual(0));
+      cues.forEach((cue) => expect(cue.atMs).toBeLessThan(SCENE_MS));
+    }
+  });
+
+  it('plays at most three quick quacks for the ducklings', () => {
+    const quacks = SCENE_CUES['two-ducks'];
+    expect(quacks.every((cue) => cue.effect === 'quack')).toBe(true);
+    expect(quacks.length).toBeLessThanOrEqual(3);
+  });
+
+  it('plays the slot machine in order for the grandpa', () => {
+    expect(SCENE_CUES.grandpa.map((cue) => cue.effect)).toEqual(['lever', 'reels-start', 'reels-stop', 'jackpot', 'coins']);
+    const times = SCENE_CUES.grandpa.map((cue) => cue.atMs);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
   });
 });

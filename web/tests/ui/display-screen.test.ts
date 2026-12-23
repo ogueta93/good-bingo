@@ -9,7 +9,17 @@ import type { PublicView } from '../../src/lib/protocol/PublicView';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
 import { m } from '../../src/paraglide/messages';
 import { formatMoney } from '../../src/ui/i18n/format';
-import { SCENE_MS, sceneStartMs, type PhraseStarts } from '../../src/domain/special-numbers';
+import { SCENE_CUES, SCENE_MS, sceneStartMs, type PhraseStarts } from '../../src/domain/special-numbers';
+import { SCENE_EFFECTS } from '../../src/domain/sounds';
+import {
+  DRUM_ROLL_HIT_MS,
+  GALA_INTRO_MS,
+  GALA_REVEAL_MS,
+  GALA_SCREEN_MS,
+  GALA_TRANSITION_MS,
+  PODIUM_REVEALS_MS,
+} from '../../src/domain/gala';
+import type { GalaView } from '../../src/lib/protocol/GalaView';
 import phraseStarts from '../../src/assets/sound/voice/phrase-starts.json';
 import { BALL_SHOWN_MS } from '../../src/lib/protocol/ballTiming';
 import { renderApp } from '../support/app';
@@ -474,6 +484,7 @@ describe('display sound', () => {
 });
 
 describe('special number scenes', () => {
+  const soundOn = () => new MemoryVoicePreference(true);
   const scene = () => document.querySelector<HTMLElement>('.special-scene');
   const startOf = (ball: 22 | 90) => sceneStartMs(ball, 'es', BALL_SHOWN_MS, phraseStarts as PhraseStarts);
 
@@ -505,6 +516,47 @@ describe('special number scenes', () => {
     await displayApp(drawing([ANA, LUIS], { drawn: [2, 23, 45, 22] }));
     await act(() => vi.advanceTimersByTime(10_000));
     expect(scene()).toBeNull();
+  });
+
+  describe('sounds', () => {
+    const sceneSounds = (audio: FakeAudioPlayer) =>
+      audio.played.filter((url) => SCENE_EFFECTS.some((effect) => url === `effects/${effect}.mp3`));
+
+    it('plays each sound of the scene in step with its animation', async () => {
+      const audio = new FakeAudioPlayer();
+      const app = await displayApp(drawing([ANA, LUIS]), audio, soundOn());
+      await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 90] }));
+      await act(() => vi.advanceTimersByTime(startOf(90)));
+      let elapsed = 0;
+      const heard: string[] = [];
+      for (const cue of SCENE_CUES.grandpa) {
+        await act(() => vi.advanceTimersByTime(cue.atMs - elapsed));
+        elapsed = cue.atMs;
+        heard.push(`effects/${cue.effect}.mp3`);
+        expect(sceneSounds(audio)).toEqual(heard);
+      }
+    });
+
+    it('drops the sounds still to come when the next ball ends the scene', async () => {
+      const audio = new FakeAudioPlayer();
+      const app = await displayApp(drawing([ANA, LUIS]), audio, soundOn());
+      await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 90] }));
+      await act(() => vi.advanceTimersByTime(startOf(90)));
+      await act(() => vi.advanceTimersByTime(SCENE_CUES.grandpa[1]!.atMs));
+      await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 90, 7] }));
+      await act(() => vi.advanceTimersByTime(10_000));
+      expect(sceneSounds(audio)).toEqual(['effects/lever.mp3', 'effects/reels-start.mp3']);
+    });
+
+    it('plays the scene silently with sound off', async () => {
+      const audio = new FakeAudioPlayer();
+      const app = await displayApp(drawing([ANA, LUIS]), audio, new MemoryVoicePreference(false));
+      await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 22] }));
+      await act(() => vi.advanceTimersByTime(startOf(22)));
+      expect(scene()).toHaveAttribute('data-ball', '22');
+      await act(() => vi.advanceTimersByTime(SCENE_MS));
+      expect(audio.played).toEqual([]);
+    });
   });
 
   it('ends the scene when the next ball is drawn', async () => {
@@ -571,5 +623,211 @@ describe('session statistics on the display', () => {
     expect(within(most).getAllByRole('listitem')[0]).toHaveTextContent('3');
     expect(screen.getByText(m.stats_least_drawn_list())).toBeInTheDocument();
     expect(screen.queryByText(money(777))).toBeNull();
+  });
+});
+
+describe('awards gala on the display', () => {
+  stubLayout(1600, 900);
+
+  const EVA = player(4, 'Eva', { cards: 1, paid: true });
+  const LEO = player(5, 'Leo', { cards: 1, paid: true });
+  const EVERYONE = [ANA, LUIS, RAQUEL, EVA, LEO];
+  const FIRST_AWARD_MS = GALA_INTRO_MS;
+  const PODIUM_MS = GALA_INTRO_MS + 2 * GALA_SCREEN_MS;
+
+  const GALA: GalaView = {
+    awards: [
+      { kind: 'pencilSharpener', winners: [1], figure: { type: 'count', count: 3 }, card: null },
+      { kind: 'coffeeBreak', winners: [1, 2, 3, 4, 5], figure: { type: 'count', count: 1 }, card: null },
+    ],
+    podium: [
+      { player: 1, wonCents: 900 },
+      { player: 5, wonCents: 500 },
+      { player: 4, wonCents: 200 },
+    ],
+  };
+
+  const closed = (gala: GalaView | null) => displayView({ public: { players: EVERYONE, closed: true, gala } });
+  const heading = (name: string) => screen.queryByRole('heading', { name });
+  const sharpener = () => heading(m.award_pencil_sharpener_title());
+  const coffeeBreak = () => heading(m.award_coffee_break_title());
+  const names = () => [...document.querySelectorAll('.names li')].map((item) => item.textContent);
+  const curtain = () => document.querySelector('.curtain');
+  const podiumNames = () => [...document.querySelectorAll('.place .name')].map((name) => name.textContent);
+
+  const TICK_MS = 10;
+
+  /** Steps on a fixed grid, so the timers each new screen starts are set when its screen appears. */
+  async function elapse(ms: number) {
+    const target = Date.now() + ms;
+    while (Date.now() < target) {
+      const step = Math.min(target - Date.now(), TICK_MS - (Date.now() % TICK_MS));
+      await act(() => vi.advanceTimersByTime(step));
+    }
+  }
+
+  beforeEach(() => vi.useFakeTimers({ now: 0 }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('opens with the intro instead of the closed session screen', async () => {
+    await displayApp(closed(GALA));
+    expect(heading(m.gala_title())).toBeInTheDocument();
+    expect(screen.queryByText(m.session_closed())).not.toBeInTheDocument();
+    expect(document.querySelector('.gala button')).toBeNull();
+  });
+
+  it('keeps the closed session screen when there is no gala', async () => {
+    await displayApp(closed(null));
+    expect(screen.getByText(m.session_closed())).toBeInTheDocument();
+    expect(heading(m.gala_title())).not.toBeInTheDocument();
+  });
+
+  it('starts the gala when the host closes the session', async () => {
+    const app = await displayApp(displayView({ public: { players: EVERYONE } }));
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'sessionClosed', gala: GALA } }));
+    expect(heading(m.gala_title())).toBeInTheDocument();
+  });
+
+  it('shows each award after the intro and reveals its winners after the suspense', async () => {
+    await displayApp(closed(GALA));
+    await elapse(FIRST_AWARD_MS - 1);
+    expect(sharpener()).not.toBeInTheDocument();
+    await elapse(1);
+    expect(sharpener()).toBeInTheDocument();
+    expect(screen.getByText(m.award_pencil_sharpener_text())).toBeInTheDocument();
+    expect(screen.getByText(m.gala_and_the_winner())).toBeInTheDocument();
+    expect(names()).toEqual([]);
+
+    await elapse(GALA_REVEAL_MS);
+    expect(names()).toEqual(['Ana']);
+    expect(screen.getByText(m.award_pencil_sharpener_figure({ count: 3 }))).toBeInTheDocument();
+    expect(screen.queryByText(m.gala_and_the_winner())).not.toBeInTheDocument();
+  });
+
+  it('moves to the next award after eight seconds and names three of many winners', async () => {
+    await displayApp(closed(GALA));
+    await elapse(FIRST_AWARD_MS + GALA_SCREEN_MS - 1);
+    expect(sharpener()).toBeInTheDocument();
+    await elapse(1);
+    expect(coffeeBreak()).toBeInTheDocument();
+    expect(sharpener()).not.toBeInTheDocument();
+
+    await elapse(GALA_REVEAL_MS);
+    expect(names()).toEqual(['Ana', 'Luis', 'Raquel']);
+    expect(screen.getByText(m.gala_more_winners({ count: 2 }))).toBeInTheDocument();
+  });
+
+  it('reveals the podium from third to first and keeps it on screen', async () => {
+    await displayApp(closed(GALA));
+    await elapse(PODIUM_MS);
+    expect(heading(m.gala_podium_title())).toBeInTheDocument();
+    expect(podiumNames()).toEqual([]);
+
+    await elapse(PODIUM_REVEALS_MS[0]);
+    expect(podiumNames()).toEqual(['Eva']);
+    await elapse(PODIUM_REVEALS_MS[1] - PODIUM_REVEALS_MS[0]);
+    expect(podiumNames()).toEqual(['Leo', 'Eva']);
+    await elapse(PODIUM_REVEALS_MS[2] - PODIUM_REVEALS_MS[1]);
+    expect(podiumNames()).toEqual(['Leo', 'Ana', 'Eva']);
+    expect(screen.getByText(money(900))).toBeInTheDocument();
+    expect(screen.getByText(m.gala_thanks())).toBeInTheDocument();
+
+    await elapse(20_000);
+    expect(heading(m.gala_podium_title())).toBeInTheDocument();
+    expect(podiumNames()).toEqual(['Leo', 'Ana', 'Eva']);
+    expect(curtain()).toBeNull();
+  });
+
+  it('ends on a closing message when nobody won money', async () => {
+    await displayApp(closed({ awards: [], podium: [] }));
+    await elapse(GALA_INTRO_MS);
+    expect(heading(m.gala_podium_title())).toBeInTheDocument();
+    expect(screen.getByText(m.gala_no_podium())).toBeInTheDocument();
+  });
+
+  async function transitions(): Promise<string[]> {
+    const kinds: string[] = [];
+    let elapsed = 0;
+    for (const at of [FIRST_AWARD_MS, FIRST_AWARD_MS + GALA_SCREEN_MS, PODIUM_MS]) {
+      const start = at - GALA_TRANSITION_MS / 2;
+      await elapse(start - elapsed);
+      elapsed = start;
+      kinds.push(['iris', 'marquee', 'drop', 'fade'].find((kind) => curtain()!.classList.contains(kind)) ?? 'curtain');
+    }
+    return kinds;
+  }
+
+  it('changes screens with a different cabaret transition each time', async () => {
+    await displayApp(closed(GALA));
+    const kinds = await transitions();
+    expect(kinds).not.toContain('fade');
+    kinds.slice(1).forEach((kind, index) => expect(kind).not.toBe(kinds[index]));
+  });
+
+  it('changes screens with a plain fade when motion is reduced', async () => {
+    const media = globalThis.matchMedia;
+    vi.spyOn(globalThis, 'matchMedia').mockImplementation((query) => ({
+      ...media(query),
+      matches: query.includes('prefers-reduced-motion'),
+    }));
+    await displayApp(closed(GALA));
+    expect(await transitions()).toEqual(['fade', 'fade', 'fade']);
+  });
+
+  describe('sound', () => {
+    const DRUM_ROLL_DELAY_MS = GALA_REVEAL_MS - DRUM_ROLL_HIT_MS;
+    const galaSounds = (audio: FakeAudioPlayer) => audio.played.filter((url) => url !== 'effects/pop.mp3');
+
+    it('loops the cabaret track instead of the game music', async () => {
+      const audio = new FakeAudioPlayer();
+      await displayApp(closed(GALA), audio, new MemoryVoicePreference(true));
+      expect(audio.looping).toBe('music/cabaret.mp3');
+      expect(audio.loops.map((loop) => loop.url)).toEqual(['music/cabaret.mp3']);
+      await elapse(PODIUM_MS + 20_000);
+      expect(audio.looping).toBe('music/cabaret.mp3');
+    });
+
+    it('plays the game music when the session is closed without a gala', async () => {
+      const audio = new FakeAudioPlayer();
+      await displayApp(closed(null), audio, new MemoryVoicePreference(true));
+      expect(audio.loops).toEqual([]);
+    });
+
+    it('rolls the drum during the suspense so its crash lands on the reveal, then plays the fanfare', async () => {
+      const audio = new FakeAudioPlayer();
+      await displayApp(closed(GALA), audio, new MemoryVoicePreference(true));
+      await elapse(FIRST_AWARD_MS + DRUM_ROLL_DELAY_MS - 1);
+      expect(galaSounds(audio)).toEqual([]);
+      await elapse(1);
+      expect(galaSounds(audio)).toEqual(['effects/drum-roll.mp3']);
+      await elapse(DRUM_ROLL_HIT_MS);
+      expect(galaSounds(audio)).toEqual(['effects/drum-roll.mp3', 'effects/fanfare.mp3']);
+    });
+
+    it('rolls the drum before the first place and cheers it', async () => {
+      const audio = new FakeAudioPlayer();
+      await displayApp(closed(GALA), audio, new MemoryVoicePreference(true));
+      await elapse(PODIUM_MS);
+      audio.sounds.length = 0;
+      await elapse(PODIUM_REVEALS_MS[2]);
+      expect(galaSounds(audio)).toEqual([
+        'effects/fanfare.mp3',
+        'effects/fanfare.mp3',
+        'effects/drum-roll.mp3',
+        'effects/fanfare.mp3',
+        'effects/bingo-won.mp3',
+      ]);
+    });
+
+    it('plays the gala silently with sound off', async () => {
+      const audio = new FakeAudioPlayer();
+      await displayApp(closed(GALA), audio, new MemoryVoicePreference(false));
+      await elapse(PODIUM_MS + 20_000);
+      expect(audio.played).toEqual([]);
+      expect(audio.loops).toEqual([]);
+    });
   });
 });

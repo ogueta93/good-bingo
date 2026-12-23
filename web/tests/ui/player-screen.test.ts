@@ -217,6 +217,38 @@ describe('aborted game notice', () => {
   });
 });
 
+describe('session closed notice', () => {
+  const GALA = { awards: [], podium: [{ player: ANA.id, wonCents: 300 }] };
+
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  async function closeSession(gala: typeof GALA | null) {
+    const app = await playerApp(playerView({ game: { phase: 'finished' } }));
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'sessionClosed', gala } }));
+    return app;
+  }
+
+  it('invites the player to watch the gala on the TV and stays until closed', async () => {
+    await closeSession(GALA);
+    const notice = () => screen.queryByText(m.session_closed_gala_notice());
+    expect(notice()).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTime(20000));
+    expect(notice()).toBeInTheDocument();
+
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(within(notice()!.closest('[role="status"]')!).getByRole('button', { name: m.close_button() }));
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it('says the session has ended without mentioning a gala when there is none', async () => {
+    await closeSession(null);
+    expect(screen.getByText(m.session_closed_notice())).toBeInTheDocument();
+    expect(screen.queryByText(m.session_closed_gala_notice())).not.toBeInTheDocument();
+  });
+});
+
 describe('card catalogue', () => {
   async function openCatalogue(view = playerView({ public: { availableCards: FREE } })) {
     const user = userEvent.setup();

@@ -925,5 +925,322 @@
         "countPlural=other": "{count} bingos"
       }
     }
+  ],
+  "award_pencil_sharpener_title": "The Pencil Sharpener",
+  "award_pencil_sharpener_text": "Nobody wore down a pencil like this: the king of lines.",
+  "award_pencil_sharpener_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 line",
+        "countPlural=other": "{count} lines"
+      }
+    }
+  ],
+  "award_card_royalty_title": "Card Royalty",
+  "award_card_royalty_text": "More bingos than anyone else. Long live their majesty!",
+  "award_card_royalty_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 bingo",
+        "countPlural=other": "{count} bingos"
+      }
+    }
+  ],
+  "award_patron_title": "The Patron",
+  "award_patron_text": "Thanks to their generosity there were prizes tonight. Nobody spent more.",
+  "award_patron_figure": "{amount} invested",
+  "award_charity_title": "Bingo Charity",
+  "award_charity_text": "Their balance is so red it is now a charity. Thanks for funding us all!",
+  "award_charity_figure": "{amount} donated to the pot",
+  "award_octopus_title": "The Octopus",
+  "award_octopus_text": "More cards at once than arms to mark them.",
+  "award_octopus_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 card at once",
+        "countPlural=other": "{count} cards at once"
+      }
+    }
+  ],
+  "award_sniper_title": "The Sniper",
+  "award_sniper_text": "Little spent, lots won: every coin of theirs paid off like no other.",
+  "award_sniper_figure": "×{times} what they spent",
+  "award_loyal_jinx_title": "Loyal but Jinxed",
+  "award_loyal_jinx_text": "Played every game… and won none. Total loyalty, zero luck.",
+  "award_loyal_jinx_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 game, 0 prizes",
+        "countPlural=other": "{count} games, 0 prizes"
+      }
+    }
+  ],
+  "award_speedy_title": "Speedy Gonzales",
+  "award_speedy_text": "The fastest bingo of the night. Was the drum rigged?",
+  "award_speedy_figure": "Bingo in {balls} balls",
+  "award_patience_title": "Patience of a Saint",
+  "award_patience_text": "Waited, and waited, and waited… for the slowest bingo of the night.",
+  "award_patience_figure": "Bingo in {balls} balls",
+  "award_official_jinx_title": "The Official Jinx",
+  "award_official_jinx_text": "The longest run without a sniff of a prize. Someone lend them a clover.",
+  "award_official_jinx_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 game in a row without a prize",
+        "countPlural=other": "{count} games in a row without a prize"
+      }
+    }
+  ],
+  "award_hot_streak_title": "Hot Streak",
+  "award_hot_streak_text": "Prize after prize, as if it were nothing. Suspicious, very suspicious.",
+  "award_hot_streak_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 game in a row with a prize",
+        "countPlural=other": "{count} games in a row with a prize"
+      }
+    }
+  ],
+  "award_sharing_is_caring_title": "Sharing is Caring",
+  "award_sharing_is_caring_text": "Always wins… but only half. Nobody had to split more prizes.",
+  "award_sharing_is_caring_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 shared prize",
+        "countPlural=other": "{count} shared prizes"
+      }
+    }
+  ],
+  "award_gambler_title": "The High Roller",
+  "award_gambler_text": "More cards than anyone all night long. Has anyone told their family?",
+  "award_gambler_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 card tonight",
+        "countPlural=other": "{count} cards tonight"
+      }
+    }
+  ],
+  "award_scrooge_title": "The Scrooge",
+  "award_scrooge_text": "One card, thank you. Not a single one more all night.",
+  "award_scrooge_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 game with a single card",
+        "countPlural=other": "{count} games with a single card"
+      }
+    }
+  ],
+  "award_pot_hunter_title": "Pot Hunter",
+  "award_pot_hunter_text": "Took home the fattest prize of the night. Next round is on them.",
+  "award_pot_hunter_figure": "A {amount} prize",
+  "award_cursed_card_title": "The Cursed Card",
+  "award_cursed_card_text": "The unluckiest card of the night: played and played without a prize. And someone kept choosing it.",
+  "award_cursed_card_figure": [
+    {
+      "declarations": [
+        "input count",
+        "input card",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Card {card}: 1 game without a prize",
+        "countPlural=other": "Card {card}: {count} games without a prize"
+      }
+    }
+  ],
+  "award_pinocchio_title": "Pinocchio",
+  "award_pinocchio_text": "Called what they did not have. More false calls than anyone.",
+  "award_pinocchio_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 false call",
+        "countPlural=other": "{count} false calls"
+      }
+    }
+  ],
+  "award_myopic_title": "Short-Sighted of the Year",
+  "award_myopic_text": "Marked numbers that never came out. Someone get them glasses.",
+  "award_myopic_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 number marked wrong",
+        "countPlural=other": "{count} numbers marked wrong"
+      }
+    }
+  ],
+  "award_siesta_title": "The Nap",
+  "award_siesta_text": "Had a prize and did not notice: called balls too late more often than anyone.",
+  "award_siesta_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 late call",
+        "countPlural=other": "{count} late calls"
+      }
+    }
+  ],
+  "award_indecisive_title": "The Indecisive",
+  "award_indecisive_text": "Take a card, drop a card… Nobody gave back more cards before deciding.",
+  "award_indecisive_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 card given back",
+        "countPlural=other": "{count} cards given back"
+      }
+    }
+  ],
+  "award_coffee_break_title": "Coffee Break",
+  "award_coffee_break_text": "Sat out more games than anyone. Another coffee?",
+  "award_coffee_break_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 game resting",
+        "countPlural=other": "{count} games resting"
+      }
+    }
+  ],
+  "award_nervous_finger_title": "Nervous Finger",
+  "award_nervous_finger_text": "Mark, unmark, mark, unmark… The most nervous finger in the room.",
+  "award_nervous_finger_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 number unmarked",
+        "countPlural=other": "{count} numbers unmarked"
+      }
+    }
+  ],
+  "session_closed_notice": "The session has ended. Thanks for playing!",
+  "session_closed_gala_notice": "The session has ended. Watch the TV: the awards gala begins!",
+  "gala_title": "Grand Awards Gala",
+  "gala_subtitle": "There are always prizes for everyone",
+  "gala_and_the_winner": "And the award goes to…",
+  "gala_podium_title": "Tonight's podium",
+  "gala_place_1": "1st",
+  "gala_place_2": "2nd",
+  "gala_place_3": "3rd",
+  "gala_no_podium": "Nobody took home any money tonight… the house always wins!",
+  "gala_thanks": "Thanks for playing!",
+  "gala_more_winners": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "and 1 more",
+        "countPlural=other": "and {count} more"
+      }
+    }
   ]
 }

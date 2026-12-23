@@ -662,7 +662,7 @@ impl SessionService {
             }
             (Role::Host, Command::OpenNextGame) => self.session.open_next_game()?.events,
             (Role::Host, Command::AbortGame) => self.session.abort_game()?.events,
-            (Role::Host, Command::CloseSession) => self.session.close()?.events,
+            (Role::Host, Command::CloseSession) => self.session.close(random)?.events,
             (Role::Player(player), Command::ReserveCard { card }) => {
                 self.session.reserve(player, CardId::new(*card))?.events
             }
@@ -684,7 +684,7 @@ impl SessionService {
                 self.session.release(holder, card)?.events
             }
             (Role::Player(player), Command::ReleaseCard { card }) => {
-                self.session.release(player, CardId::new(*card))?.events
+                self.session.release_own(player, CardId::new(*card))?.events
             }
             (Role::Player(player), Command::Mark { card, number }) => {
                 self.session

@@ -45,7 +45,7 @@
 
 <style>
   .scene {
-    --sprite-px: max(3px, round(down, 1.4cqi, 1px));
+    --sprite-px: max(3px, round(down, 1.4cqmin, 1px));
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -76,13 +76,13 @@
   }
 
   .coin {
-    --sprite-px: max(2px, round(down, 0.8cqi, 1px));
+    --sprite-px: max(2px, round(down, 0.8cqmin, 1px));
     position: absolute;
     animation: drop 400ms cubic-bezier(0.3, 1.5, 0.5, 1) var(--delay) both;
   }
 
   .flake {
-    --sprite-px: max(2px, round(down, 0.6cqi, 1px));
+    --sprite-px: max(2px, round(down, 0.6cqmin, 1px));
     position: absolute;
     top: -5%;
     animation: snow var(--duration) linear var(--delay) infinite;

@@ -925,5 +925,322 @@
         "countPlural=other": "{count} bingos"
       }
     }
+  ],
+  "award_pencil_sharpener_title": "El Afilalápices",
+  "award_pencil_sharpener_text": "Al que más punta le ha sacado al lápiz: el rey de las líneas.",
+  "award_pencil_sharpener_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 línea",
+        "countPlural=other": "{count} líneas"
+      }
+    }
+  ],
+  "award_card_royalty_title": "Rey o Reina del Cartón",
+  "award_card_royalty_text": "Cantó bingo más veces que nadie. ¡Larga vida a su majestad!",
+  "award_card_royalty_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 bingo",
+        "countPlural=other": "{count} bingos"
+      }
+    }
+  ],
+  "award_patron_title": "El Mecenas",
+  "award_patron_text": "Gracias a su generosidad esta noche hubo premios. Nadie gastó más.",
+  "award_patron_figure": "{amount} invertidos",
+  "award_charity_title": "ONG del Bingo",
+  "award_charity_text": "Su balance está tan en rojo que ya es una ONG. ¡Gracias por financiarnos a todos!",
+  "award_charity_figure": "{amount} donados al bote",
+  "award_octopus_title": "El Pulpo",
+  "award_octopus_text": "Más cartones a la vez que brazos para marcarlos.",
+  "award_octopus_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 cartón a la vez",
+        "countPlural=other": "{count} cartones a la vez"
+      }
+    }
+  ],
+  "award_sniper_title": "El Francotirador",
+  "award_sniper_text": "Poco gasto, mucho premio: cada euro suyo rindió como ninguno.",
+  "award_sniper_figure": "×{times} lo invertido",
+  "award_loyal_jinx_title": "Fiel pero Gafe",
+  "award_loyal_jinx_text": "Jugó todas las partidas… y no ganó ni una. Fidelidad absoluta, suerte nula.",
+  "award_loyal_jinx_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida, 0 premios",
+        "countPlural=other": "{count} partidas, 0 premios"
+      }
+    }
+  ],
+  "award_speedy_title": "Speedy González",
+  "award_speedy_text": "Cantó el bingo más rápido de la noche. ¿Tenía el bombo trucado?",
+  "award_speedy_figure": "Bingo en {balls} bolas",
+  "award_patience_title": "Paciencia de Santo",
+  "award_patience_text": "Esperó, esperó y esperó… hasta cantar el bingo más lento de la noche.",
+  "award_patience_figure": "Bingo en {balls} bolas",
+  "award_official_jinx_title": "El Gafe Oficial",
+  "award_official_jinx_text": "La racha más larga sin oler un premio. Que alguien le preste un trébol.",
+  "award_official_jinx_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida seguida sin premio",
+        "countPlural=other": "{count} partidas seguidas sin premio"
+      }
+    }
+  ],
+  "award_hot_streak_title": "Racha de Fuego",
+  "award_hot_streak_text": "Encadenó premios como si nada. Sospechoso, muy sospechoso.",
+  "award_hot_streak_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida seguida con premio",
+        "countPlural=other": "{count} partidas seguidas con premio"
+      }
+    }
+  ],
+  "award_sharing_is_caring_title": "Compartir es Vivir",
+  "award_sharing_is_caring_text": "Siempre gana… pero a medias. Nadie ha tenido que repartir más premios.",
+  "award_sharing_is_caring_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 premio compartido",
+        "countPlural=other": "{count} premios compartidos"
+      }
+    }
+  ],
+  "award_gambler_title": "El Ludópata",
+  "award_gambler_text": "Más cartones que nadie en toda la noche. ¿Alguien ha avisado a su familia?",
+  "award_gambler_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 cartón en la noche",
+        "countPlural=other": "{count} cartones en la noche"
+      }
+    }
+  ],
+  "award_scrooge_title": "El Rácano",
+  "award_scrooge_text": "Un cartón y gracias. Ni uno más en toda la noche.",
+  "award_scrooge_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida con un solo cartón",
+        "countPlural=other": "{count} partidas con un solo cartón"
+      }
+    }
+  ],
+  "award_pot_hunter_title": "Cazador de Botes",
+  "award_pot_hunter_text": "Se llevó el premio más gordo de la noche. Que invite a la próxima ronda.",
+  "award_pot_hunter_figure": "Premio de {amount}",
+  "award_cursed_card_title": "El Cartón Maldito",
+  "award_cursed_card_text": "El cartón más gafe de la noche: jugó y jugó sin premio. Y alguien insistió en elegirlo.",
+  "award_cursed_card_figure": [
+    {
+      "declarations": [
+        "input count",
+        "input card",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Cartón {card}: 1 partida sin premio",
+        "countPlural=other": "Cartón {card}: {count} partidas sin premio"
+      }
+    }
+  ],
+  "award_pinocchio_title": "Pinocho",
+  "award_pinocchio_text": "Cantó lo que no tenía. Más cantos en falso que nadie.",
+  "award_pinocchio_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 canto en falso",
+        "countPlural=other": "{count} cantos en falso"
+      }
+    }
+  ],
+  "award_myopic_title": "El Miope del Año",
+  "award_myopic_text": "Marcaba números que no habían salido. Que alguien le gradúe la vista.",
+  "award_myopic_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 número mal marcado",
+        "countPlural=other": "{count} números mal marcados"
+      }
+    }
+  ],
+  "award_siesta_title": "La Siesta",
+  "award_siesta_text": "Tenía premio y ni se enteraba: cantó varias bolas tarde más veces que nadie.",
+  "award_siesta_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 canto tardío",
+        "countPlural=other": "{count} cantos tardíos"
+      }
+    }
+  ],
+  "award_indecisive_title": "El Indeciso",
+  "award_indecisive_text": "Coge cartón, suelta cartón… Nadie devolvió más cartones antes de decidirse.",
+  "award_indecisive_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 cartón devuelto",
+        "countPlural=other": "{count} cartones devueltos"
+      }
+    }
+  ],
+  "award_coffee_break_title": "El del Cafelito",
+  "award_coffee_break_text": "Más partidas descansando que nadie. ¿Otro cafelito?",
+  "award_coffee_break_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida descansando",
+        "countPlural=other": "{count} partidas descansando"
+      }
+    }
+  ],
+  "award_nervous_finger_title": "Dedo Nervioso",
+  "award_nervous_finger_text": "Marca, desmarca, marca, desmarca… El dedo más nervioso de la sala.",
+  "award_nervous_finger_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 número desmarcado",
+        "countPlural=other": "{count} números desmarcados"
+      }
+    }
+  ],
+  "session_closed_notice": "La sesión ha terminado. ¡Gracias por jugar!",
+  "session_closed_gala_notice": "La sesión ha terminado. ¡Mira la TV: empieza la gala de premios!",
+  "gala_title": "Gran Gala de Premios",
+  "gala_subtitle": "Siempre hay premios para todos",
+  "gala_and_the_winner": "Y el premio es para…",
+  "gala_podium_title": "El podio de la noche",
+  "gala_place_1": "1.º",
+  "gala_place_2": "2.º",
+  "gala_place_3": "3.º",
+  "gala_no_podium": "Esta noche nadie se llevó dinero… ¡la casa siempre gana!",
+  "gala_thanks": "¡Gracias por jugar!",
+  "gala_more_winners": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "y 1 más",
+        "countPlural=other": "y {count} más"
+      }
+    }
   ]
 }

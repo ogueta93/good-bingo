@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn euros(cents: u64) -> Money {
     Money::from_cents(cents)
@@ -38,6 +39,8 @@ fn record(number: u32, price: u64, cards: &[(u32, u32)], payouts: Vec<Payout>) -
         host_share: euros(prize_pool.cents().saturating_sub(paid.cents())),
         line_balls: None,
         bingo_balls: None,
+        conduct: BTreeMap::new(),
+        resting: BTreeSet::new(),
     }
 }
 

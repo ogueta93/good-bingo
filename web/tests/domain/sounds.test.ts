@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Callout } from '../../src/domain/callouts';
 import {
   FULL_MIX,
+  GALA_TRACK_CLIP,
+  SCENE_EFFECTS,
   TRACKS,
   announcements,
   effectClip,
@@ -35,7 +37,21 @@ describe('sound clips', () => {
     const all = everyAnnouncement();
     expect(all.filter((item) => item.kind === 'phrase' && item.phrase.kind === 'ball')).toHaveLength(90);
     expect(all.filter((item) => item.kind === 'phrase' && item.phrase.kind !== 'ball')).toHaveLength(6);
-    expect(all.filter((item) => item.kind === 'effect')).toHaveLength(6);
+    expect(all.flatMap((item) => (item.kind === 'effect' ? [item.effect] : []))).toEqual([
+      'drum',
+      'roll',
+      'pop',
+      'fail',
+      'line-won',
+      'bingo-won',
+      'drum-roll',
+      'fanfare',
+      ...SCENE_EFFECTS,
+    ]);
+  });
+
+  it('keeps the gala track out of the game music rotation', () => {
+    expect(TRACKS.map(trackClip)).not.toContain(GALA_TRACK_CLIP);
   });
 });
 

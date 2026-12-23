@@ -1,4 +1,4 @@
-import type { VoiceLanguage } from './sounds';
+import type { SceneEffect, VoiceLanguage } from './sounds';
 
 export const SPECIAL_SCENES = {
   15: 'pretty-girl',
@@ -15,6 +15,34 @@ export type SpecialNumber = keyof typeof SPECIAL_SCENES;
 export type SceneId = (typeof SPECIAL_SCENES)[SpecialNumber];
 
 export const SCENE_MS = 3000;
+
+export interface SceneCue {
+  readonly effect: SceneEffect;
+  /** Milliseconds after the scene starts, in step with its animation. */
+  readonly atMs: number;
+}
+
+export const SCENE_CUES: Readonly<Record<SceneId, readonly SceneCue[]>> = {
+  'pretty-girl': [
+    { effect: 'smooch', atMs: 300 },
+    { effect: 'wolf-whistle', atMs: 1300 },
+  ],
+  'two-ducks': [500, 760, 1020].map((atMs) => ({ effect: 'quack', atMs })),
+  christmas: [
+    { effect: 'sleigh-bells', atMs: 0 },
+    { effect: 'ho-ho-ho', atMs: 900 },
+  ],
+  ascension: [{ effect: 'choir', atMs: 200 }],
+  'either-way-up': [{ effect: 'oh-la-la', atMs: 400 }],
+  'two-ladies': [{ effect: 'woo-hoo', atMs: 500 }],
+  grandpa: [
+    { effect: 'lever', atMs: 0 },
+    { effect: 'reels-start', atMs: 450 },
+    { effect: 'reels-stop', atMs: 1250 },
+    { effect: 'jackpot', atMs: 1300 },
+    { effect: 'coins', atMs: 1400 },
+  ],
+};
 
 /** The scene starts a little before the phrase, so it is already on screen when the phrase is heard. */
 export const SCENE_LEAD_MS = 400;
