@@ -34,7 +34,7 @@
 
 <style>
   .scene {
-    --sprite-px: max(3px, round(down, 1.4cqi, 1px));
+    --sprite-px: max(3px, round(down, 1.4cqmin, 1px));
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -51,7 +51,7 @@
   }
 
   .heart {
-    --sprite-px: max(2px, round(down, 1cqi, 1px));
+    --sprite-px: max(2px, round(down, 1cqmin, 1px));
     position: absolute;
     bottom: 10%;
     opacity: 0;
@@ -59,7 +59,7 @@
   }
 
   .sparkle {
-    --sprite-px: max(2px, round(down, 0.9cqi, 1px));
+    --sprite-px: max(2px, round(down, 0.9cqmin, 1px));
     position: absolute;
     animation: twinkle 600ms ease-in-out var(--delay) infinite alternate both;
   }

@@ -41,6 +41,9 @@
       if (shown.amountCents === 0) return { text: m.extra_pot_removed_notice(), icon: 'bag' };
       return { text: m.extra_pot_changed_notice({ amount: formatMoney(shown.amountCents, locale.current) }), icon: 'bag' };
     }
+    if (shown.kind === 'sessionClosed') {
+      return { text: shown.gala ? m.session_closed_gala_notice() : m.session_closed_notice(), icon: 'star', sticky: true };
+    }
     if (shown.kind === 'gameAborted') {
       return { text: m.game_aborted_notice({ number: shown.game }), icon: 'cross', sticky: true };
     }

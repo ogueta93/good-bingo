@@ -6,6 +6,7 @@ import type { Currency } from '../lib/protocol/Currency';
 import type { Figure } from '../lib/protocol/Figure';
 import type { GamePhase } from '../lib/protocol/GamePhase';
 import type { SessionView } from '../lib/protocol/SessionView';
+import type { GalaView } from '../lib/protocol/GalaView';
 import type { StatsView } from '../lib/protocol/StatsView';
 import type { ViewRole } from '../lib/protocol/ViewRole';
 import { NO_STATS } from '../domain/session-stats';
@@ -39,6 +40,8 @@ export interface World {
   readonly autoDrawSeconds: number | null;
   readonly me: number;
   readonly stats?: StatsView;
+  readonly gala?: GalaView;
+  readonly closed?: boolean;
 }
 
 export const BASE_WORLD: World = {
@@ -138,7 +141,8 @@ export function viewFor(world: World, role: ViewRole): SessionView {
         : null,
     public: {
       gameCode: 'SANDBX',
-      closed: false,
+      closed: world.closed ?? world.gala !== undefined,
+      gala: world.gala ?? null,
       config: {
         priceCents: world.priceCents,
         linePercentage: world.linePercentage,

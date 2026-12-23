@@ -5,6 +5,9 @@ Run from the repository root:
     tools/sound/.cache/venv/bin/pip install -r tools/sound/requirements.txt
     tools/sound/.cache/venv/bin/python -I tools/sound/generate.py
 
+To regenerate only some effects and music tracks, by name, without the voices:
+    tools/sound/.cache/venv/bin/python -I tools/sound/generate.py sounds drum-roll fanfare cabaret
+
 To only measure where the special phrases start in the existing clips:
     tools/sound/.cache/venv/bin/python -I tools/sound/generate.py phrase-starts
 """
@@ -56,6 +59,36 @@ EFFECTS = [
            "https://freesound.org/s/162458/", "https://cdn.freesound.org/previews/162/162458_311243-hq.mp3"),
     Source("bingo-won", "cheering and clapping crowd 2", "AlaskaRobotics",
            "https://freesound.org/s/221567/", "https://cdn.freesound.org/previews/221/221567_1282865-hq.mp3"),
+    Source("drum-roll", "Drum Roll 1", "tdogproductionz",
+           "https://freesound.org/s/850835/", "https://cdn.freesound.org/previews/850/850835_18453830-hq.mp3"),
+    Source("fanfare", "TaDa!", "jimhancock",
+           "https://freesound.org/s/376318/", "https://cdn.freesound.org/previews/376/376318_375016-hq.mp3"),
+    Source("smooch", "Cartoon Smooch", "Breviceps",
+           "https://freesound.org/s/444493/", "https://cdn.freesound.org/previews/444/444493_9159316-hq.mp3"),
+    Source("wolf-whistle", "Wolf Whistle", "OwlStorm",
+           "https://freesound.org/s/320150/", "https://cdn.freesound.org/previews/320/320150_140737-hq.mp3"),
+    Source("quack", "Cartoon - Duck Quack", "Breviceps",
+           "https://freesound.org/s/445960/", "https://cdn.freesound.org/previews/445/445960_9159316-hq.mp3"),
+    Source("sleigh-bells", "Sleigh_Bells", "jsm1963",
+           "https://freesound.org/s/453202/", "https://cdn.freesound.org/previews/453/453202_487933-hq.mp3"),
+    Source("ho-ho-ho", "santa - ho ho ho #2", "canucklovingbrit",
+           "https://freesound.org/s/110642/", "https://cdn.freesound.org/previews/110/110642_1903175-hq.mp3"),
+    Source("choir", "Short Choir", "Breviceps",
+           "https://freesound.org/s/444491/", "https://cdn.freesound.org/previews/444/444491_9159316-hq.mp3"),
+    Source("oh-la-la", "oh_la_la", "Zaxtor99",
+           "https://freesound.org/s/738150/", "https://cdn.freesound.org/previews/738/738150_2641011-hq.mp3"),
+    Source("woo-hoo", "Woo Hoo", "Rocotilos",
+           "https://freesound.org/s/341488/", "https://cdn.freesound.org/previews/341/341488_1400623-hq.mp3"),
+    Source("lever", "lever", "Krokulator",
+           "https://freesound.org/s/696746/", "https://cdn.freesound.org/previews/696/696746_13579627-hq.mp3"),
+    Source("reels-start", "reelsBegin", "David819",
+           "https://freesound.org/s/668435/", "https://cdn.freesound.org/previews/668/668435_14606782-hq.mp3"),
+    Source("reels-stop", "reelsEnd", "David819",
+           "https://freesound.org/s/668434/", "https://cdn.freesound.org/previews/668/668434_14606782-hq.mp3"),
+    Source("jackpot", "Jackpot Win", "Qvantor",
+           "https://freesound.org/s/878618/", "https://cdn.freesound.org/previews/878/878618_19512113-hq.mp3"),
+    Source("coins", "slot machine payout", "jack126guy",
+           "https://freesound.org/s/361346/", "https://cdn.freesound.org/previews/361/361346_5506271-hq.mp3"),
 ]
 
 MUSIC = [
@@ -74,6 +107,9 @@ MUSIC = [
            "https://freesound.org/s/659889/", "https://cdn.freesound.org/previews/659/659889_8927049-hq.mp3"),
     Source("electro-swing", "Electro Swing Vinyl Sound Music (Step to It)", "SG80_MED1A",
            "https://freesound.org/s/789403/", "https://cdn.freesound.org/previews/789/789403_12875463-hq.mp3"),
+    Source("cabaret", "Electro Swing type", "G_P",
+           "https://opengameart.org/content/electro-swing-type",
+           "https://opengameart.org/sites/default/files/electroswingster_1.mp3"),
 ]
 
 # How each effect is cut to fit the display animation: (seconds, window choice, fade-out seconds).
@@ -84,6 +120,21 @@ EFFECT_CUTS = {
     "fail": (2.2, "onset", 0.2),
     "line-won": (6.0, "onset", 0.6),
     "bingo-won": (8.0, "onset", 1.2),
+    "drum-roll": (3.4, "onset", 0.8),
+    "fanfare": (3.2, "onset", 0.6),
+    "smooch": (0.6, "onset", 0.05),
+    "wolf-whistle": (1.5, "onset", 0.15),
+    "quack": (0.4, "onset", 0.03),
+    "sleigh-bells": (2.6, "onset", 0.6),
+    "ho-ho-ho": (2.0, "onset", 0.3),
+    "choir": (2.4, "onset", 0.4),
+    "oh-la-la": (1.3, "onset", 0.15),
+    "woo-hoo": (1.3, "onset", 0.15),
+    "lever": (0.6, "onset", 0.05),
+    "reels-start": (0.85, "onset", 0.1),
+    "reels-stop": (0.3, "onset", 0.05),
+    "jackpot": (1.7, "onset", 0.4),
+    "coins": (1.6, "onset", 0.4),
 }
 
 ES_UNITS = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"]
@@ -293,9 +344,9 @@ def write_phrase_starts() -> dict[str, dict[str, int]]:
     return starts
 
 
-def generate_effects() -> dict[str, float]:
+def generate_effects(only: set[str] | None = None) -> dict[str, float]:
     durations = {}
-    for source in EFFECTS:
+    for source in (s for s in EFFECTS if only is None or s.name in only):
         audio, rate = sf.read(source_file(source, "effects"), dtype="float32")
         clip = cut_effect(mono(audio), rate, source.name)
         write_mp3(OUT / "effects" / f"{source.name}.mp3", clip, rate, VOICE_QUALITY)
@@ -303,9 +354,9 @@ def generate_effects() -> dict[str, float]:
     return durations
 
 
-def generate_music() -> dict[str, float]:
+def generate_music(only: set[str] | None = None) -> dict[str, float]:
     durations = {}
-    for source in MUSIC:
+    for source in (s for s in MUSIC if only is None or s.name in only):
         audio, rate = sf.read(source_file(source, "music"), dtype="float32", always_2d=True)
         audio = trim_silence(audio, rate, 0.0)
         rms = np.sqrt(np.mean(audio ** 2))
@@ -358,6 +409,11 @@ def review_page(texts: dict[str, dict[str, str]]) -> str:
 def main() -> None:
     if sys.argv[1:] == ["phrase-starts"]:
         print(json.dumps(write_phrase_starts(), indent=1))
+        return
+    if sys.argv[1:2] == ["sounds"]:
+        only = set(sys.argv[2:])
+        print(json.dumps({"effects": generate_effects(only), "music": generate_music(only)}, indent=1))
+        (OUT / "CREDITS.md").write_text(credits())
         return
     for name, url in MODELS.items():
         download(url, CACHE / "models" / name)

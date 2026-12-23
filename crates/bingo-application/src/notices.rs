@@ -202,7 +202,9 @@ impl SessionService {
             SessionEvent::NextGameOpened { game } => {
                 vec![Notice::all(Event::NextGameOpened { game: game.value() })]
             }
-            SessionEvent::SessionClosed => vec![Notice::all(Event::SessionClosed)],
+            SessionEvent::SessionClosed => vec![Notice::all(Event::SessionClosed {
+                gala: self.gala_view(),
+            })],
             SessionEvent::PlayerRenamed { player } => vec![Notice::all(Event::PlayerRenamed {
                 player: player.value(),
                 nickname: self.player_summary(*player).nickname,

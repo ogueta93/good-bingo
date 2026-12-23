@@ -25,6 +25,7 @@
     inset: 0;
     z-index: 10;
     pointer-events: none;
+    container-type: size;
     background: radial-gradient(closest-side, rgb(10 7 22 / 70%), rgb(10 7 22 / 35%) 70%, transparent);
     animation: scene-life 3000ms ease-out both;
   }

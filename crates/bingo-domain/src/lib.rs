@@ -1,5 +1,7 @@
+mod awards;
 mod card;
 mod claims;
+mod conduct;
 mod drum;
 mod errors;
 mod events;
@@ -19,8 +21,10 @@ mod stats;
 mod test_support;
 mod values;
 
+pub use awards::{Award, AwardFigure, AwardKind, GALA_AWARDS, Gala, PodiumPlace};
 pub use card::{COLUMNS, Card, CardError, CardLayout, CardOrigin, ROWS};
 pub use claims::{Claim, ClaimId, ClaimStatus, Figure};
+pub use conduct::{Conduct, LATE_CLAIM_BALLS};
 pub use drum::{DrawnBall, Drum};
 pub use errors::SessionError;
 pub use events::SessionEvent;

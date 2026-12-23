@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::card::{Card, CardOrigin};
 use crate::claims::{Claim, ClaimBook, ClaimId, Figure};
+use crate::conduct::{Conduct, ConductBook, is_late_claim};
 use crate::drum::{DrawnBall, Drum};
 use crate::errors::SessionError;
 use crate::marks::Marks;
@@ -55,6 +56,8 @@ pub(crate) struct Game {
     line_winners: Vec<Winner>,
     bingo_winners: Vec<Winner>,
     settlement: Option<Settlement>,
+    conduct: ConductBook,
+    resting: BTreeSet<PlayerId>,
 }
 
 impl Game {
@@ -72,6 +75,8 @@ impl Game {
             line_winners: Vec::new(),
             bingo_winners: Vec::new(),
             settlement: None,
+            conduct: ConductBook::default(),
+            resting: BTreeSet::new(),
         }
     }
 
@@ -127,11 +132,24 @@ impl Game {
         self.settlement.as_ref()
     }
 
+    pub fn conduct(&self) -> BTreeMap<PlayerId, Conduct> {
+        self.conduct.clone().into_map()
+    }
+
+    pub fn resting(&self) -> &BTreeSet<PlayerId> {
+        &self.resting
+    }
+
+    pub fn note_release(&mut self, player: PlayerId) {
+        self.conduct.of(player).released_cards += 1;
+    }
+
     pub fn start(
         &mut self,
         config: SessionConfig,
         cards: Vec<PlayedCard>,
         extra_pot: Money,
+        resting: BTreeSet<PlayerId>,
     ) -> Result<Money, SessionError> {
         self.ensure_phase(GamePhase::CardSelection)?;
         if cards.is_empty() {
@@ -144,6 +162,7 @@ impl Game {
             .map(|played| (played.id, played))
             .collect();
         self.config = Some(config);
+        self.resting = resting;
         self.phase = GamePhase::Drawing;
         Ok(self.prize_pool)
     }
@@ -194,6 +213,9 @@ impl Game {
         self.ensure_in_play()?;
         self.owned_digital_card(player, id, SessionError::PhysicalCardNotMarkable)?;
         self.claims.ensure_not_under_review(id)?;
+        if self.marks.of(id).contains(number) {
+            self.conduct.of(player).unmarked_numbers += 1;
+        }
         self.marks.unmark(id, number);
         Ok(())
     }
@@ -218,20 +240,29 @@ impl Game {
         };
         let holder = played.holder;
         let correct = figure_complete(&played.card, figure, self.drum.drawn());
-        self.claims.submit(
+        let late = correct && is_late_claim(&played.card, figure, self.drum.history());
+        let claim = self.claims.submit(
             id,
             holder,
             figure,
             self.drum.position(),
             correct,
             self.marks.of(id),
-        )
+        )?;
+        if let Claimant::Player(player) = claimant {
+            let conduct = self.conduct.of(player);
+            conduct.wrong_claims += u32::from(!correct);
+            conduct.late_claims += u32::from(late);
+        }
+        Ok(claim)
     }
 
     pub fn reject_claim(&mut self, id: ClaimId) -> Result<(Claim, MarkCorrection), SessionError> {
         self.ensure_in_play()?;
         let claim = self.claims.reject(id)?;
         let correction = self.correct_marks(claim.card)?;
+        self.conduct.of(claim.player).corrected_numbers +=
+            u32::try_from(correction.unmarked.len()).unwrap_or(u32::MAX);
         Ok((claim, correction))
     }
 

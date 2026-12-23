@@ -69,6 +69,7 @@ export function hostView(changes: ViewChanges = {}): SessionView {
     public: {
       gameCode: 'ABC123',
       closed: false,
+      gala: null,
       config: { priceCents: 100, linePercentage: 20, bingoPercentage: 70, currency: 'eur', rounding: false },
       autoDraw: { intervalSeconds: null, nextDrawAt: null },
       players: [DIEGO, CARMEN],

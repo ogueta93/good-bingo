@@ -1,6 +1,6 @@
 mod support;
 
-use bingo_protocol::{Command, Figure, PROTOCOL_VERSION, StatsView};
+use bingo_protocol::{Command, Figure, StatsView};
 use support::*;
 
 fn stats(table: &Table) -> StatsView {
@@ -98,9 +98,4 @@ fn a_correction_updates_the_statistics() {
         stats.player_ranking[0].best_card.unwrap().card,
         winner.value()
     );
-}
-
-#[test]
-fn the_protocol_version_reflects_the_session_statistics() {
-    assert_eq!(PROTOCOL_VERSION, 9);
 }

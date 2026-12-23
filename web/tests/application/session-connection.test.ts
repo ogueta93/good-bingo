@@ -64,7 +64,7 @@ describe('SessionConnection', () => {
     const { transport, connection } = connected();
     expect(connection.status.current.kind).toBe('connected');
     expect(connection.state.current?.view).toEqual(startingView('diego'));
-    transport.latest.receive({ type: 'event', event: { type: 'sessionClosed' } });
+    transport.latest.receive({ type: 'event', event: { type: 'sessionClosed', gala: null } });
     expect(connection.state.current?.view.public.closed).toBe(true);
   });
 
@@ -240,7 +240,7 @@ describe('SessionConnection', () => {
     const old = transport.latest;
     transport.latest.drop();
     timer.advance(FIRST_RETRY_MS);
-    old.receive({ type: 'event', event: { type: 'sessionClosed' } });
+    old.receive({ type: 'event', event: { type: 'sessionClosed', gala: null } });
     old.drop();
     expect(connection.state.current?.view.public.closed).toBe(false);
     expect(timer.pending).toBe(0);

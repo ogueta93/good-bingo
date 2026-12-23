@@ -4,7 +4,25 @@ import { TOTAL_BALLS } from './host-controls';
 
 export type VoiceLanguage = 'es' | 'en';
 
-export type Effect = 'drum' | 'roll' | 'pop' | 'fail' | 'line-won' | 'bingo-won';
+export const SCENE_EFFECTS = [
+  'smooch',
+  'wolf-whistle',
+  'quack',
+  'sleigh-bells',
+  'ho-ho-ho',
+  'choir',
+  'oh-la-la',
+  'woo-hoo',
+  'lever',
+  'reels-start',
+  'reels-stop',
+  'jackpot',
+  'coins',
+] as const;
+
+export type SceneEffect = (typeof SCENE_EFFECTS)[number];
+
+export type Effect = 'drum' | 'roll' | 'pop' | 'fail' | 'line-won' | 'bingo-won' | 'drum-roll' | 'fanfare' | SceneEffect;
 
 export const TRACKS = ['bossa-nova', 'mad-bossa', 'shop-theme', 'two-left-socks', 'elevator', 'electro-swing'] as const;
 
@@ -54,7 +72,10 @@ export function trackClip(track: Track): string {
   return `music/${track}`;
 }
 
-const EFFECTS: readonly Effect[] = ['drum', 'roll', 'pop', 'fail', 'line-won', 'bingo-won'];
+/** The awards gala has a track of its own, outside the game music rotation. */
+export const GALA_TRACK_CLIP = 'music/cabaret';
+
+const EFFECTS: readonly Effect[] = ['drum', 'roll', 'pop', 'fail', 'line-won', 'bingo-won', 'drum-roll', 'fanfare', ...SCENE_EFFECTS];
 const FIGURES: readonly Figure[] = ['line', 'bingo'];
 
 export function everyAnnouncement(): Announcement[] {

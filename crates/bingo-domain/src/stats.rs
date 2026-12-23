@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::claims::Figure;
+use crate::conduct::Conduct;
 use crate::game::{Game, figure_complete};
 use crate::number_set::NumberSet;
 use crate::prizes::Payout;
@@ -18,6 +19,8 @@ pub struct GameRecord {
     pub host_share: Money,
     pub line_balls: Option<u32>,
     pub bingo_balls: Option<u32>,
+    pub conduct: BTreeMap<PlayerId, Conduct>,
+    pub resting: BTreeSet<PlayerId>,
 }
 
 impl GameRecord {
@@ -37,6 +40,8 @@ impl GameRecord {
             host_share: settlement.host_share,
             line_balls: balls_to_complete(game, &settlement.payouts, Figure::Line),
             bingo_balls: balls_to_complete(game, &settlement.payouts, Figure::Bingo),
+            conduct: game.conduct(),
+            resting: game.resting().clone(),
         })
     }
 }

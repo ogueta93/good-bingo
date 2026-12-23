@@ -1,4 +1,5 @@
 import {
+  GALA_TRACK_CLIP,
   TRACKS,
   effectClip,
   steppedTrack,
@@ -19,7 +20,9 @@ import type { AudioPlayer, MixPreference, PlayingSound, SoundCatalog, Timer, Tim
 
 export type SoundState = 'unavailable' | 'off' | 'needsActivation' | 'on';
 
-export const MUSIC_VOLUME = 0.35;
+export const MUSIC_VOLUME = 0.7;
+/** The gala's music is the show itself, not a background, so it plays louder than the game music. */
+export const GALA_MUSIC_VOLUME = 1;
 export const MUSIC_FADE_MS = 800;
 export const BACKING_VOLUME = 0.3;
 export const BACKING_RISE_MS = 400;
@@ -38,6 +41,8 @@ export class DisplaySound {
   private queue: QueuedClip[] = [];
   private speaking = false;
   private musicWanted = false;
+  private galaWanted = false;
+  private galaPlaying = false;
   private pendingBall: TimerHandle | null = null;
   private ballVoice: PlayingSound | null = null;
 
@@ -76,6 +81,7 @@ export class DisplaySound {
     this.levels.set(mix);
     this.mixPreference.save(mix);
     if (channel === 'music' && this.playingTrack.current) this.player.loopVolume(this.musicVolume);
+    if (channel === 'music' && this.galaPlaying) this.player.loopVolume(this.galaVolume);
   }
 
   prepare(language: VoiceLanguage): void {
@@ -99,6 +105,7 @@ export class DisplaySound {
     this.cancelPendingBall();
     this.player.stopAll();
     this.playingTrack.set(null);
+    this.galaPlaying = false;
   }
 
   effect(effect: Effect): void {
@@ -137,6 +144,12 @@ export class DisplaySound {
     this.refreshMusic(MUSIC_FADE_MS);
   }
 
+  /** While the awards gala plays, its own track loops instead of the game music. */
+  galaMusic(wanted: boolean): void {
+    this.galaWanted = wanted;
+    this.refreshMusic(MUSIC_FADE_MS);
+  }
+
   chooseTrack(track: Track): void {
     this.chosenTrack.set(track);
     if (this.playingTrack.current) this.startTrack(track);
@@ -144,6 +157,10 @@ export class DisplaySound {
 
   stepTrack(step: 1 | -1): void {
     this.chooseTrack(steppedTrack(this.playingTrack.current ?? this.chosenTrack.current, step));
+  }
+
+  private get galaVolume(): number {
+    return GALA_MUSIC_VOLUME * this.levels.current.music;
   }
 
   private get musicVolume(): number {
@@ -231,6 +248,7 @@ export class DisplaySound {
   }
 
   private refreshMusic(fadeMs: number): void {
+    if (this.refreshGalaMusic(fadeMs)) return;
     const playing = this.playingTrack.current !== null;
     if (!this.musicWanted || !this.on) {
       if (!playing) return;
@@ -240,6 +258,31 @@ export class DisplaySound {
     }
     if (playing || this.speaking || this.queue.length > 0) return;
     this.startTrack(this.chosenTrack.current ?? this.pickTrack());
+  }
+
+  /** Returns whether the gala owns the music. */
+  private refreshGalaMusic(fadeMs: number): boolean {
+    if (!this.galaWanted) {
+      if (this.galaPlaying) {
+        this.player.stopLoop(fadeMs);
+        this.galaPlaying = false;
+      }
+      return false;
+    }
+    if (this.playingTrack.current !== null) {
+      this.player.stopLoop(0);
+      this.playingTrack.set(null);
+    }
+    const url = this.catalog.url(GALA_TRACK_CLIP);
+    if (this.on && !this.galaPlaying && url) {
+      this.player.loop(url, this.galaVolume);
+      this.galaPlaying = true;
+    }
+    if (!this.on && this.galaPlaying) {
+      this.player.stopLoop(fadeMs);
+      this.galaPlaying = false;
+    }
+    return true;
   }
 
   private startTrack(track: Track): void {

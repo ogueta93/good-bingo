@@ -8,6 +8,7 @@
   import { pendingClaimants } from '../../../domain/display';
   import { announcements, type VoiceLanguage } from '../../../domain/sounds';
   import { figuresToSummarize } from '../../../domain/payouts';
+  import { DRUM_ROLL_HIT_MS, GALA_REVEAL_MS, type GalaCue } from '../../../domain/gala';
   import type { Figure } from '../../../lib/protocol/Figure';
   import { m } from '../../../paraglide/messages';
   import SettlementPanel from '../shared/SettlementPanel.svelte';
@@ -16,6 +17,7 @@
   import { services } from '../../services';
   import FloatingAnnouncement, { type Rejection } from './FloatingAnnouncement.svelte';
   import DrawView from './DrawView.svelte';
+  import AwardsGala from './gala/AwardsGala.svelte';
   import InviteView from './InviteView.svelte';
   import WinningCards from './WinningCards.svelte';
   import { ballCallDelayMs } from './draw-sounds.svelte';
@@ -65,6 +67,19 @@
   });
 
   $effect(() => () => sound.backgroundMusic(false));
+
+  $effect(() => {
+    const gala = online && view.public.closed && view.public.gala !== null;
+    untrack(() => sound.galaMusic(gala));
+  });
+
+  $effect(() => () => sound.galaMusic(false));
+
+  function galaCue(cue: GalaCue) {
+    if (cue === 'suspense') setTimeout(() => sound.effect('drum-roll'), GALA_REVEAL_MS - DRUM_ROLL_HIT_MS);
+    else sound.effect('fanfare');
+    if (cue === 'champion') sound.effect('bingo-won');
+  }
 
   $effect(() => {
     const language: VoiceLanguage = locale.current;
@@ -179,7 +194,9 @@
 <div class="display">
   <FloatingAnnouncement {view} {rejections} {expelled} {extraPot} {aborted} {celebrating} />
 
-  {#if view.public.closed}
+  {#if view.public.closed && view.public.gala}
+    <AwardsGala gala={view.public.gala} nicknameOf={(player) => nicknameOf(view, player)} oncue={galaCue} />
+  {:else if view.public.closed}
     <p class="closed">{m.session_closed()}</p>
   {:else if game.phase === 'cardSelection'}
     <InviteView {view} />
@@ -220,6 +237,7 @@
 
   .display > :global(.draw),
   .display > :global(.invite),
+  .display > :global(.gala),
   .display > .finished {
     flex: 1 1 0;
   }

@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use crate::awards::{Award, Gala};
 use crate::card::{Card, CardLayout, CardOrigin};
 use crate::claims::{Claim, ClaimId, Figure};
 use crate::drum::{DrawnBall, Drum};
@@ -101,6 +102,7 @@ pub struct Session {
     paid: BTreeSet<PlayerId>,
     extra_pot: Money,
     closed: bool,
+    gala: Option<Gala>,
 }
 
 impl Session {
@@ -123,6 +125,7 @@ impl Session {
             paid: BTreeSet::new(),
             extra_pot: Money::ZERO,
             closed: false,
+            gala: None,
         };
         Ok(CommandOutcome::new(
             session,
@@ -292,6 +295,17 @@ impl Session {
         }))
     }
 
+    /// A release the player made themselves, which counts towards the session awards.
+    pub fn release_own(
+        &mut self,
+        player: PlayerId,
+        card: CardId,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        let outcome = self.release(player, card)?;
+        self.game.note_release(player);
+        Ok(outcome)
+    }
+
     pub fn register_physical(
         &mut self,
         player: PlayerId,
@@ -350,7 +364,15 @@ impl Session {
             return Err(SessionError::NoPlayersPaid);
         }
         let played = self.played_cards()?;
-        let pool = self.game.start(self.config, played, self.extra_pot)?;
+        let resting = self
+            .players
+            .all_present()
+            .filter(|player| player.is_resting())
+            .map(|player| player.id)
+            .collect();
+        let pool = self
+            .game
+            .start(self.config, played, self.extra_pot, resting)?;
         self.extra_pot = Money::ZERO;
         Ok(CommandOutcome::new(
             pool,
@@ -503,13 +525,26 @@ impl Session {
         ))
     }
 
-    pub fn close(&mut self) -> Result<CommandOutcome<()>, SessionError> {
+    /// Closes the session and draws its awards gala.
+    pub fn close<R: RandomSource + ?Sized>(
+        &mut self,
+        random: &mut R,
+    ) -> Result<CommandOutcome<()>, SessionError> {
         self.ensure_open()?;
         if self.game.is_in_play() {
             return Err(SessionError::InvalidSessionState);
         }
         self.closed = true;
+        self.gala = self.ledger.gala(random);
         Ok(CommandOutcome::event(SessionEvent::SessionClosed))
+    }
+
+    pub fn gala(&self) -> Option<&Gala> {
+        self.gala.as_ref()
+    }
+
+    pub fn awards(&self) -> Vec<Award> {
+        self.ledger.awards()
     }
 
     pub fn is_closed(&self) -> bool {

@@ -32,7 +32,7 @@
 
 <style>
   .scene {
-    --sprite-px: max(3px, round(down, 1.3cqi, 1px));
+    --sprite-px: max(3px, round(down, 1.3cqmin, 1px));
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -65,7 +65,7 @@
   }
 
   .sign {
-    --sprite-px: max(4px, round(down, 2.2cqi, 1px));
+    --sprite-px: max(4px, round(down, 2.2cqmin, 1px));
     position: absolute;
     bottom: 12%;
     left: 50%;
