@@ -4,10 +4,14 @@ Run from the repository root:
     python3 -m venv tools/sound/.cache/venv
     tools/sound/.cache/venv/bin/pip install -r tools/sound/requirements.txt
     tools/sound/.cache/venv/bin/python -I tools/sound/generate.py
+
+To only measure where the special phrases start in the existing clips:
+    tools/sound/.cache/venv/bin/python -I tools/sound/generate.py phrase-starts
 """
 
 import html
 import json
+import sys
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -246,6 +250,49 @@ def generate_english_voice(texts: dict[str, str]) -> None:
         write_mp3(OUT / "voice/en" / f"{key}.mp3", normalize_peak(trim_silence(audio, rate)), rate, VOICE_QUALITY)
 
 
+PAUSE_DB = -40
+PAUSE_FRAME_S = 0.01
+MIN_PAUSE_S = 0.08
+PHRASE_SEARCH_FROM = 0.4
+
+
+def pauses(audio: np.ndarray, rate: int) -> list[tuple[float, float]]:
+    """(start, length) in seconds of every quiet stretch inside the clip."""
+    frame = int(PAUSE_FRAME_S * rate)
+    count = len(audio) // frame
+    rms = np.sqrt((audio[: count * frame].reshape(count, frame) ** 2).mean(axis=1))
+    quiet = 20 * np.log10(rms + 1e-9) < PAUSE_DB
+    found, index = [], 0
+    while index < count:
+        end = index
+        while end < count and quiet[end]:
+            end += 1
+        if end > index and index > 0 and end < count and (end - index) * PAUSE_FRAME_S >= MIN_PAUSE_S:
+            found.append((index * PAUSE_FRAME_S, (end - index) * PAUSE_FRAME_S))
+        index = max(end, index + 1)
+    return found
+
+
+def phrase_start(audio: np.ndarray, rate: int) -> float:
+    # The phrase follows the digits; the pause before it is the longest one past the first 40 % of
+    # the clip. "The last pause" fails because the English voice also pauses briefly inside phrases.
+    duration = len(audio) / rate
+    late = [pause for pause in pauses(audio, rate) if pause[0] >= PHRASE_SEARCH_FROM * duration]
+    start, length = max(late, key=lambda pause: pause[1])
+    return start + length
+
+
+def write_phrase_starts() -> dict[str, dict[str, int]]:
+    starts = {}
+    for locale, phrases in SPECIAL.items():
+        starts[locale] = {}
+        for number in sorted(phrases):
+            audio, rate = sf.read(OUT / f"voice/{locale}/ball-{number}.mp3", dtype="float32")
+            starts[locale][str(number)] = round(phrase_start(mono(audio), rate) * 1000)
+    (OUT / "voice/phrase-starts.json").write_text(json.dumps(starts, indent=2) + "\n")
+    return starts
+
+
 def generate_effects() -> dict[str, float]:
     durations = {}
     for source in EFFECTS:
@@ -309,12 +356,16 @@ def review_page(texts: dict[str, dict[str, str]]) -> str:
 
 
 def main() -> None:
+    if sys.argv[1:] == ["phrase-starts"]:
+        print(json.dumps(write_phrase_starts(), indent=1))
+        return
     for name, url in MODELS.items():
         download(url, CACHE / "models" / name)
     texts = {locale: voice_texts(locale) for locale in ("es", "en")}
     generate_spanish_voice(texts["es"])
     generate_english_voice(texts["en"])
     durations = {"effects": generate_effects(), "music": generate_music()}
+    write_phrase_starts()
     (OUT / "CREDITS.md").write_text(credits())
     (CACHE / "review.html").write_text(review_page(texts))
     print(json.dumps(durations, indent=1))

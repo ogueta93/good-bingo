@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
 import type { Command } from '../../src/lib/protocol/Command';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
@@ -635,5 +635,17 @@ describe('player account', () => {
     const dialog = screen.getByRole('dialog', { name: m.leave_title() });
     expect(within(dialog).queryByRole('button', { name: m.leave_session_button() })).not.toBeInTheDocument();
     expect(within(dialog).getByText(m.leave_session_unavailable())).toBeInTheDocument();
+  });
+});
+
+describe('special number scenes on the player screen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('never shows a scene', async () => {
+    const app = await playerApp(playerView({ game: DRAWING }));
+    await update(app, playerView({ game: { ...DRAWING, drawn: [...DRAWING.drawn, 22] } }));
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(document.querySelector('.special-scene')).toBeNull();
   });
 });

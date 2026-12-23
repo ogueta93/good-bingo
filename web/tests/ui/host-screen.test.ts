@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CardRecognizer } from '../../src/application/ports';
 import type { CellReading } from '../../src/domain/card-reading';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
@@ -634,5 +634,17 @@ describe('scanning a paper card', () => {
     expect(await screen.findByText(m.scanner_failed())).toBeInTheDocument();
     await user.click(button(m.scanner_type_button()));
     expect(cell(0)).toHaveValue('');
+  });
+});
+
+describe('special number scenes on the host screen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('never shows a scene', async () => {
+    const app = await hostApp(hostView({ game: { phase: 'drawing', drawn: [42] } }));
+    await act(() => app.transport.latest.receive({ type: 'snapshot', view: hostView({ game: { phase: 'drawing', drawn: [42, 22] } }) }));
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(document.querySelector('.special-scene')).toBeNull();
   });
 });

@@ -9,6 +9,9 @@ import type { PublicView } from '../../src/lib/protocol/PublicView';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
 import { m } from '../../src/paraglide/messages';
 import { formatMoney } from '../../src/ui/i18n/format';
+import { SCENE_MS, sceneStartMs, type PhraseStarts } from '../../src/domain/special-numbers';
+import phraseStarts from '../../src/assets/sound/voice/phrase-starts.json';
+import { BALL_SHOWN_MS } from '../../src/lib/protocol/ballTiming';
 import { renderApp } from '../support/app';
 import { access, FakeAudioPlayer, MemoryVoicePreference } from '../support/fakes';
 import { hostView, player } from '../support/host-view';
@@ -354,7 +357,6 @@ describe('display win celebration', () => {
 });
 
 describe('display sound', () => {
-  const BALL_SHOWN_MS = 2150;
   const voiceButton = () => screen.queryByRole('button', { name: m.voice_label() });
   const musicButton = () => screen.queryByRole('button', { name: m.music_button() });
   const soundOn = () => new MemoryVoicePreference(true);
@@ -467,5 +469,49 @@ describe('display sound', () => {
     await displayApp(displayView(), new FakeAudioPlayer(false));
     expect(voiceButton()).not.toBeInTheDocument();
     expect(musicButton()).not.toBeInTheDocument();
+  });
+});
+
+describe('special number scenes', () => {
+  const scene = () => document.querySelector<HTMLElement>('.special-scene');
+  const startOf = (ball: 22 | 90) => sceneStartMs(ball, 'es', BALL_SHOWN_MS, phraseStarts as PhraseStarts);
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['on', true],
+    ['off', false],
+  ])('shows the scene when the voice reaches the phrase, with sound %s', async (_, sound) => {
+    const app = await displayApp(drawing([ANA, LUIS]), new FakeAudioPlayer(), new MemoryVoicePreference(sound));
+    await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 22] }));
+    await act(() => vi.advanceTimersByTime(startOf(22) - 1));
+    expect(scene()).toBeNull();
+    await act(() => vi.advanceTimersByTime(1));
+    expect(scene()).toHaveAttribute('data-ball', '22');
+    await act(() => vi.advanceTimersByTime(SCENE_MS));
+    expect(scene()).toBeNull();
+  });
+
+  it('shows nothing for an ordinary ball', async () => {
+    const app = await displayApp(drawing([ANA, LUIS]));
+    await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 7] }));
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(scene()).toBeNull();
+  });
+
+  it('shows nothing on connecting after a special ball', async () => {
+    await displayApp(drawing([ANA, LUIS], { drawn: [2, 23, 45, 22] }));
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(scene()).toBeNull();
+  });
+
+  it('ends the scene when the next ball is drawn', async () => {
+    const app = await displayApp(drawing([ANA, LUIS]));
+    await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 90] }));
+    await act(() => vi.advanceTimersByTime(startOf(90)));
+    expect(scene()).toHaveAttribute('data-ball', '90');
+    await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 90, 7] }));
+    expect(scene()).toBeNull();
   });
 });

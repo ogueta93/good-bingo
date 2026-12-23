@@ -1,0 +1,33 @@
+import type { SpritePalette } from '../../../components/PixelSprite.svelte';
+
+/** Shared colours of the special number scenes, keyed by the characters used in their sprites. */
+export const SCENE_PALETTE: SpritePalette = {
+  o: 'var(--ink-900)',
+  k: 'var(--ink-800)',
+  w: 'var(--ink-000)',
+  c: 'var(--neon-cyan)',
+  y: 'var(--gold-300)',
+  g: 'var(--gold-500)',
+  h: '#c77d00',
+  b: '#ff8a1f',
+  B: '#c24e00',
+  m: '#d9b27a',
+  M: '#9c6f35',
+  n: '#6b4a1f',
+  s: 'var(--sand-200)',
+  G: 'var(--neon-green)',
+  D: 'var(--neon-green-face)',
+  E: 'var(--neon-green-deep)',
+  r: 'var(--neon-red)',
+  R: 'var(--neon-red-face)',
+  p: 'var(--neon-pink)',
+  P: 'var(--neon-pink-face)',
+  v: 'var(--neon-violet)',
+  V: 'var(--neon-violet-face)',
+  t: 'var(--ink-400)',
+  x: 'var(--ink-600)',
+  f: '#f2b48a',
+  F: '#c98560',
+  l: '#8a5a2b',
+  L: '#5a3816',
+};
