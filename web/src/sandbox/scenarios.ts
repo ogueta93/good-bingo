@@ -4,6 +4,7 @@ import type { HostChange } from '../lib/protocol/HostChange';
 import type { ViewRole } from '../lib/protocol/ViewRole';
 import type { Figure } from '../lib/protocol/Figure';
 import { claimsFor, numbersOf, players, rowOf, withExtraBalls } from './builders';
+import { SPECIAL_SCENES } from '../domain/special-numbers';
 import { BASE_WORLD, type SandboxPlayer, type World } from './world';
 import type { SandboxScanner, ScannerStart, ScriptedReader } from './scanner';
 
@@ -456,7 +457,7 @@ function gameStartsPlayer(paid: boolean): () => Scenario {
 
 const FIRST_DRAW_MS = 1500;
 const DRAW_EVERY_MS = 6000;
-const SPECIAL_NUMBERS = [15, 22, 25, 33, 69, 88, 90];
+const SPECIAL_NUMBERS = Object.keys(SPECIAL_SCENES).map(Number);
 
 /** Draws `balls` one by one, the way the host or auto-draw would, starting with a few balls already out. */
 function ballByBall(balls: readonly number[]): Scenario {
@@ -468,6 +469,27 @@ function ballByBall(balls: readonly number[]): Scenario {
       afterMs: count === 0 ? 0 : FIRST_DRAW_MS + (count - 1) * DRAW_EVERY_MS,
       world: { ...world, drawn: [...start, ...balls.slice(0, count)] },
     })),
+  };
+}
+
+const SPECIAL_REPEATS = 10;
+const SPECIAL_EVERY_MS = 10000;
+const SPECIAL_TAKEN_BACK_MS = 8500;
+
+/** Draws one special ball again and again, taking it back in between, to watch its scene repeatedly. */
+function specialNumber(ball: number): Scenario {
+  const start = withExtraBalls([], 5).filter((number) => number !== ball);
+  const world: World = { ...BASE_WORLD, players: players(6), drawn: start };
+  const repeats = Array.from({ length: SPECIAL_REPEATS }, (_, index) => FIRST_DRAW_MS + index * SPECIAL_EVERY_MS);
+  return {
+    role: 'display',
+    steps: [
+      { afterMs: 0, world },
+      ...repeats.flatMap((at) => [
+        { afterMs: at, world: { ...world, drawn: [...start, ball] } },
+        { afterMs: at + SPECIAL_TAKEN_BACK_MS, world },
+      ]),
+    ],
   };
 }
 
@@ -564,6 +586,7 @@ export const SCENARIO_GROUPS: Readonly<Record<string, Readonly<Record<string, ()
     'standings-shuffle': standingsShuffle,
     'full-game': fullGame,
   },
+  'Special numbers': Object.fromEntries(SPECIAL_NUMBERS.map((ball) => [`special-${ball}`, () => specialNumber(ball)])),
   'Line claims': {
     'five-line-claims': () => lineClaims(each(5)),
     'five-line-claims-one-by-second': () => lineClaimsOneBySecond(each(5)),

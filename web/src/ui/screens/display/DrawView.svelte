@@ -12,6 +12,8 @@
   import { services } from '../../services';
   import BallRack from './BallRack.svelte';
   import { drawSounds } from './draw-sounds.svelte';
+  import SpecialNumberScene from './SpecialNumberScene.svelte';
+  import { specialScene } from './special-scene.svelte';
   import LiveStandings from '../shared/LiveStandings.svelte';
   import PrizeCounters from '../shared/PrizeCounters.svelte';
 
@@ -27,12 +29,14 @@
   const autoDraw = $derived(view.public.autoDraw);
   const revealed = revealedBalls(() => game.drawn);
   drawSounds(() => game.drawn.length, services().displaySound);
+  const scene = specialScene(() => game.drawn, () => locale.current);
   const recent = $derived(game.drawn.slice(0, -1).slice(-RACK_SLOTS).reverse());
 </script>
 
 <div class="draw">
   <div class="board">
     <NumberBoard drawn={revealed.current} />
+    <SpecialNumberScene playing={scene.current} />
   </div>
   <div class="stage">
     <BallRack balls={recent} slots={RACK_SLOTS} />
@@ -64,6 +68,7 @@
   }
 
   .board {
+    position: relative;
     grid-area: board;
     min-width: 0;
   }
