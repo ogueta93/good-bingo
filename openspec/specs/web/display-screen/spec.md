@@ -244,7 +244,7 @@ The congratulations for the winners of a figure are not part of that list: nothi
 
 A message about several players SHALL name all of them in a single sentence that grows with each name, and the announcement SHALL fit the screen.
 
-A claim, rejection or pause announcement SHALL appear in the centre and, after a couple of seconds, glide smoothly up to the height of the top bar while shrinking, never rising so high that a message of several lines is cut at the top of the screen, and the dimming behind it SHALL clear, so the board stays visible while the message remains. With reduced motion it SHALL appear there directly. The congratulations SHALL stay in the centre until they go away: six seconds for the line and eight seconds for the bingo. They SHALL then fade out smoothly instead of vanishing at once.
+A claim, rejection or pause announcement SHALL appear in the centre and, after a couple of seconds, glide smoothly up to the height of the top bar while shrinking, never rising so high that a message of several lines is cut at the top of the screen, and the dimming behind it SHALL clear, so the board stays visible while the message remains. With reduced motion it SHALL appear there directly. The congratulations SHALL stay in the centre until they go away: four and a half seconds for the line and eight seconds for the bingo, as long as their winning sounds. They SHALL then fade out smoothly instead of vanishing at once.
 
 Winning is the high point of the game, so the congratulations SHALL be a spectacle in the app's neon pixel style: a flash, slowly turning light rays, a rain of spinning pixel coins, a burst of stars, a giant "LINE!" or "BINGO!" that flickers on inside a frame of chasing bulbs, and then the winners, their prize and their winning cards appearing one after another. The congratulations SHALL use the whole screen with a see-through frame over a dark backdrop, so the effects stay visible behind the winners and the cards, and the "LINE!" or "BINGO!" sign SHALL be translucent too so the effects show through it while the draw behind is dimmed. With reduced motion it SHALL be shown still, without the rays, the coins and the stars.
 
@@ -256,11 +256,11 @@ When a figure is won, only the congratulations SHALL be shown, without mentionin
 
 #### Scenario: Line won with manual drawing
 - **WHEN** the host awards the line to Ana and keeps drawing by hand
-- **THEN** the display celebrates Ana's line with the light rays, the coin rain and the giant "LINE!", her prize and her card, for six seconds even if the next ball is drawn meanwhile
+- **THEN** the display celebrates Ana's line with the light rays, the coin rain and the giant "LINE!", her prize and her card, for four and a half seconds even if the next ball is drawn meanwhile
 
 #### Scenario: Bingo claimed during the line congratulations
-- **WHEN** Leo claims bingo three seconds into the congratulations for Ana's line
-- **THEN** "Leo claims bingo!" appears at the top bar while Ana's congratulations go on until their six seconds are over
+- **WHEN** Leo claims bingo two seconds into the congratulations for Ana's line
+- **THEN** "Leo claims bingo!" appears at the top bar while Ana's congratulations go on until their four and a half seconds are over
 
 #### Scenario: Bingo won during the line congratulations
 - **WHEN** the host awards Leo the bingo while Ana's line is still being celebrated
