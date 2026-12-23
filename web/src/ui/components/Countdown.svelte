@@ -11,7 +11,9 @@
 
   let { intervalSeconds, nextDrawAt, drawnCount }: Props = $props();
 
-  const initialRemaining = untrack(() => Math.max(nextDrawAt - Date.now(), 0));
+  const initialRemaining = untrack(() =>
+    Math.min(Math.max(nextDrawAt - Date.now(), 0), BALL_SHOWN_MS + intervalSeconds * 1000),
+  );
   let deadline = $state(Date.now() + initialRemaining);
   let now = $state(Date.now());
   let firstDeadline = true;
@@ -41,7 +43,8 @@
     return () => clearInterval(ticker);
   });
 
-  const seconds = $derived(Math.min(intervalSeconds, Math.max(0, Math.ceil((deadline - now) / 1000))));
+  const started = $derived(now >= deadline - intervalSeconds * 1000);
+  const seconds = $derived(started ? Math.max(0, Math.ceil((deadline - now) / 1000)) : 0);
 </script>
 
 <span class="countdown" role="timer" aria-label={m.countdown_label({ seconds })}>{seconds}</span>

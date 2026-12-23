@@ -7,14 +7,15 @@
   import PixelIcon from '../../../components/PixelIcon.svelte';
   import { formatMoney } from '../../../i18n/format';
   import { locale } from '../../../i18n/locale.svelte';
+  import { storedText } from '../../../stored-choice.svelte';
   import { player } from '../player-context';
 
   const context = player();
   const announcement = $derived(lastAnnouncement(context.view));
   const announcementKey = $derived(
-    announcement && `${context.view.public.game.number}:${announcement.figure}:${announcement.winners.map((claim) => claim.id).join(',')}`,
+    announcement && `${context.view.public.gameCode}:${context.view.public.game.number}:${announcement.figure}:${announcement.winners.map((claim) => claim.id).join(',')}`,
   );
-  let dismissedKey = $state<string | null>(null);
+  const dismissed = storedText('good-bingo.dismissed-announcement');
 
   function text({ figure, won, winners, prizeCents }: FigureAnnouncement): string {
     if (won) {
@@ -29,11 +30,11 @@
 </script>
 
 <div class="live" aria-live="polite">
-  {#if announcement && announcementKey !== dismissedKey}
+  {#if announcement && announcementKey !== dismissed.current}
     <NeonFrame tone={announcement.won ? 'green' : 'gold'} fill="face" class="figure-banner">
       <PixelIcon name="winner" tone={announcement.won ? 'gold' : 'pink'} />
       <p>{text(announcement)}</p>
-      <Button variant="secondary" size="small" icon="cross" iconOnly onclick={() => (dismissedKey = announcementKey)}>
+      <Button variant="secondary" size="small" icon="cross" iconOnly onclick={() => (dismissed.current = announcementKey ?? '')}>
         {m.close_button()}
       </Button>
     </NeonFrame>

@@ -1,6 +1,8 @@
 import { act, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CardRecognizer } from '../../src/application/ports';
+import type { CellReading } from '../../src/domain/card-reading';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
 import type { Command } from '../../src/lib/protocol/Command';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
@@ -13,8 +15,15 @@ import { CARMEN, DIEGO, PAPER_ROWS, held, hostView, layoutOf } from '../support/
 
 const HOST = access({ gameCode: 'ABC123', role: 'host', token: 'host-token', player: null });
 
-async function hostApp(view: SessionView, tab?: string) {
-  const app = renderApp({ name: 'role', role: 'host', gameCode: 'ABC123', ...(tab ? { tab } : {}) }, [HOST]);
+async function hostApp(view: SessionView, tab?: string, recognizer?: CardRecognizer) {
+  const app = renderApp(
+    { name: 'role', role: 'host', gameCode: 'ABC123', ...(tab ? { tab } : {}) },
+    [HOST],
+    undefined,
+    undefined,
+    undefined,
+    recognizer ? { recognizer } : {},
+  );
   await act(() => {
     app.transport.latest.open();
     app.transport.latest.receive({ type: 'snapshot', view });
@@ -468,5 +477,162 @@ describe('claimed line prize', () => {
     const closedByBingo = hostView({ game: { phase: 'drawing', lineOpen: false, bingoOpen: false } });
     render(PrizeCounters, { view: closedByBingo });
     expect(screen.queryByText(m.hud_line_claimed())).not.toBeInTheDocument();
+  });
+});
+
+describe('aborting the game', () => {
+  it('is offered only while the game is in play', async () => {
+    await hostApp(hostView());
+    expect(screen.queryByRole('button', { name: m.abort_game_button() })).not.toBeInTheDocument();
+  });
+
+  it('asks for confirmation before aborting', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView({ game: { phase: 'paused', drawn: [42] } }));
+
+    await user.click(button(m.abort_game_button()));
+    const dialog = screen.getByRole('dialog', { name: m.abort_game_confirm_title({ number: 1 }) });
+    expect(sentCommands(app)).toEqual([]);
+
+    await user.click(within(dialog).getByRole('button', { name: m.abort_game_button() }));
+    expect(lastCommand(app).command).toEqual({ type: 'abortGame' });
+  });
+
+  it('sends nothing when the host changes their mind', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView({ game: { phase: 'drawing', drawn: [42] } }));
+
+    await user.click(button(m.abort_game_button()));
+    const dialog = screen.getByRole('dialog', { name: m.abort_game_confirm_title({ number: 1 }) });
+    await user.click(within(dialog).getByRole('button', { name: m.cancel_button() }));
+
+    expect(sentCommands(app)).toEqual([]);
+  });
+});
+
+describe('unclaimed complete cards', () => {
+  const PAID = [{ ...DIEGO, paid: true }, { ...CARMEN, paid: true }];
+  const FIRST_PAPER_ROW = [3, 25, 41, 60, 88];
+
+  it('raise the banner although nobody claimed', async () => {
+    await hostApp(hostView({ game: { phase: 'drawing', drawn: FIRST_PAPER_ROW }, public: { players: PAID } }), 'players');
+
+    const banner = screen.getByRole('region', { name: m.claims_banner_label() });
+    expect(
+      within(banner).getByText(m.claim_candidate({ nickname: 'Carmen', figure: m.figure_line(), card: 61 })),
+    ).toBeInTheDocument();
+    expect(within(banner).getByRole('button', { name: m.review_claims_button() })).toBeInTheDocument();
+  });
+
+  it('let the host claim on the player behalf from the review', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView({ game: { phase: 'drawing', drawn: FIRST_PAPER_ROW }, public: { players: PAID } }));
+
+    await user.click(button(m.review_claims_button()));
+    const dialog = screen.getByRole('dialog', { name: m.arbitration_title() });
+    expect(within(dialog).getByText(m.unclaimed_title({ figure: m.figure_line() }))).toBeInTheDocument();
+    expect(within(dialog).getByText(m.candidate_choice({ nickname: 'Carmen', card: 61 }))).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: m.claim_for_them_button() }));
+    expect(lastCommand(app).command).toEqual({ type: 'claim', card: 61, figure: 'line' });
+  });
+
+  it('stay hidden while nobody has paid', async () => {
+    await hostApp(hostView({ game: { phase: 'drawing', drawn: FIRST_PAPER_ROW } }));
+
+    expect(screen.queryByRole('region', { name: m.claims_banner_label() })).not.toBeInTheDocument();
+  });
+});
+
+describe('scanning a paper card', () => {
+  const PICTURE = { width: 900, height: 300, close: () => {} } as ImageBitmap;
+  const LOW_CONFIDENCE = 12;
+
+  function readingsOf(card: (number | null)[][]): CellReading[][] {
+    return card.map((row) =>
+      row.map((number): CellReading => {
+        if (number === null) {
+          return { kind: 'blank' };
+        }
+        return { kind: 'number', value: number, confidence: number === LOW_CONFIDENCE ? 30 : 95 };
+      }),
+    );
+  }
+
+  function withoutFortySeven(): (number | null)[][] {
+    return layoutOf(PAPER_ROWS).map((row) => row.map((number) => (number === 47 ? null : number)));
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function openScanner(recognizer: CardRecognizer) {
+    const user = userEvent.setup();
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => PICTURE));
+    const app = await hostApp(hostView({ host: { heldCards: [held(1, 11, PAPER_ROWS, false)] } }), 'players', recognizer);
+    await user.click(screen.getByRole('button', { name: /Carmen/ }));
+    await user.click(button(m.register_paper_card_button()));
+    await user.click(button(m.scan_card_button()));
+    return { app, user };
+  }
+
+  async function scanPhoto(user: ReturnType<typeof userEvent.setup>) {
+    const scanner = screen.getByRole('dialog', { name: m.scanner_title({ nickname: 'Carmen' }) });
+    const input = scanner.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, new File(['card'], 'card.jpg', { type: 'image/jpeg' }));
+    await user.click(await within(scanner).findByRole('button', { name: m.scanner_read_button() }));
+  }
+
+  const cell = (position: number) =>
+    screen.getByLabelText(m.paper_card_cell({ row: Math.floor(position / 5) + 1, entry: (position % 5) + 1 }));
+
+  it('offers choosing a photo when there is no camera', async () => {
+    await openScanner({ read: () => Promise.reject(new Error('unused')) });
+
+    const scanner = screen.getByRole('dialog', { name: m.scanner_title({ nickname: 'Carmen' }) });
+    expect(within(scanner).getByText(m.scanner_camera_unavailable())).toBeInTheDocument();
+    expect(within(scanner).getByRole('button', { name: m.scanner_photo_button() })).toBeInTheDocument();
+    expect(within(scanner).queryByRole('button', { name: m.scanner_capture_button() })).not.toBeInTheDocument();
+  });
+
+  it('fills the form with the numbers read and highlights those to check', async () => {
+    const { app, user } = await openScanner({ read: async () => readingsOf(withoutFortySeven()) });
+
+    await scanPhoto(user);
+
+    expect(await screen.findByText(m.paper_scan_to_check({ count: 2 }))).toBeInTheDocument();
+    expect(PAPER_ROWS.flat().map((_, position) => (cell(position) as HTMLInputElement).value)).toEqual(
+      ['3', '25', '41', '60', '88', '7', '12', '33', '54', '72', '19', '28', '66', '90', ''],
+    );
+    expect(cell(6)).toHaveClass('check');
+    expect(cell(14)).toHaveClass('check');
+    expect(cell(0)).not.toHaveClass('check');
+    expect(sentCommands(app).filter(({ command }) => command.type === 'registerPhysicalCard')).toEqual([]);
+  });
+
+  it('stops highlighting a number once the host edits it and registers only on demand', async () => {
+    const { app, user } = await openScanner({ read: async () => readingsOf(withoutFortySeven()) });
+    await scanPhoto(user);
+
+    await user.type(cell(14), '47');
+    expect(cell(14)).not.toHaveClass('check');
+    await user.clear(cell(6));
+    await user.type(cell(6), '12');
+    expect(cell(6)).not.toHaveClass('check');
+    expect(sentCommands(app).filter(({ command }) => command.type === 'registerPhysicalCard')).toEqual([]);
+
+    await user.click(button(m.register_card_button()));
+    expect(lastCommand(app).command).toEqual({ type: 'registerPhysicalCard', player: 2, layout: layoutOf(PAPER_ROWS) });
+  });
+
+  it('lets the host type the card when reading fails', async () => {
+    const { user } = await openScanner({ read: () => Promise.reject(new Error('unreadable')) });
+
+    await scanPhoto(user);
+
+    expect(await screen.findByText(m.scanner_failed())).toBeInTheDocument();
+    await user.click(button(m.scanner_type_button()));
+    expect(cell(0)).toHaveValue('');
   });
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { m } from '../../../paraglide/messages';
   import type { Figure } from '../../../lib/protocol/Figure';
-  import { figuresAwaitingResolution, pendingClaims } from '../../../domain/host-selectors';
+  import { figuresAwaitingResolution, hasClaimsToReview } from '../../../domain/host-selectors';
   import Button from '../../components/Button.svelte';
   import Dialog from '../../components/Dialog.svelte';
   import ErrorMessage from '../../components/ErrorMessage.svelte';
@@ -18,7 +18,7 @@
   let { open = $bindable() }: Props = $props();
 
   const context = host();
-  const waiting = $derived(pendingClaims(context.view).length > 0);
+  const waiting = $derived(hasClaimsToReview(context.view));
   const figures = $derived(figuresAwaitingResolution(context.view));
   const selection = new ClaimSelection();
   const submission = new Submission();
@@ -33,7 +33,7 @@
   }
 </script>
 
-<Dialog bind:open title={m.arbitration_title()} sheet>
+<Dialog bind:open title={m.arbitration_title()} sheet wide>
   {#if open}
     <Arbitration {selection} />
   {/if}
@@ -65,5 +65,13 @@
 
   .buttons > :global(.button:not(:first-child)) {
     flex: 1 1 auto;
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .buttons {
+      flex: none;
+      flex-direction: column-reverse;
+      gap: var(--space-2);
+    }
   }
 </style>

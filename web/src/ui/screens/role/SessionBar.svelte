@@ -73,18 +73,80 @@
     font-size: var(--text-s);
   }
 
-  .tools :global(select) {
+  .tools :global(select:not(dialog *)) {
     padding-inline: var(--space-2);
   }
 
-  .tools :global(.button) {
+  .tools :global(.button:not(dialog *)) {
     padding-inline: var(--space-2);
     font-size: var(--text-s);
   }
 
+  @media (max-width: 30rem), (orientation: landscape) and (max-height: 32rem) {
+    .tools :global(.button:has(.button-icon):not(dialog *)) {
+      padding-inline: var(--space-2);
+    }
+
+    .tools :global(.button:has(.button-icon):not(dialog *) .label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .bar {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      flex-wrap: nowrap;
+      height: var(--session-bar-height);
+      padding-block: 0 calc(2 * var(--px));
+    }
+
+    .code {
+      font-size: var(--text-m);
+    }
+
+    .prefix {
+      display: none;
+    }
+
+    .tools :global(.button:not(dialog *)) {
+      height: 2rem;
+      min-height: 0;
+      min-width: 2.25rem;
+      margin-block: 0;
+      padding-block: 0;
+    }
+
+    .tools :global(select:not(dialog *)) {
+      height: 2rem;
+      min-height: 0;
+      padding-block: 0;
+    }
+  }
+
   @media (max-width: 30rem) {
     .bar {
-      padding-inline: var(--space-3);
+      gap: var(--space-1) var(--space-2);
+      padding-inline: var(--space-2);
+    }
+
+    .tools {
+      gap: var(--space-1);
+    }
+
+    .tools :global(.button:not(dialog *)) {
+      min-width: 2.5rem;
+      margin-inline: 0;
+    }
+
+    .tools :global(select:not(dialog *)) {
+      padding-inline: var(--space-1);
     }
 
     .code {

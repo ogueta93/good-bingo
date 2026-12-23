@@ -63,9 +63,17 @@ describe('allowed host actions', () => {
     expect(allowed({ game: { phase: 'drawing', drawn: [5] } })).not.toContain('pause');
   });
 
-  it('does not offer drawing while a claim waits', () => {
+  it('does not offer drawing or pausing while a claim waits', () => {
     const actions = allowed({ game: { phase: 'drawing', drawn: [5], claims: [PENDING] }, public: AUTO_DRAW });
     expect(actions).not.toContain('drawBall');
+    expect(actions).not.toContain('pause');
+    expect(actions).toContain('resolve');
+    expect(actions).toContain('autoDraw');
+  });
+
+  it('does not offer resuming while a claim waits', () => {
+    const actions = allowed({ game: { phase: 'paused', drawn: [5], claims: [PENDING] }, public: AUTO_DRAW });
+    expect(actions).not.toContain('resume');
     expect(actions).toContain('resolve');
   });
 
@@ -83,6 +91,14 @@ describe('allowed host actions', () => {
     );
     expect(actions).not.toContain('setResting');
     expect(actions).not.toContain('registerPaperCard');
+  });
+
+  it.each(['drawing', 'paused'] as const)('offers aborting the game while %s', (phase) => {
+    expect(allowed({ game: { phase, drawn: [5] } })).toContain('abortGame');
+  });
+
+  it.each(['cardSelection', 'finished'] as const)('does not offer aborting the game during %s', (phase) => {
+    expect(allowed({ game: { phase } })).not.toContain('abortGame');
   });
 
   it('does not offer drawing with an empty drum', () => {

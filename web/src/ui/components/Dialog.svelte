@@ -7,11 +7,13 @@
     title: string;
     sheet?: boolean;
     wide?: boolean;
+    /** Fills the whole screen and lets the content grow into it, beside the actions on short landscape screens. */
+    fullscreen?: boolean;
     children: Snippet;
     actions: Snippet;
   }
 
-  let { open = $bindable(), title, sheet = false, wide = false, children, actions }: Props = $props();
+  let { open = $bindable(), title, sheet = false, wide = false, fullscreen = false, children, actions }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
   const titleId = $props.id();
@@ -28,7 +30,7 @@
   });
 </script>
 
-<dialog class={{ sheet, wide }} bind:this={dialog} aria-labelledby={titleId} onclose={() => (open = false)}>
+<dialog class={{ sheet, wide, fullscreen }} bind:this={dialog} aria-labelledby={titleId} onclose={() => (open = false)}>
   <Panel {title} {titleId}>
     <div class="body">{@render children()}</div>
     <div class="actions">{@render actions()}</div>
@@ -48,6 +50,105 @@
 
   dialog.wide {
     width: min(44rem, calc(100% - 2 * var(--space-4)));
+  }
+
+  dialog.fullscreen {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow: hidden;
+  }
+
+  dialog.fullscreen > :global(.panel) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100% - 4 * var(--px));
+  }
+
+  dialog.fullscreen > :global(.panel) > :global(.content) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .fullscreen .body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    dialog:not(.fullscreen) {
+      width: min(40rem, calc(100% - 2 * var(--space-3)));
+      max-height: calc(100dvh - 2 * var(--space-2));
+      overflow: hidden;
+    }
+
+    dialog.wide:not(.fullscreen) {
+      width: min(60rem, 96vw);
+    }
+
+    dialog:not(.fullscreen) > :global(.panel) {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 2 * var(--space-2) - 4 * var(--px));
+    }
+
+    dialog > :global(.panel) > :global(.band) {
+      padding-block: var(--space-1);
+    }
+
+    dialog:not(.fullscreen) > :global(.panel) > :global(.content) {
+      display: flex;
+      flex-direction: row;
+      min-height: 0;
+      padding: var(--space-3);
+    }
+
+    dialog:not(.fullscreen) .body {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      display: grid;
+      align-content: start;
+      gap: var(--space-3);
+    }
+
+    dialog:not(.fullscreen) .actions {
+      position: static;
+      flex-direction: column-reverse;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      align-items: stretch;
+      width: 12rem;
+      margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-3);
+      padding: var(--space-3);
+      overflow-y: auto;
+      border-top: 0;
+      border-left: var(--px) solid var(--tone-deep);
+      box-shadow: none;
+    }
+
+    dialog.fullscreen > :global(.panel) > :global(.content) {
+      flex-direction: row;
+    }
+
+    .fullscreen .actions {
+      position: static;
+      flex-direction: column-reverse;
+      justify-content: center;
+      align-items: stretch;
+      width: 13rem;
+      margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+      border-top: 0;
+      border-left: var(--px) solid var(--tone-deep);
+      box-shadow: none;
+    }
   }
 
   dialog::backdrop {

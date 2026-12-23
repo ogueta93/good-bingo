@@ -174,6 +174,7 @@
   "series_added": "{cards} new cards added.",
   "auto_draw_title": "Automatic ball",
   "auto_draw_waiting": "Paused: it continues when you resume.",
+  "auto_draw_waiting_claims": "Waiting: review the claims to continue.",
   "field_auto_draw_interval": "Every (s)",
   "invalid_interval_hint": "It must be between {min} and {max} seconds.",
   "auto_draw_start_button": "Switch on",
@@ -329,7 +330,6 @@
   "host_access_qr_label": "QR code to use another device as Game Master controller",
   "show_host_code_button": "Show Game Master code",
   "regenerate_host_code_title": "Change the Game Master code",
-  "regenerate_host_code_hint": "Do it if the code was shared with someone it shouldn't have been.",
   "regenerate_host_code_button": "Change code",
   "regenerate_host_code_confirm_text": "The current code stops working and every other Game Master controller is disconnected. This device keeps its access.",
   "claim_recorded": "Claim recorded. Review it in Game.",
@@ -783,5 +783,52 @@
   "display_extra_pot": "Extra pot for this game: {amount}",
   "settlement_carry_over": "To next game's extra pot",
   "extra_pot_removed_notice": "The Game Master removed the extra pot for this game.",
-  "display_extra_pot_removed": "No extra pot for this game"
+  "display_extra_pot_removed": "No extra pot for this game",
+  "scan_card_button": "Scan card",
+  "scanner_title": "Scan {nickname}'s card",
+  "scanner_frame_hint": "Fit one card inside the frame. It does not need to be exact.",
+  "scanner_capture_button": "Take picture",
+  "scanner_photo_button": "Choose a photo",
+  "scanner_camera_unavailable": "The live camera is not available here. Choose a photo instead.",
+  "scanner_adjust_hint": "Check that the grid sits on the card's numbers; if not, drag its corners.",
+  "scanner_read_button": "Read numbers",
+  "scanner_retake_button": "Another picture",
+  "scanner_preparing": "Preparing the reader…",
+  "scanner_reading": "Reading the numbers…",
+  "scanner_failed": "The card could not be read.",
+  "scanner_retry_button": "Try again",
+  "scanner_type_button": "Type it instead",
+  "scanner_picture_label": "Picture of the card",
+  "scanner_corner_label": "Corner {corner}",
+  "paper_scan_to_check": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} number to check",
+        "countPlural=other": "{count} numbers to check"
+      }
+    }
+  ],
+  "scanner_rotate_hint": "Turn the phone sideways to see the card bigger.",
+  "abort_game_button": "Abort game",
+  "abort_game_confirm_title": "Abort game {number}?",
+  "abort_game_confirm_text": "The game goes back to choosing cards with the same number. Players keep their cards and payments, and any prize won in it is cancelled.",
+  "game_aborted_notice": "Game {number} was cancelled. It starts again from choosing cards; you keep your cards and your payment.",
+  "display_aborted_label": "Game cancelled",
+  "display_aborted": "Game {number} cancelled: back to choosing cards",
+  "claim_candidate": "{nickname} has {figure} unclaimed (card {card})",
+  "unclaimed_title": "Not claimed: {figure}",
+  "candidate_choice": "{nickname} · card {card}",
+  "claim_for_them_button": "Claim on their behalf",
+  "fullscreen_enter_button": "Fullscreen",
+  "fullscreen_leave_button": "Leave fullscreen",
+  "display_too_small_title": "Screen too small for TV mode",
+  "display_too_small_text": "TV mode needs a landscape screen of at least {width} × {height}. Turn the device, enlarge the window or go fullscreen.",
+  "display_leave_button": "Leave TV mode"
 }

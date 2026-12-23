@@ -42,6 +42,7 @@ impl AutoDraw {
         &mut self,
         phase: GamePhase,
         drum_empty: bool,
+        claims_pending: bool,
         ball_drawn: bool,
         now: Timestamp,
     ) {
@@ -53,6 +54,7 @@ impl AutoDraw {
             (Some(_), GamePhase::CardSelection | GamePhase::Finished) => *self = Self::default(),
             (Some(_), _) if drum_empty => *self = Self::default(),
             (Some(_), GamePhase::Paused) => self.next_draw_at = None,
+            (Some(_), GamePhase::Drawing) if claims_pending => self.next_draw_at = None,
             (Some(interval), GamePhase::Drawing) => {
                 if ball_drawn || self.next_draw_at.is_none() {
                     let start = self.last_ball_shown_at.map_or(now, |shown| shown.max(now));

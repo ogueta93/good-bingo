@@ -2,7 +2,7 @@
   import { m } from '../../../../paraglide/messages';
   import { isDrumEmpty } from '../../../../domain/host-controls';
   import { paidPlayers, pendingClaims } from '../../../../domain/host-selectors';
-  import { extraPotCents, prizePoolCents } from '../../../../domain/prize-pool';
+  import { extraPotCents, figurePrizeCents, prizePoolCents } from '../../../../domain/prize-pool';
   import { formatMoney } from '../../../i18n/format';
   import { locale } from '../../../i18n/locale.svelte';
   import LastBallRoll from '../../shared/LastBallRoll.svelte';
@@ -10,11 +10,10 @@
   import ActionButton from '../../../components/ActionButton.svelte';
   import Button from '../../../components/Button.svelte';
   import ConfirmDialog from '../../../components/ConfirmDialog.svelte';
-  import HudCounter from '../../../components/HudCounter.svelte';
   import Panel from '../../../components/Panel.svelte';
+  import StatStrip, { type Stat } from '../../../components/StatStrip.svelte';
   import { phaseName } from '../../shared/figure-names';
   import GameStage from '../../shared/GameStage.svelte';
-  import PrizeCounters from '../../shared/PrizeCounters.svelte';
   import StageViewToggle from '../../shared/StageViewToggle.svelte';
   import { host } from '../host-context';
   import AutoDrawControls from './AutoDrawControls.svelte';
@@ -27,7 +26,15 @@
   const playingCards = $derived(
     view.public.players.filter((player) => !player.resting).reduce((total, player) => total + player.cards, 0),
   );
+  const money = (cents: number) => formatMoney(cents, locale.current);
+  const stats = $derived<Stat[]>([
+    { label: m.hud_cards(), value: playingCards, icon: 'ticket', tone: 'cyan' },
+    { label: m.hud_pool(), value: money(prizePoolCents(view)), icon: 'bag', tone: 'green', badge: extraPotCents(view) > 0 ? m.extra_pot_badge({ amount: money(extraPotCents(view)) }) : null },
+    { label: m.hud_line_prize(), value: money(figurePrizeCents(view, 'line')), icon: 'line', tone: 'violet' },
+    { label: m.hud_bingo_prize(), value: money(figurePrizeCents(view, 'bingo')), icon: 'winner', tone: 'gold' },
+  ]);
   let confirmingClose = $state(false);
+  let confirmingAbort = $state(false);
   let configuring = $state(false);
   const anyPaid = $derived(paidPlayers(view).length > 0);
   let drawing = $state(false);
@@ -43,6 +50,20 @@
           <LastBallRoll drawn={game.drawn} />
         {/if}
         <StageViewToggle withStandings />
+        {#if context.can('abortGame')}
+          <span class="divider" aria-hidden="true"></span>
+          <Button
+            size="small"
+            variant="danger"
+            icon="cross"
+            iconOnly
+            class="abort"
+            title={m.abort_game_button()}
+            onclick={() => (confirmingAbort = true)}
+          >
+            {m.abort_game_button()}
+          </Button>
+        {/if}
       </div>
     {:else}
       <span class="phase">{view.public.closed ? m.session_closed() : phaseName(game.phase)}</span>
@@ -50,11 +71,7 @@
   {/snippet}
   {#if game.phase === 'cardSelection'}
     <div class="selection">
-      <div class="counters">
-        <HudCounter icon="ticket" label={m.hud_cards()} value={playingCards} />
-        <HudCounter icon="bag" tone="green" label={m.hud_pool()} value={formatMoney(prizePoolCents(view), locale.current)} badge={extraPotCents(view) > 0 ? m.extra_pot_badge({ amount: formatMoney(extraPotCents(view), locale.current) }) : null} />
-        <PrizeCounters {view} />
-      </div>
+      <StatStrip {stats} columns={stats.length} />
       {#if context.can('setPaid') && view.public.players.length > 0}
         <PaymentList />
       {/if}
@@ -79,7 +96,9 @@
               <ActionButton icon="ball" bind:busy={drawing} action={() => context.commands.drawBall()}>{m.draw_ball_button()}</ActionButton>
             {/if}
             {#if context.can('pause')}
-              <ActionButton variant="secondary" action={() => context.commands.pause()}>{m.pause_button()}</ActionButton>
+              <ActionButton variant="secondary" icon="pause" class="pause" title={m.pause_button()} action={() => context.commands.pause()}>
+                {m.pause_button()}
+              </ActionButton>
             {/if}
             {#if context.can('resume')}
               <ActionButton action={() => context.commands.resume()}>{m.resume_button()}</ActionButton>
@@ -125,6 +144,14 @@
   <SettingsForm bind:open={configuring} />
 {/if}
 
+<ConfirmDialog
+  bind:open={confirmingAbort}
+  title={m.abort_game_confirm_title({ number: game.number })}
+  text={m.abort_game_confirm_text()}
+  confirmLabel={m.abort_game_button()}
+  onconfirm={() => context.commands.abortGame()}
+/>
+
 {#if context.can('closeSession')}
   <Panel title={m.close_session_title()} tone="red">
     <p class="hint">{m.close_session_hint()}</p>
@@ -161,6 +188,10 @@
     gap: var(--space-4);
   }
 
+  .selection > :global(.stat-strip) {
+    flex: 1 1 100%;
+  }
+
   .selection > :global(.payments) {
     flex: 1 1 18rem;
   }
@@ -194,7 +225,7 @@
   }
 
   .stage {
-    --stage-height: clamp(12rem, 42dvh, 26rem);
+    --stage-height: clamp(10rem, 30dvh, 20rem);
   }
 
   .controls {
@@ -214,7 +245,7 @@
 
   @media (min-width: 48rem) {
     .play {
-      grid-template-columns: minmax(0, 1fr) 17rem;
+      grid-template-columns: minmax(0, 1fr) 18rem;
       align-items: start;
     }
 
@@ -231,10 +262,55 @@
     }
   }
 
-  .counters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .play {
+      grid-template-columns: minmax(0, 1fr) 17rem;
+      gap: var(--space-3);
+      align-items: center;
+    }
+
+    .stage {
+      --stage-height: clamp(6rem, calc(100dvh - var(--session-bar-height) - 6.25rem), 15rem);
+    }
+
+    .controls {
+      gap: var(--space-1);
+      padding-top: 0;
+      padding-left: var(--space-3);
+      border-top: 0;
+      border-left: var(--px) solid var(--neon-violet-deep);
+    }
+
+    .controls-title {
+      display: none;
+    }
+
+    .buttons {
+      flex-wrap: nowrap;
+    }
+
+    .buttons :global(.button) {
+      min-height: 2.25rem;
+      padding-block: var(--space-1);
+    }
+
+    .buttons :global(.pause .button) {
+      min-width: 2.5rem;
+      padding-inline: var(--space-2);
+    }
+
+    .buttons :global(.pause .label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .start-bar {
+      position: static;
+    }
   }
 
   .notice {
@@ -245,6 +321,19 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  .divider {
+    align-self: stretch;
+    width: var(--px);
+    margin-inline: var(--space-1);
+    background: var(--neon-violet-deep);
+  }
+
+  .stage-controls :global(.abort) {
+    min-width: 2rem;
+    min-height: 2rem;
+    padding: var(--space-1);
   }
 
   .hint {

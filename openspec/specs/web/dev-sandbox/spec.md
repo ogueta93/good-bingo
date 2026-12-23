@@ -71,3 +71,21 @@ The sandbox SHALL show a small picker in a corner that lists every scenario grou
 #### Scenario: Filtering scenarios
 - **WHEN** the developer types `bingo several` in the picker's filter
 - **THEN** the list only offers the bingo scenarios with several winning cards each, plus the scenario being shown
+
+### Requirement: Card scanner scenarios
+The sandbox SHALL include scenarios that open the host's card scanner on a made-up player with a sample picture of a paper card drawn by the project, so the corner adjustment, the reading progress, the failed reading and the proposal with numbers to check can be seen without a camera.
+
+#### Scenario: Proposal to check
+- **WHEN** the host opens the scanner scenario with numbers to check
+- **THEN** the paper card form shows the sample card's numbers with the doubtful ones highlighted
+
+#### Scenario: Corner adjustment without a camera
+- **WHEN** the host opens the scanner scenario for the corner adjustment on a computer without a camera
+- **THEN** the sample picture is shown with the four corner handles
+
+### Requirement: Scenario with many cards
+The sandbox SHALL offer a scenario where the player holds six cards during the draw, with different progress on each card, so the card views can be checked in several columns on every screen size.
+
+#### Scenario: Six cards in the sandbox
+- **WHEN** the developer opens the six cards scenario as a player
+- **THEN** the player follows the draw with six cards and can switch between the carousel, the list and the compact view

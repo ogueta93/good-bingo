@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from '../../../paraglide/messages';
-  import { pendingClaims } from '../../../domain/host-selectors';
+  import { claimCandidates, pendingClaims } from '../../../domain/host-selectors';
   import Button from '../../components/Button.svelte';
   import ClaimVerdict from '../../components/ClaimVerdict.svelte';
   import NeonFrame from '../../components/NeonFrame.svelte';
@@ -17,9 +17,10 @@
 
   const context = host();
   const claims = $derived(pendingClaims(context.view));
+  const candidates = $derived(claimCandidates(context.view));
 </script>
 
-{#if claims.length > 0}
+{#if claims.length > 0 || candidates.length > 0}
   <div class="floating" bind:clientHeight={height}>
     <NeonFrame as="section" tone="gold" fill="dark" class="banner" aria-live="assertive" aria-label={m.claims_banner_label()}>
       <ul>
@@ -35,6 +36,15 @@
             <ClaimVerdict correct={claim.correct} />
           </li>
         {/each}
+        {#each candidates as candidate (candidate.card)}
+          <li class="candidate">
+            {m.claim_candidate({
+              nickname: nicknameOf(context.view, candidate.player),
+              figure: figureName(candidate.figure),
+              card: candidate.card,
+            })}
+          </li>
+        {/each}
       </ul>
       <Button variant="claim" onclick={onreview}>{m.review_claims_button()}</Button>
     </NeonFrame>
@@ -45,9 +55,9 @@
   .floating {
     position: fixed;
     bottom: var(--floating-bottom, var(--space-4));
-    left: 50%;
+    left: calc(50% + var(--content-inset, 0px) / 2);
     z-index: 5;
-    width: min(40rem, calc(100% - 2 * var(--space-4)));
+    width: min(40rem, calc(100% - var(--content-inset, 0px) - 2 * var(--space-4)));
     translate: -50% 0;
     filter: drop-shadow(0 0 calc(6 * var(--px)) var(--ink-900));
   }
@@ -80,5 +90,12 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .candidate {
+    color: var(--text-strong);
+    font-family: var(--font-body, inherit);
+    font-weight: 400;
+    text-shadow: none;
   }
 </style>

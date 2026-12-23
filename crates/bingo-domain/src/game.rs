@@ -76,6 +76,10 @@ impl Game {
         }
     }
 
+    pub fn extra_pot(&self) -> Money {
+        self.extra_pot
+    }
+
     pub fn number(&self) -> GameNumber {
         self.number
     }

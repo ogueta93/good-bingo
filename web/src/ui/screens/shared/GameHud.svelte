@@ -120,8 +120,41 @@
 
   @media (max-width: 30rem) {
     .hud {
-      column-gap: var(--space-2);
-      padding-inline: var(--space-2);
+      column-gap: var(--space-3);
+      padding: var(--space-2);
+    }
+
+    .game {
+      display: none;
+    }
+
+    .hud dd {
+      font-size: var(--text-l);
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .hud {
+      position: fixed;
+      inset: 0 0 auto var(--rail-edge);
+      z-index: 3;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      align-items: center;
+      column-gap: var(--space-3);
+      height: var(--session-bar-height);
+      padding: 0 0 0 calc(var(--space-3) + 8rem);
+      border: 0;
+      background: none;
+      pointer-events: none;
+    }
+
+    .game {
+      display: none;
+    }
+
+    .hud dd {
+      font-size: var(--text-m);
     }
   }
 

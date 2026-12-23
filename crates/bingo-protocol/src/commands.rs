@@ -92,6 +92,7 @@ pub enum Command {
         claims: Vec<u32>,
     },
     OpenNextGame,
+    AbortGame,
     CloseSession,
     RegenerateHostCode,
     ReserveCard {

@@ -66,6 +66,10 @@ export class HostCommands {
     return this.checked(bingo.length > 0, { type: 'correctWinners', line: [...line], bingo: [...bingo] });
   }
 
+  abortGame(): Promise<void> {
+    return this.sender.send({ type: 'abortGame' });
+  }
+
   openNextGame(): Promise<void> {
     return this.sender.send({ type: 'openNextGame' });
   }

@@ -174,6 +174,7 @@
   "series_added": "Se han añadido {cards} cartones nuevos.",
   "auto_draw_title": "Bola automática",
   "auto_draw_waiting": "En pausa: seguirá al reanudar.",
+  "auto_draw_waiting_claims": "En espera: revisa los cantos para seguir.",
   "field_auto_draw_interval": "Cada (s)",
   "invalid_interval_hint": "Debe estar entre {min} y {max} segundos.",
   "auto_draw_start_button": "Activar",
@@ -329,7 +330,6 @@
   "host_access_qr_label": "Código QR para usar otro dispositivo como mando de Game Master",
   "show_host_code_button": "Mostrar código de Game Master",
   "regenerate_host_code_title": "Cambiar el código de Game Master",
-  "regenerate_host_code_hint": "Hazlo si el código se ha compartido con quien no debía.",
   "regenerate_host_code_button": "Cambiar código",
   "regenerate_host_code_confirm_text": "El código actual dejará de funcionar y los demás mandos de Game Master se desconectarán. Este dispositivo sigue con acceso.",
   "claim_recorded": "Canto anotado. Revísalo en Partida.",
@@ -783,5 +783,52 @@
   "display_extra_pot": "Bote extra para esta partida: {amount}",
   "settlement_carry_over": "Al bote extra de la siguiente partida",
   "extra_pot_removed_notice": "El Game Master ha quitado el bote extra de esta partida.",
-  "display_extra_pot_removed": "Esta partida no tiene bote extra"
+  "display_extra_pot_removed": "Esta partida no tiene bote extra",
+  "scan_card_button": "Escanear cartón",
+  "scanner_title": "Escanear cartón de {nickname}",
+  "scanner_frame_hint": "Encaja un cartón dentro del recuadro. No hace falta que sea exacto.",
+  "scanner_capture_button": "Hacer foto",
+  "scanner_photo_button": "Elegir foto",
+  "scanner_camera_unavailable": "La cámara en vivo no está disponible aquí. Elige una foto.",
+  "scanner_adjust_hint": "Comprueba que la rejilla coincide con los números del cartón; si no, arrastra sus esquinas.",
+  "scanner_read_button": "Leer números",
+  "scanner_retake_button": "Otra foto",
+  "scanner_preparing": "Preparando el lector…",
+  "scanner_reading": "Leyendo los números…",
+  "scanner_failed": "No se ha podido leer el cartón.",
+  "scanner_retry_button": "Reintentar",
+  "scanner_type_button": "Escribirlo a mano",
+  "scanner_picture_label": "Foto del cartón",
+  "scanner_corner_label": "Esquina {corner}",
+  "paper_scan_to_check": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} número por revisar",
+        "countPlural=other": "{count} números por revisar"
+      }
+    }
+  ],
+  "scanner_rotate_hint": "Gira el móvil para ver el cartón más grande.",
+  "abort_game_button": "Abortar partida",
+  "abort_game_confirm_title": "¿Abortar la partida {number}?",
+  "abort_game_confirm_text": "La partida vuelve a la elección de cartones con el mismo número. Los jugadores conservan sus cartones y pagos, y cualquier premio ganado en ella se anula.",
+  "game_aborted_notice": "La partida {number} se ha anulado. Vuelve a empezar desde la elección de cartones; conservas tus cartones y tu pago.",
+  "display_aborted_label": "Partida anulada",
+  "display_aborted": "Partida {number} anulada: volvemos a la elección de cartones",
+  "claim_candidate": "{nickname} tiene {figure} sin cantar (cartón {card})",
+  "unclaimed_title": "Sin cantar: {figure}",
+  "candidate_choice": "{nickname} · cartón {card}",
+  "claim_for_them_button": "Cantar en su nombre",
+  "fullscreen_enter_button": "Pantalla completa",
+  "fullscreen_leave_button": "Salir de pantalla completa",
+  "display_too_small_title": "Pantalla demasiado pequeña para el modo TV",
+  "display_too_small_text": "El modo TV necesita una pantalla horizontal de al menos {width} × {height}. Gira el dispositivo, agranda la ventana o pasa a pantalla completa.",
+  "display_leave_button": "Salir del modo TV"
 }

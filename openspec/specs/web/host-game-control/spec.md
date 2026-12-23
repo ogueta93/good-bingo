@@ -130,11 +130,15 @@ After a game finishes, the host SHALL be able to open the next game. While no ga
 - **THEN** the session stays open
 
 ### Requirement: Prize figures in the host's game box
-During card selection, the host's game box SHALL show the line prize and the bingo prize, for a single winner, next to the cards and pool counters, updated with every payment change.
+During card selection, the host's game box SHALL show the line prize and the bingo prize, for a single winner, next to the cards and pool counters, updated with every payment change. The four figures SHALL share one row in a stat strip like the player's, on every screen width: on narrow phones the amounts shrink to fit their column and drop their icons rather than wrap onto a second row.
 
 #### Scenario: Paying changes the prizes
 - **WHEN** the host marks a player with two cards at €1.00 as paid, with 20 % for the line
 - **THEN** the line prize goes up by €0.40 at once
+
+#### Scenario: Narrow phone
+- **WHEN** the host controller is opened on a phone 320 px wide during card selection
+- **THEN** cards, pool, line and bingo are shown side by side in one row
 
 ### Requirement: Changing the currency
 While card selection is open, the settings form SHALL let the host change the session's currency, with the same control as the create form. After saving, every device SHALL show amounts, symbols and money icons in the new currency.
@@ -204,3 +208,29 @@ The host's settings SHALL offer the rounding option and, during card selection, 
 #### Scenario: No extra pot
 - **WHEN** the extra pot is zero
 - **THEN** the pool counter shows no extra label
+
+### Requirement: Aborting the game
+While a game is drawing or paused, the host's game box SHALL offer an "Abort game" button, styled as a danger action. It SHALL ask for confirmation, explaining that the game goes back to card selection, that players keep their cards and payments and that any prize won in it is cancelled. After the abort, the host's game box SHALL show card selection for the same game number.
+
+#### Scenario: Aborting after confirming
+- **WHEN** the host taps "Abort game" during game 2 and confirms
+- **THEN** the game box shows card selection for game 2 with the paid players still marked as paid
+
+#### Scenario: Abort cancelled
+- **WHEN** the host taps "Abort game" and cancels the confirmation
+- **THEN** the game keeps drawing
+
+### Requirement: Host game box on short screens
+On short landscape screens, the host's game box SHALL show the drum or board view and the controls block side by side, sized so that the draw, pause or resume, automatic drawing and abort controls are visible without scrolling. In portrait, the view SHALL not leave large empty areas above and below the drum, and the draw ball button SHALL stay above the bottom tab bar. During card selection, the bar with the start drawing and settings buttons SHALL stop being fixed on short landscape screens, so it never covers the payments list or the prize strip.
+
+#### Scenario: Drawing on a phone held sideways
+- **WHEN** the host follows the draw on a 740×360 phone in landscape
+- **THEN** the drum and the controls sit side by side and draw ball is visible without scrolling
+
+#### Scenario: Drawing on a portrait phone
+- **WHEN** the host follows the draw on a 360×740 phone
+- **THEN** draw ball sits right below the drum and above the tab bar
+
+#### Scenario: Card selection on a phone held sideways
+- **WHEN** the host marks payments on an 844×390 phone in landscape
+- **THEN** the start drawing bar scrolls with the page and does not cover the payments list

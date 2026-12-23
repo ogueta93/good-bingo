@@ -661,6 +661,7 @@ impl SessionService {
                     .events
             }
             (Role::Host, Command::OpenNextGame) => self.session.open_next_game()?.events,
+            (Role::Host, Command::AbortGame) => self.session.abort_game()?.events,
             (Role::Host, Command::CloseSession) => self.session.close()?.events,
             (Role::Player(player), Command::ReserveCard { card }) => {
                 self.session.reserve(player, CardId::new(*card))?.events
@@ -741,6 +742,7 @@ impl SessionService {
                 matches!(
                     event,
                     SessionEvent::NextGameOpened { .. }
+                        | SessionEvent::GameAborted { .. }
                         | SessionEvent::GameCorrected { .. }
                         | SessionEvent::PlayerLeft { .. }
                 )
@@ -757,6 +759,7 @@ impl SessionService {
         self.auto_draw.refresh(
             self.session.game_phase(),
             self.session.drum().is_empty(),
+            self.session.has_pending_claims(),
             ball_drawn,
             now,
         );

@@ -141,6 +141,28 @@
     gap: var(--space-2);
   }
 
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .form:not(.series) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-3) var(--space-4);
+    }
+
+    .form:not(.series) > .pair {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+
+    .form:not(.series) > :global(:last-child) {
+      grid-column: 1 / -1;
+    }
+
+    .section {
+      padding-top: var(--space-3);
+    }
+  }
+
   .pair {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));

@@ -87,6 +87,9 @@ pub enum Event {
     NextGameOpened {
         game: u32,
     },
+    GameAborted {
+        game: u32,
+    },
     SessionClosed,
     AutoDrawChanged {
         auto_draw: AutoDrawView,

@@ -3,7 +3,10 @@ import { isBingoComplete, isFigureComplete, isLineComplete } from '../../src/dom
 import {
   amountOwedCents,
   cardsInGame,
+  claimCandidates,
   connectedFirst,
+  figuresAwaitingResolution,
+  hasClaimsToReview,
   heldCardsOf,
   paidPlayers,
   pendingClaims,
@@ -77,5 +80,56 @@ describe('host selectors', () => {
   it('lists connected players first, keeping their order', () => {
     const players = [CARMEN, DIEGO, player(3, 'Eva', { connected: false }), player(4, 'Leo')];
     expect(connectedFirst(players).map((entry) => entry.nickname)).toEqual(['Diego', 'Leo', 'Carmen', 'Eva']);
+  });
+});
+
+describe('unclaimed complete cards', () => {
+  const BOTH_PAID = [{ ...DIEGO, paid: true }, { ...CARMEN, paid: true }];
+
+  function drawingView(drawn: number[], changes: { lineOpen?: boolean; claims?: ReturnType<typeof hostView>['public']['game']['claims'] } = {}) {
+    return hostView({ game: { phase: 'drawing', drawn, ...changes }, public: { players: BOTH_PAID } });
+  }
+
+  it('finds paid cards that complete the open figure', () => {
+    const view = drawingView(FIRST_ROW);
+
+    expect(claimCandidates(view)).toEqual([{ card: 61, player: 2, figure: 'line' }]);
+    expect(hasClaimsToReview(view)).toBe(true);
+    expect(figuresAwaitingResolution(view)).toEqual(['line']);
+  });
+
+  it('ignores the cards of players who have not paid', () => {
+    const view = hostView({ game: { phase: 'drawing', drawn: FIRST_ROW }, public: { players: [DIEGO, CARMEN] } });
+
+    expect(claimCandidates(view)).toEqual([]);
+    expect(hasClaimsToReview(view)).toBe(false);
+  });
+
+  it('looks for bingo once the line is won', () => {
+    expect(claimCandidates(drawingView(FIRST_ROW, { lineOpen: false }))).toEqual([]);
+    expect(claimCandidates(drawingView(ALL_PAPER_NUMBERS, { lineOpen: false }))).toEqual([
+      { card: 61, player: 2, figure: 'bingo' },
+    ]);
+  });
+
+  it('leaves out cards whose claim is already waiting', () => {
+    const view = drawingView(FIRST_ROW, {
+      claims: [{ id: 1, card: 61, player: 2, figure: 'line', position: 5, status: 'pending', correct: true, marks: [] }],
+    });
+
+    expect(claimCandidates(view)).toEqual([]);
+    expect(hasClaimsToReview(view)).toBe(true);
+  });
+
+  it('lists nothing outside the drawing', () => {
+    const view = hostView({ game: { phase: 'finished', drawn: FIRST_ROW }, public: { players: BOTH_PAID } });
+
+    expect(claimCandidates(view)).toEqual([]);
+  });
+
+  it('keeps listing candidates while paused', () => {
+    const view = hostView({ game: { phase: 'paused', drawn: FIRST_ROW }, public: { players: BOTH_PAID } });
+
+    expect(claimCandidates(view)).toHaveLength(1);
   });
 });

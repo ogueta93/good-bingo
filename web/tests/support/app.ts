@@ -12,7 +12,7 @@ import App from '../../src/ui/App.svelte';
 import { locale } from '../../src/ui/i18n/locale.svelte';
 import { router } from '../../src/ui/router/router.svelte';
 import type { Route } from '../../src/ui/router/routes';
-import { servicesContext } from '../../src/ui/services';
+import { servicesContext, type Services } from '../../src/ui/services';
 import { FakeSignals, FakeSpeaker, FakeTimer, FakeTransport, MemoryAccessStore, MemoryVoicePreference } from './fakes';
 
 export class FakeApi implements SessionApi {
@@ -45,6 +45,7 @@ export function renderApp(
   prepare: (api: FakeApi) => void = () => {},
   speaker = new FakeSpeaker(),
   voice = new MemoryVoicePreference(),
+  overrides: Partial<Pick<Services, 'camera' | 'recognizer' | 'locator' | 'fullscreen'>> = {},
 ) {
   locale.change('es');
   router.replace(route);
@@ -61,6 +62,11 @@ export function renderApp(
     context: servicesContext({
       entry,
       ballCaller,
+      fullscreen: { available: false, active: false, toggle: async () => {}, onChange: () => () => {} },
+      camera: { available: false, open: () => Promise.reject(new Error('No camera')) },
+      recognizer: { read: () => Promise.reject(new Error('No recognizer')) },
+      locator: { locate: () => null },
+      ...overrides,
       connect: (access) => {
         const connection = new SessionConnection(access, {
           transport,

@@ -8,6 +8,7 @@
   import LanguageSelector from '../../components/LanguageSelector.svelte';
   import StatusBadge from '../../components/StatusBadge.svelte';
   import TabBar, { panelId, tabId } from '../../components/TabBar.svelte';
+  import FullscreenButton from '../../components/FullscreenButton.svelte';
   import { router } from '../../router/router.svelte';
   import { services } from '../../services';
   import SessionBar from '../role/SessionBar.svelte';
@@ -111,6 +112,7 @@
   <div class="bar" bind:clientHeight={barHeight}>
     <SessionBar code={gameCode} {status} compact>
       <LanguageSelector compact />
+      <FullscreenButton />
       <PlayerActions />
     </SessionBar>
     {#if playing}
@@ -193,6 +195,12 @@
     gap: var(--space-4);
   }
 
+  @media (orientation: landscape) and (min-width: 64rem) {
+    .content {
+      width: min(90rem, 100%);
+    }
+  }
+
   .dock {
     position: fixed;
     inset: auto 0 0;
@@ -237,5 +245,38 @@
     margin: 0 auto;
     border-top: 0;
     background: none;
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .player {
+      padding-left: var(--rail-width);
+    }
+
+    .content {
+      padding: var(--space-2) var(--space-3);
+    }
+
+    .dock {
+      left: var(--rail-edge);
+      padding: 0 var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+    }
+
+    .dock > :global(.claim-bar) {
+      width: 100%;
+    }
+
+    .tab-bar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--rail-edge);
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+      border-top: 0;
+      border-right: var(--px) solid var(--neon-violet-deep);
+    }
+
+    .tab-bar :global(.tabs) {
+      width: 100%;
+      border-right: 0;
+    }
   }
 </style>

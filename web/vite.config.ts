@@ -3,8 +3,10 @@ import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { svelteTesting } from '@testing-library/svelte/vite';
+import { playwright } from '@vitest/browser-playwright';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { contentSecurityPolicy } from './build/content-security-policy.ts';
+import { ocrAssets } from './build/ocr-assets.ts';
 
 const webFolder = fileURLToPath(new URL('.', import.meta.url));
 const defaultServerUrl = 'http://localhost:8080';
@@ -22,14 +24,39 @@ export default defineConfig(({ mode }) => {
         strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
       }),
       contentSecurityPolicy(env.VITE_SERVER_URL || defaultServerUrl),
+      ocrAssets(),
     ],
     build: {
       assetsInlineLimit: 0,
     },
     test: {
-      environment: 'jsdom',
-      include: ['tests/**/*.test.ts'],
-      setupFiles: ['./tests/setup.ts'],
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'unit',
+            environment: 'jsdom',
+            include: ['tests/**/*.test.ts'],
+            exclude: ['tests/browser/**'],
+            setupFiles: ['@testing-library/svelte/vitest', './tests/setup.ts'],
+          },
+        },
+        {
+          extends: true,
+          resolve: { conditions: ['browser'] },
+          test: {
+            name: 'browser',
+            include: ['tests/browser/**/*.test.ts'],
+            testTimeout: 60_000,
+            browser: {
+              enabled: true,
+              headless: true,
+              provider: playwright({ launchOptions: { channel: 'chrome' } }),
+              instances: [{ browser: 'chromium' }],
+            },
+          },
+        },
+      ],
     },
     preview: {
       port: 7069,

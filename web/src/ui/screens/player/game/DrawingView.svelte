@@ -15,7 +15,8 @@
   import ActionButton from '../../../components/ActionButton.svelte';
   import Button from '../../../components/Button.svelte';
   import Countdown from '../../../components/Countdown.svelte';
-  import { cardOrder, cardRanking, resizedStage, stageSize } from '../../../game-views.svelte';
+  import { cardOrder, cardRanking, resizedStage, stageSize, stageView } from '../../../game-views.svelte';
+  import { withViewTransition } from '../../../view-transition';
   import GameStage from '../../shared/GameStage.svelte';
   import LastBallRoll from '../../shared/LastBallRoll.svelte';
   import StageViewToggle from '../../shared/StageViewToggle.svelte';
@@ -59,6 +60,10 @@
     return position < 0 ? cardRanking.ids.length : position;
   }
 
+  function resizeStage(step: -1 | 1) {
+    withViewTransition(() => (stageSize.current = resizedStage(stageSize.current, step)));
+  }
+
   let notices = $state<Record<number, string>>({});
   const toggling = new Set<number>();
 
@@ -78,9 +83,9 @@
 
 </script>
 
-<PlayLayout>
+<PlayLayout slim pinned collapsed={stageSize.current === 'hidden'} --side-width={stageView.current === 'board' ? '21rem' : '16.5rem'}>
   {#snippet side()}
-    <div class={['box', stageSize.current]}>
+    <div class={['box', stageSize.current, stageView.current]}>
       <Panel title={phaseName(game.phase)} tone="green" open={stageSize.current !== 'hidden'}>
         {#snippet aside()}
           <div class="controls">
@@ -99,7 +104,7 @@
                 icon="minus"
                 disabled={stageSize.current === 'hidden'}
                 iconOnly
-                onclick={() => (stageSize.current = resizedStage(stageSize.current, -1))}
+                onclick={() => resizeStage(-1)}
               >
                 {m.stage_smaller()}
               </Button>
@@ -109,7 +114,7 @@
                 icon="plus"
                 disabled={stageSize.current === 'large'}
                 iconOnly
-                onclick={() => (stageSize.current = resizedStage(stageSize.current, 1))}
+                onclick={() => resizeStage(1)}
               >
                 {m.stage_larger()}
               </Button>
@@ -194,6 +199,56 @@
     font-size: var(--text-m);
     color: var(--neon-cyan);
     border-color: var(--neon-cyan);
+  }
+
+  @media (orientation: landscape) and (min-width: 40rem) {
+    .box :global(.band.with-aside) {
+      flex-wrap: wrap;
+      justify-content: center;
+      row-gap: var(--space-1);
+    }
+
+    .box :global(.band .title) {
+      flex-basis: 100%;
+      font-size: var(--text-s);
+      white-space: nowrap;
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .box {
+      min-width: 0;
+      overflow-x: clip;
+      --stage-height: clamp(5.5rem, calc(var(--play-height, 100dvh) - 6.25rem), 14rem);
+    }
+
+    .box.small {
+      --stage-height: clamp(4.5rem, 22dvh, 6rem);
+    }
+
+    .box.board {
+      --stage-height: clamp(5.5rem, calc(var(--play-height, 100dvh) - 4.75rem), 14rem);
+    }
+
+    .box.board.small {
+      --stage-height: clamp(4.5rem, 30dvh, 7rem);
+    }
+
+    .box:is(.hidden, .board) :global(.band.with-aside) {
+      flex-wrap: nowrap;
+      column-gap: var(--space-2);
+      padding: 0 var(--space-2);
+    }
+
+    .box:is(.hidden, .board) :global(.band .title) {
+      flex-basis: auto;
+    }
+
+    .box :global(.band .button) {
+      min-width: 2rem;
+      min-height: 2rem;
+      padding: var(--space-1);
+    }
   }
 
   .floating {

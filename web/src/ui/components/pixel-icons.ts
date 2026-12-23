@@ -4,7 +4,7 @@ import { PixelRaster, type PixelLayer } from './pixel-raster';
 
 export const ICON_SIZE = 12;
 
-export type IconName = 'coin' | 'bag' | 'ticket' | 'winner' | 'ball' | 'board' | 'scratch' | 'mark' | 'star' | 'rest' | 'exit' | 'person' | 'back' | 'next' | 'filter' | 'sort' | 'check' | 'cross' | 'minus' | 'plus' | 'pause' | 'speaker' | 'muted' | 'settings' | 'line';
+export type IconName = 'coin' | 'bag' | 'ticket' | 'winner' | 'ball' | 'board' | 'scratch' | 'mark' | 'star' | 'rest' | 'exit' | 'person' | 'back' | 'next' | 'filter' | 'sort' | 'check' | 'cross' | 'minus' | 'plus' | 'pause' | 'speaker' | 'muted' | 'settings' | 'line' | 'camera' | 'fullscreen' | 'fullscreenExit' | 'viewCarousel' | 'viewList' | 'viewCompact';
 
 type Paint = (x: number, y: number) => string;
 type Mask = (x: number, y: number) => boolean;
@@ -75,6 +75,14 @@ function shape(raster: PixelRaster, mask: Mask, paint: Paint, outline = true): v
   edges.forEach(([x, y]) => raster.set(x, y, 'o'));
 }
 
+function mirrored(quadrant: Mask): Mask {
+  const fold = (value: number) => Math.min(value, ICON_SIZE - 1 - value);
+  return (x, y) => quadrant(fold(x), fold(y));
+}
+
+const OUTWARD_CORNERS = mirrored((x, y) => (x <= 1 && y <= 4) || (y <= 1 && x <= 4));
+const INWARD_CORNERS = mirrored((x, y) => (x >= 3 && x <= 4 && y <= 4) || (y >= 3 && y <= 4 && x <= 4));
+
 const DRAW: Record<Exclude<IconName, DetailedIconName>, (raster: PixelRaster) => void> = {
   board(raster) {
     shape(raster, box(0, 1, 11, 10), () => 'd');
@@ -141,6 +149,29 @@ const DRAW: Record<Exclude<IconName, DetailedIconName>, (raster: PixelRaster) =>
       (x, y) => lit('t', x, y),
     );
   },
+  camera(raster) {
+    shape(
+      raster,
+      (x, y) =>
+        (box(0, 3, 11, 10)(x, y) || box(3, 1, 7, 3)(x, y)) && Math.hypot(x - CENTER, y - 6.5) > 1.6,
+      (x, y) => lit('t', x, y),
+    );
+  },
+  fullscreen(raster) {
+    shape(raster, OUTWARD_CORNERS, () => 't', false);
+  },
+  fullscreenExit(raster) {
+    shape(raster, INWARD_CORNERS, () => 't', false);
+  },
+  viewCarousel(raster) {
+    shape(raster, (x, y) => box(3, 1, 8, 10)(x, y) || box(0, 3, 1, 8)(x, y) || box(10, 3, 11, 8)(x, y), (x, y) => lit('t', x, y));
+  },
+  viewList(raster) {
+    shape(raster, (x, y) => box(0, 0, 11, 4)(x, y) || box(0, 7, 11, 11)(x, y), (x, y) => lit('t', x, y));
+  },
+  viewCompact(raster) {
+    shape(raster, (x, y) => box(0, 0, 11, 2)(x, y) || box(0, 4, 11, 6)(x, y) || box(0, 9, 11, 11)(x, y), (x, y) => lit('t', x, y));
+  },
   check(raster) {
     shape(raster, (x, y) => segment(1.5, 6, 4.5, 9, 1.2)(x, y) || segment(4.5, 9, 10, 2.5, 1.2)(x, y), (x, y) => lit('t', x, y), false);
   },
@@ -192,6 +223,12 @@ export const ICON_TONES: Record<IconName, NeonTone> = {
   speaker: 'green',
   muted: 'steel',
   settings: 'cyan',
+  camera: 'cyan',
+  fullscreen: 'cyan',
+  fullscreenExit: 'pink',
+  viewCarousel: 'cyan',
+  viewList: 'cyan',
+  viewCompact: 'cyan',
 };
 
 const SPEAKER = [

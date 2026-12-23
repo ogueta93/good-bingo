@@ -4,7 +4,7 @@
   import type { CommandSender } from '../../../application/host-commands';
   import type { SessionState } from '../../../domain/session-state';
   import { allowedHostActions } from '../../../domain/host-controls';
-  import { pendingClaims } from '../../../domain/host-selectors';
+  import { hasClaimsToReview } from '../../../domain/host-selectors';
   import TabBar, { panelId, tabId } from '../../components/TabBar.svelte';
   import { router } from '../../router/router.svelte';
   import { services } from '../../services';
@@ -38,8 +38,9 @@
     return TABS.find((tab) => tab === requested) ?? 'game';
   }
 
-  let tab = $state<Tab>(tabFromRoute());
-  let selectedPlayer = $state<number | null>(null);
+  let tab = $state<Tab>(services().scanPreset?.opened === false ? 'players' : tabFromRoute());
+  const scanPreset = services().scanPreset;
+  let selectedPlayer = $state<number | null>(scanPreset?.opened === false ? scanPreset.player : null);
 
   $effect(() => {
     const current = untrack(() => router.current);
@@ -63,7 +64,7 @@
     },
   });
 
-  const claimsWaiting = $derived(pendingClaims(view).length > 0);
+  const claimsWaiting = $derived(hasClaimsToReview(view));
   const playing = $derived(view.public.game.phase !== 'cardSelection' && !view.public.closed);
   let hudHeight = $state(0);
   let tabBarHeight = $state(0);
@@ -120,6 +121,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    padding-bottom: var(--tab-bar-height);
   }
 
   .hud {
@@ -135,20 +137,25 @@
   }
 
   .tab-bar {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    margin: 0 calc(-1 * var(--space-4));
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2;
+    padding-bottom: env(safe-area-inset-bottom);
     border-top: var(--border-width) solid var(--border-subtle);
+    background: rgb(10 7 22 / 96%);
   }
 
-  @media (min-width: 64rem), (max-height: 30rem) {
+  @media (min-width: 64rem) {
     .host {
       --floating-bottom: var(--space-4);
       --sticky-bottom: 0px;
+
+      padding-bottom: 0;
     }
 
     .tab-bar {
+      position: sticky;
+      inset: auto;
       order: -1;
       top: var(--hud-height);
       bottom: auto;
@@ -158,9 +165,28 @@
     }
   }
 
-  @media (max-height: 30rem) {
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .host {
+      --floating-bottom: var(--space-3);
+      --sticky-bottom: 0px;
+      --content-inset: var(--rail-edge);
+
+      gap: var(--space-3);
+      padding-bottom: 0;
+    }
+
+    .hud {
+      display: contents;
+    }
+
     .tab-bar {
-      position: static;
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--rail-edge);
+      margin: 0;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+      border: 0;
+      background: rgb(10 7 22 / 96%);
     }
   }
 </style>

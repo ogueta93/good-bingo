@@ -15,6 +15,7 @@ export type HostAction =
   | 'resolve'
   | 'claimForCard'
   | 'openNextGame'
+  | 'abortGame'
   | 'closeSession'
   | 'addPlayer'
   | 'renamePlayer'
@@ -47,8 +48,8 @@ const BY_PHASE: Record<SessionView['public']['game']['phase'], readonly HostActi
     'releaseCard',
     'renamePlayer',
   ],
-  drawing: ['drawBall', 'pause', 'autoDraw', 'resolve', 'claimForCard'],
-  paused: ['resume', 'autoDraw', 'resolve', 'claimForCard'],
+  drawing: ['drawBall', 'pause', 'autoDraw', 'resolve', 'claimForCard', 'abortGame'],
+  paused: ['resume', 'autoDraw', 'resolve', 'claimForCard', 'abortGame'],
   finished: ['openNextGame', 'closeSession', 'removePlayer', 'correctWinners', 'renamePlayer'],
 };
 
@@ -63,6 +64,8 @@ export function allowedHostActions(view: SessionView): ReadonlySet<HostAction> {
   }
   if (pendingClaims(view).length > 0) {
     actions.delete('drawBall');
+    actions.delete('pause');
+    actions.delete('resume');
   }
   if (isDrumEmpty(view)) {
     actions.delete('drawBall');

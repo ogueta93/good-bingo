@@ -5,6 +5,7 @@ import type { ViewRole } from '../lib/protocol/ViewRole';
 import type { Figure } from '../lib/protocol/Figure';
 import { claimsFor, numbersOf, players, rowOf, withExtraBalls } from './builders';
 import { BASE_WORLD, type SandboxPlayer, type World } from './world';
+import type { SandboxScanner, ScannerStart, ScriptedReader } from './scanner';
 
 export interface SandboxStep {
   readonly afterMs: number;
@@ -15,6 +16,15 @@ export interface SandboxStep {
 export interface Scenario {
   readonly role: ViewRole;
   readonly steps: readonly SandboxStep[];
+  readonly scanner?: SandboxScanner;
+}
+
+function scanning(start: ScannerStart, reader: ScriptedReader): () => Scenario {
+  return () => ({
+    role: 'host',
+    steps: [{ afterMs: 0, world: { ...BASE_WORLD, phase: 'cardSelection', players: players(4, 1) } }],
+    scanner: { start, reader },
+  });
 }
 
 /** Winning cards of each winning player, in table order: `[3, 1]` means the first player wins with three cards, the second with one. */
@@ -33,6 +43,17 @@ function lineGame(perPlayer: WinningCards): { playing: World; winners: CardView[
   const winners = winningCards(table, perPlayer);
   const drawn = withExtraBalls([...new Set(winners.flatMap((target) => rowOf(target)))], 6);
   return { playing: { ...BASE_WORLD, players: table, drawn }, winners };
+}
+
+function unclaimedLine(): Scenario {
+  const { playing, winners } = lineGame([1, 1]);
+  const paid = { ...playing, players: playing.players.map((player) => ({ ...player, paid: true })) };
+  return { role: 'host', steps: [{ afterMs: 0, world: { ...paid, claims: claimsFor(paid, 'line', winners.slice(0, 1), 'pending') } }] };
+}
+
+function unclaimedOnly(): Scenario {
+  const { playing } = lineGame([1]);
+  return { role: 'host', steps: [{ afterMs: 0, world: { ...playing, players: playing.players.map((player) => ({ ...player, paid: true })) } }] };
 }
 
 function lineClaims(perPlayer: WinningCards): Scenario {
@@ -212,6 +233,21 @@ function extraPotSteps(amounts: readonly number[], gameNumber = 1): Scenario {
   };
 }
 
+function abortedGame(): Scenario {
+  const table = players(8, 2).map((player) => ({ ...player, paid: player.id % 2 === 0 }));
+  return {
+    role: 'display',
+    steps: [
+      { afterMs: 0, world: { ...BASE_WORLD, gameNumber: 2, phase: 'drawing', players: table, drawn: withExtraBalls([], 20) } },
+      {
+        afterMs: 5000,
+        world: { ...BASE_WORLD, gameNumber: 2, phase: 'cardSelection', players: table },
+        events: [{ type: 'gameAborted' as const, game: 2 }],
+      },
+    ],
+  };
+}
+
 function results(linePerPlayer: WinningCards, bingoPerPlayer: WinningCards, options: ResultsOptions = {}): Scenario {
   const { sameWinners = false, ...settings } = options;
   const table = players(Math.max(linePerPlayer.length, bingoPerPlayer.length, 6), Math.max(1, ...linePerPlayer, ...bingoPerPlayer));
@@ -331,6 +367,11 @@ function paused(): Scenario {
 
 function drawing(balls: number): Scenario {
   return { role: 'display', steps: [{ afterMs: 0, world: { ...BASE_WORLD, players: players(8, 2), drawn: withExtraBalls([], balls) } }] };
+}
+
+function playerWithSixCards(): Scenario {
+  const table = players(6, 6);
+  return { role: 'player', steps: [{ afterMs: 0, world: { ...BASE_WORLD, players: table, drawn: withExtraBalls([], 40) } }] };
 }
 
 const HOST_CHANGE_EVERY_MS = 1500;
@@ -505,6 +546,22 @@ export const SCENARIO_GROUPS: Readonly<Record<string, Readonly<Record<string, ()
       ],
     }),
   },
+  'Unclaimed figures': {
+    'line-claimed-and-unclaimed': unclaimedLine,
+    'line-unclaimed-only': unclaimedOnly,
+  },
+  'Aborted game': {
+    'game-aborted': abortedGame,
+  },
+  'Card scanner': {
+    'scan-live-camera': scanning('camera', 'clean'),
+    'scan-adjust-corners': scanning('adjust', 'clean'),
+    'scan-reading': scanning('read', 'endless'),
+    'scan-failed': scanning('read', 'failing'),
+    'scan-numbers-to-check': scanning('read', 'toCheck'),
+    'scan-clean': scanning('read', 'clean'),
+    'scan-real-reader': scanning('read', 'real'),
+  },
   'Game state': {
     'card-selection': () => ({
       role: 'host',
@@ -520,6 +577,11 @@ export const SCENARIO_GROUPS: Readonly<Record<string, Readonly<Record<string, ()
     'game-starts-unpaid-player': gameStartsPlayer(false),
     paused,
     'drawing-30-balls': () => drawing(30),
+    'auto-draw-running': () => ({
+      role: 'host',
+      steps: [{ afterMs: 0, world: { ...BASE_WORLD, players: players(8, 2), drawn: withExtraBalls([], 12), autoDrawSeconds: 8 } }],
+    }),
+    'player-six-cards': playerWithSixCards,
   },
 };
 
