@@ -33,3 +33,7 @@ web/dist/
 web/project.inlang/cache/
 web/.kit-pieces/
 web/.vitest/
+
+# Sound generation cache (models and source audio)
+tools/sound/.cache/
+__pycache__/

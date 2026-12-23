@@ -440,12 +440,6 @@ impl Session {
                 .iter()
                 .map(|number| SessionEvent::NumberUnmarked { card, number }),
         );
-        events.extend(
-            correction
-                .marked
-                .iter()
-                .map(|number| SessionEvent::NumberMarked { card, number }),
-        );
         Ok(CommandOutcome::new(claim, events))
     }
 

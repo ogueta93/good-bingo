@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/svelte';
+import { act, fireEvent, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
@@ -10,7 +10,7 @@ import type { SessionView } from '../../src/lib/protocol/SessionView';
 import { m } from '../../src/paraglide/messages';
 import { formatMoney } from '../../src/ui/i18n/format';
 import { renderApp } from '../support/app';
-import { access, FakeSpeaker, MemoryVoicePreference } from '../support/fakes';
+import { access, FakeAudioPlayer, MemoryVoicePreference } from '../support/fakes';
 import { hostView, player } from '../support/host-view';
 import { CARD_A_ROWS, CARD_B_ROWS, freeCard } from '../support/player-view';
 
@@ -75,8 +75,8 @@ function claim(id: number, card: number, playerId: number, figure: ClaimView['fi
   return { id, card, player: playerId, figure, position: 3, status, correct: status !== 'rejected', marks: [] };
 }
 
-async function displayApp(view: SessionView, speaker = new FakeSpeaker(), voice = new MemoryVoicePreference(false)) {
-  const app = renderApp({ name: 'role', role: 'display', gameCode: 'ABC123' }, [DISPLAY], () => {}, speaker, voice);
+async function displayApp(view: SessionView, audio = new FakeAudioPlayer(), voice = new MemoryVoicePreference(false)) {
+  const app = renderApp({ name: 'role', role: 'display', gameCode: 'ABC123' }, [DISPLAY], () => {}, audio, voice);
   await act(() => {
     app.transport.latest.open();
     app.transport.latest.receive({ type: 'snapshot', view });
@@ -343,9 +343,9 @@ describe('display win celebration', () => {
     expect(stickers()).toEqual([money(120), money(60)]);
   });
 
-  it('ends the line celebration after six seconds', async () => {
+  it('ends the line celebration after four and a half seconds, with its jingle', async () => {
     await celebrate(false);
-    await act(() => vi.advanceTimersByTime(5900));
+    await act(() => vi.advanceTimersByTime(4400));
     expect(congrats()).toBeInTheDocument();
     await act(() => vi.advanceTimersByTime(200));
     await act(() => Promise.resolve());
@@ -353,52 +353,119 @@ describe('display win celebration', () => {
   });
 });
 
-describe('display voice', () => {
+describe('display sound', () => {
+  const BALL_SHOWN_MS = 2150;
   const voiceButton = () => screen.queryByRole('button', { name: m.voice_label() });
+  const musicButton = () => screen.queryByRole('button', { name: m.music_button() });
+  const soundOn = () => new MemoryVoicePreference(true);
 
-  it('can be turned on and confirms it out loud', async () => {
+  it('can be turned on and confirms it with a pop', async () => {
     const user = userEvent.setup();
-    const speaker = new FakeSpeaker();
+    const audio = new FakeAudioPlayer();
     const voice = new MemoryVoicePreference(false);
-    await displayApp(displayView(), speaker, voice);
+    await displayApp(displayView(), audio, voice);
     expect(voiceButton()).toHaveAttribute('aria-pressed', 'false');
     await user.click(voiceButton()!);
-    expect(speaker.spoken).toEqual([{ text: m.voice_ready(), lang: 'es-ES' }]);
+    expect(audio.played).toContain('effects/pop.mp3');
     expect(voice.on).toBe(true);
     expect(voiceButton()).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('calls new balls while it is on', async () => {
-    const speaker = new FakeSpeaker();
-    const app = await displayApp(drawing([ANA, LUIS]), speaker, new MemoryVoicePreference(true));
+  it('calls a new ball once it is shown', async () => {
+    const audio = new FakeAudioPlayer();
+    const app = await displayApp(drawing([ANA, LUIS]), audio, soundOn());
     await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 7] }));
-    expect(speaker.spoken.at(-1)).toEqual({ text: '7', lang: 'es-ES' });
+    expect(audio.played).not.toContain('voice/es/ball-7.mp3');
+    app.timer.advance(BALL_SHOWN_MS);
+    expect(audio.played).toContain('voice/es/ball-7.mp3');
   });
 
-  it('says out loud that a rejected claim was not correct', async () => {
-    const speaker = new FakeSpeaker();
+  describe('with the draw animation', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('plays the drum, the rolling ball and the pop in step with it', async () => {
+      const audio = new FakeAudioPlayer();
+      const app = await displayApp(drawing([ANA, LUIS]), audio, soundOn());
+      await update(app, drawing([ANA, LUIS], { drawn: [2, 23, 45, 7] }));
+      expect(audio.played).toEqual(['effects/drum.mp3']);
+      await act(() => vi.advanceTimersByTime(1650));
+      expect(audio.played).toEqual(['effects/drum.mp3', 'effects/roll.mp3']);
+      await act(() => vi.advanceTimersByTime(BALL_SHOWN_MS - 1650));
+      expect(audio.played).toEqual(['effects/drum.mp3', 'effects/roll.mp3', 'effects/pop.mp3']);
+    });
+  });
+
+  it('replays nothing on connecting', async () => {
+    const audio = new FakeAudioPlayer();
+    await displayApp(drawing([ANA, LUIS], { claims: [claim(1, 22, 2, 'line', 'pending')] }), audio, soundOn());
+    expect(audio.played).toEqual([]);
+  });
+
+  it('announces a claim without names', async () => {
+    const audio = new FakeAudioPlayer();
+    const app = await displayApp(drawing([ANA, LUIS]), audio, soundOn());
+    await update(app, drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 22, 2, 'line', 'pending')] }));
+    expect(audio.played).toContain('voice/es/claimed-line.mp3');
+  });
+
+  it('plays the fail sound under the rejection', async () => {
+    const audio = new FakeAudioPlayer();
     const app = await displayApp(
       drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 22, 2, 'bingo', 'pending')], lineOpen: false }),
-      speaker,
-      new MemoryVoicePreference(true),
+      audio,
+      soundOn(),
     );
     await update(app, drawing([ANA, LUIS], { phase: 'paused', claims: [claim(1, 22, 2, 'bingo', 'rejected')], lineOpen: false }));
-    expect(speaker.spoken.at(-1)).toEqual({ text: m.call_rejected_bingo({ nickname: 'Luis' }), lang: 'es-ES' });
+    expect(audio.played).toEqual(['effects/fail.mp3', 'voice/es/rejected-bingo.mp3']);
+  });
+
+  it('plays music in card selection, pause and at the end, but not while drawing', async () => {
+    const audio = new FakeAudioPlayer();
+    const app = await displayApp(displayView(), audio, soundOn());
+    expect(audio.looping).not.toBeNull();
+    await update(app, drawing([ANA, LUIS]));
+    expect(audio.looping).toBeNull();
+    await update(app, drawing([ANA, LUIS], { phase: 'paused' }));
+    expect(audio.looping).not.toBeNull();
+    await update(app, drawing([ANA, LUIS], { phase: 'finished' }));
+    expect(audio.looping).not.toBeNull();
+  });
+
+  it('opens the music and volume panel to pick a track and set the levels', async () => {
+    const user = userEvent.setup();
+    const audio = new FakeAudioPlayer();
+    const app = await displayApp(displayView(), audio, soundOn());
+    await user.click(musicButton()!);
+    const panel = screen.getByRole('dialog', { name: m.music_button() });
+
+    await user.click(within(panel).getByRole('button', { name: 'Shop Theme' }));
+    expect(audio.looping).toBe('music/shop-theme.mp3');
+    expect(within(panel).getByRole('button', { name: 'Shop Theme' })).toHaveAttribute('aria-pressed', 'true');
+    expect(panel).toHaveTextContent(m.sound_panel_playing({ title: 'Shop Theme' }));
+
+    await user.click(within(panel).getByRole('button', { name: m.next_track_button() }));
+    expect(audio.looping).toBe('music/two-left-socks.mp3');
+
+    await fireEvent.input(panel.querySelector<HTMLInputElement>('#volume-music')!, { target: { value: '40' } });
+    expect(app.mix.mix.music).toBe(0.4);
+    expect(panel).toHaveTextContent('40%');
   });
 
   it('glows asking for a tap when the browser needs one first', async () => {
     const user = userEvent.setup();
-    const speaker = new FakeSpeaker(true, false);
-    await displayApp(displayView(), speaker, new MemoryVoicePreference(true));
+    const audio = new FakeAudioPlayer(true, false);
+    await displayApp(displayView(), audio, soundOn());
     expect(voiceButton()!.closest('.voice')).toHaveClass('waiting');
-    speaker.activated = true;
+    audio.activated = true;
     await user.click(voiceButton()!);
     expect(voiceButton()).toHaveAttribute('aria-pressed', 'true');
     expect(voiceButton()!.closest('.voice')).not.toHaveClass('waiting');
   });
 
-  it('offers no voice button when the device cannot speak', async () => {
-    await displayApp(displayView(), new FakeSpeaker(false));
+  it('offers no sound buttons when the device cannot play audio', async () => {
+    await displayApp(displayView(), new FakeAudioPlayer(false));
     expect(voiceButton()).not.toBeInTheDocument();
+    expect(musicButton()).not.toBeInTheDocument();
   });
 });

@@ -9,7 +9,9 @@
   import { locale } from '../../i18n/locale.svelte';
   import DrawStage from '../shared/DrawStage.svelte';
   import { revealedBalls } from '../shared/revealed-balls.svelte';
+  import { services } from '../../services';
   import BallRack from './BallRack.svelte';
+  import { drawSounds } from './draw-sounds.svelte';
   import LiveStandings from '../shared/LiveStandings.svelte';
   import PrizeCounters from '../shared/PrizeCounters.svelte';
 
@@ -24,6 +26,7 @@
   const game = $derived(view.public.game);
   const autoDraw = $derived(view.public.autoDraw);
   const revealed = revealedBalls(() => game.drawn);
+  drawSounds(() => game.drawn.length, services().displaySound);
   const recent = $derived(game.drawn.slice(0, -1).slice(-RACK_SLOTS).reverse());
 </script>
 
