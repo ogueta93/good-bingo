@@ -92,7 +92,7 @@ If all 90 balls have been drawn, the drum SHALL stay empty and the host SHALL st
 - **THEN** the host can resolve the bingo
 
 ### Requirement: Closing the session
-The host SHALL be able to close the session when no game is drawing. After closing, only read operations SHALL be allowed.
+The host SHALL be able to close the session when no game is drawing, in one of two ways: a plain close, or a close with the awards gala. The close with the gala SHALL be allowed only when at least one game has finished. After closing, only read operations SHALL be allowed.
 
 #### Scenario: Closing after a finished game
 - **WHEN** the host closes the session after a game has finished
@@ -101,6 +101,10 @@ The host SHALL be able to close the session when no game is drawing. After closi
 #### Scenario: Closing during a game
 - **WHEN** the host tries to close the session while a game is drawing
 - **THEN** the request is rejected with an invalid session state error
+
+#### Scenario: Gala without a finished game
+- **WHEN** the host tries to close the session with the gala before any game has finished
+- **THEN** the request is rejected with an invalid session state error and the session stays open
 
 ### Requirement: Session currency
 Each session SHALL have a currency, euro, US dollar or pound sterling, chosen when it is created and euro when none is chosen. The host SHALL be able to change it together with the other settings while card selection is open. The currency only names the unit of every amount; it SHALL NOT change any amount.
