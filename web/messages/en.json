@@ -747,7 +747,7 @@
   "hud_card_price": "Per card",
   "hud_line_claimed": "Claimed",
   "field_rounding": "Rounding",
-  "rounding_hint": "Prizes are rounded down to a multiple of 5 cents. What is left goes to the next game's extra pot.",
+  "rounding_hint": "Prizes are rounded down to 5 cents. The rest goes to the next extra pot.",
   "field_extra_pot": "Extra pot for this game",
   "extra_pot_hint": "It is added to the pool when the game starts.",
   "save_extra_pot_button": "Save extra pot",
