@@ -1,7 +1,10 @@
+import '@fontsource/pixelify-sans/latin-400.css';
+import '@fontsource/pixelify-sans/latin-700.css';
+import '@fontsource/jersey-10/latin-400.css';
 import { cleanup, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { page } from 'vitest/browser';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { m } from '../../src/paraglide/messages';
 import '../../src/ui/styles/global.css';
 import { renderApp } from '../support/app';
@@ -9,9 +12,17 @@ import { access } from '../support/fakes';
 
 const STORED = ['ABC234', 'ABC235', 'ABC236'].map((gameCode) => access({ gameCode, token: gameCode }));
 
+/** Wider than the usual fonts of phones, and the default on many Linux machines. */
+const WIDE_FONT = "'DejaVu Sans', Verdana, sans-serif";
+
 const overflow = () => document.documentElement.scrollHeight - window.innerHeight;
 
 describe('entry screen', () => {
+  beforeAll(async () => {
+    document.documentElement.style.setProperty('--font-body', WIDE_FONT);
+    await Promise.all(['400', '700'].map((weight) => document.fonts.load(`${weight} 16px 'Pixelify Sans'`)));
+  });
+
   afterEach(async () => {
     cleanup();
     await page.viewport(1280, 720);
