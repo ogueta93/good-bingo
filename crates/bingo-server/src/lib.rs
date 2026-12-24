@@ -130,6 +130,30 @@ async fn restore_session(state: &AppState, raw: &str) -> Result<(), RestoreError
 }
 
 async fn shutdown_signal() {
-    let _ = tokio::signal::ctrl_c().await;
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        () = stop_requested() => {}
+    }
     tracing::info!("shutting down");
+}
+
+/// The signal that Docker and systemd send to stop a process.
+#[cfg(unix)]
+async fn stop_requested() {
+    use tokio::signal::unix::{SignalKind, signal};
+
+    match signal(SignalKind::terminate()) {
+        Ok(mut terminate) => {
+            terminate.recv().await;
+        }
+        Err(error) => {
+            tracing::warn!(%error, "cannot listen for the stop signal");
+            std::future::pending::<()>().await;
+        }
+    }
+}
+
+#[cfg(not(unix))]
+async fn stop_requested() {
+    std::future::pending::<()>().await;
 }

@@ -98,6 +98,16 @@ impl TestServer {
         }
     }
 
+    /// A server that runs in its own process.
+    pub fn remote(addr: SocketAddr) -> Self {
+        Self {
+            addr,
+            http: reqwest::Client::new(),
+            shutdown: None,
+            task: None,
+        }
+    }
+
     pub async fn stop(mut self) {
         if let Some(shutdown) = self.shutdown.take() {
             let _ = shutdown.send(());

@@ -69,7 +69,7 @@ docs/                 Documentation
 
 - **Server:** Rust, Tokio, Axum, SQLite through SQLx.
 - **Site:** TypeScript, Svelte 5, Vite, Paraglide for translations, Tesseract.js to read paper cards on the device.
-- **Deployment:** Docker Compose with Caddy for the server, GitHub Pages for the site.
+- **Deployment:** Docker, behind Caddy or an existing web server.
 
 ## Documentation
 

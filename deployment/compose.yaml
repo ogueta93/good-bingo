@@ -6,11 +6,11 @@ services:
     image: good-bingo-server
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${SERVER_PORT:-17690}:8080"
     volumes:
       - bingo-data:/data
     environment:
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set the address of the site, for example https://user.github.io}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://${DOMAIN:?set the address of the site, for example bingo.example.com}}
       STORAGE_KEY: ${STORAGE_KEY:?create one with openssl rand -hex 32}
       INACTIVE_SESSION_HOURS: ${INACTIVE_SESSION_HOURS:-6}
       CLOSED_SESSION_RETENTION_HOURS: ${CLOSED_SESSION_RETENTION_HOURS:-24}
@@ -28,7 +28,13 @@ services:
       - no-new-privileges:true
 
   https:
-    image: caddy:2-alpine
+    build:
+      context: ..
+      dockerfile: deployment/site/Dockerfile
+      target: caddy
+      args:
+        VITE_SERVER_URL: https://${DOMAIN}
+    image: good-bingo-site
     restart: unless-stopped
     depends_on:
       - bingo-server
@@ -37,11 +43,10 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     environment:
-      DOMAIN: ${DOMAIN:-localhost}
+      DOMAIN: ${DOMAIN}
     read_only: true
     cap_drop:
       - ALL
