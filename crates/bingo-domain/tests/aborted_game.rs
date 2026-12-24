@@ -60,7 +60,9 @@ fn aborting_restarts_the_same_game_from_card_selection() {
     assert_eq!(outcome.value.value(), 1);
     assert_eq!(
         outcome.events,
-        vec![SessionEvent::GameAborted { game: outcome.value }]
+        vec![SessionEvent::GameAborted {
+            game: outcome.value
+        }]
     );
     assert_eq!(t.session.game_number().value(), 1);
     assert_eq!(t.session.game_phase(), GamePhase::CardSelection);

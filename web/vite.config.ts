@@ -6,7 +6,6 @@ import { svelteTesting } from '@testing-library/svelte/vite';
 import { playwright } from '@vitest/browser-playwright';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { contentSecurityPolicy } from './build/content-security-policy.ts';
-import { notFoundPage } from './build/not-found-page.ts';
 import { ocrAssets } from './build/ocr-assets.ts';
 import { requireSecureServer } from './build/secure-server.ts';
 
@@ -31,7 +30,6 @@ export default defineConfig(({ command, mode, isPreview }) => {
       }),
       contentSecurityPolicy(serverUrl),
       ocrAssets(),
-      notFoundPage(),
     ],
     build: {
       assetsInlineLimit: 0,

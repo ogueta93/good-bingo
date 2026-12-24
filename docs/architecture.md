@@ -46,7 +46,7 @@ Every accepted command is stored, together with the random values it used, befor
 3. The server answers with a **snapshot** of everything its role can see, and then sends **events**.
 4. Each command carries a request id and is answered with `accepted` or `rejected` and an error code.
 
-A site built for another protocol version is asked to reload. Heartbeats let both ends notice a dead connection, and reconnecting always starts from a new snapshot.
+Every message is listed in [Protocol](protocol.md). A site built for another protocol version is asked to reload. Heartbeats let both ends notice a dead connection, and reconnecting always starts from a new snapshot.
 
 ## Site
 

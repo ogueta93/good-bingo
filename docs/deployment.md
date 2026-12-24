@@ -1,57 +1,69 @@
 # Deployment
 
-There are two parts: the **server**, which needs a machine that is always on, and the **site**, static files that any web host can serve. This guide uses Docker Compose for the first and GitHub Pages for the second.
+Good Bingo is a server and a site of static files. The simplest way to put them online is at one address, for example `bingo.example.com`. You need a machine that is always on, with [Docker](https://docs.docker.com/engine/install/), and a domain that points to it. The site is also built with Docker, so nothing else has to be installed.
 
-## Server
-
-You need a machine with Docker, a domain that points to it, and ports 80 and 443 open.
+First, get the code and set `DOMAIN` and `STORAGE_KEY` in `deployment/.env`:
 
 ```sh
+git clone https://github.com/ogueta93/good-bingo.git
+cd good-bingo
 cp deployment/.env.example deployment/.env
 ```
 
-Set these three values in `deployment/.env`:
+Then follow one of these, depending on whether the machine already has a web server.
 
-| Variable | Value |
-| --- | --- |
-| `DOMAIN` | Domain of the server, for example `bingo.example.com` |
-| `ALLOWED_ORIGINS` | Address of the site without a path, for example `https://user.github.io` |
-| `STORAGE_KEY` | A secret made with `openssl rand -hex 32` |
+## On a machine of its own
+
+Ports 80 and 443 must be free and reachable from the internet.
 
 ```sh
 docker compose -f deployment/compose.yaml up -d --build
 ```
 
-Caddy obtains the HTTPS certificate and forwards requests to the server. Check it at `https://bingo.example.com/health`, which answers with status 200.
+This also starts Caddy, which serves the site, forwards the rest to the server and obtains the HTTPS certificate by itself.
 
-To update, pull the new code and run the same command. Sessions survive, unless the new version changes how they are stored.
+To update, run `git pull` and the same command.
 
-### Using your own proxy
+## Behind Apache, next to other sites
 
-Start only the server and forward HTTPS requests and WebSocket upgrades to `127.0.0.1:8080`:
+You need Certbot and the Apache modules `headers`, `proxy`, `proxy_http`, `proxy_wstunnel` and `ssl`.
 
-```sh
-docker compose -f deployment/compose.yaml up -d --build bingo-server
-```
+1. Start only the server. It listens on port 17690 of the machine itself; set `SERVER_PORT` to use another.
 
-The proxy must add the client's address at the end of `X-Forwarded-For`. If there is another one in front of it, such as a CDN, configure yours to pass on the real client address; otherwise everyone shares the same limits.
+   ```sh
+   docker compose -f deployment/compose.yaml up -d --build bingo-server
+   ```
 
-## Site on GitHub Pages
+2. Build the site into the folder that Apache will serve.
 
-The workflow in `.github/workflows/pages.yml` checks, builds and publishes the site on every push to `main`. In the repository settings:
+   ```sh
+   sudo install -d -m 755 -o "$USER" /var/www/good-bingo
+   docker build -f deployment/site/Dockerfile \
+     --build-arg VITE_SERVER_URL=https://bingo.example.com \
+     --output /var/www/good-bingo .
+   ```
 
-1. Set Pages to deploy from **GitHub Actions**.
-2. Add the repository variable `BINGO_SERVER_URL` with the server address, for example `https://bingo.example.com`.
+3. Copy `deployment/apache/good-bingo.conf` to `/etc/apache2/sites-available/`, set the domain in it, and the port if you changed it, and enable it.
 
-### On another web host
+   ```sh
+   sudo a2ensite good-bingo
+   sudo apache2ctl configtest && sudo systemctl reload apache2
+   sudo certbot --apache -d bingo.example.com --redirect
+   ```
 
-```sh
-cd web
-npm ci
-VITE_SERVER_URL=https://bingo.example.com npm run build
-```
+To update, run `git pull` and repeat the two Docker commands.
 
-Serve `web/dist` and answer unknown addresses with `index.html`.
+Every connected device keeps one Apache worker busy. The default limit of 150 is shared with the other sites, so raise `MaxRequestWorkers` for very large parties.
+
+With another web server, serve the same folder, answer unknown addresses with `index.html`, and forward `/api` and its WebSocket upgrades to the server. The proxy must add the client's address at the end of `X-Forwarded-For`; if there is another one in front of it, such as a CDN, configure yours to pass on the real client address, or everyone will share the same limits.
+
+## After an update
+
+Games in progress continue after a few seconds, unless the new version changes how sessions are stored. Check the server at `https://bingo.example.com/health`, which answers with status 200.
+
+## Site and server at different addresses
+
+The site can live anywhere, such as a static hosting. Build it with `VITE_SERVER_URL=https://<server> npm run build` in `web/`, publish `web/dist`, and set `ALLOWED_ORIGINS` to the address of the site.
 
 ## Configuration
 
@@ -64,7 +76,7 @@ An invalid value stops the server at startup with a message that names the varia
 | `BIND_ADDRESS` | `127.0.0.1:8080` | Address and port to listen on. The container uses `0.0.0.0:8080` |
 | `DATABASE_PATH` | `./data/bingo.sqlite` | SQLite file, created if missing |
 | `STORAGE_KEY` | none | Encrypts the stored sessions. At least 32 characters |
-| `ALLOWED_ORIGINS` | `http://localhost:7069` | Sites that can use the server, separated by commas |
+| `ALLOWED_ORIGINS` | `http://localhost:7069` | Sites that can use the server, separated by commas. Compose takes it from `DOMAIN` |
 | `ALLOW_INSECURE_HTTP` | `false` | Accepts `http://` sites from other machines. Only for a private network |
 | `TRUST_PROXY_HEADERS` | `false` | Takes the client address from the proxy. Compose sets it to `true` |
 | `INACTIVE_SESSION_HOURS` | `6` | Hours without use before a session is deleted |
@@ -81,7 +93,7 @@ Read when building, from the environment or `web/.env.local`.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `VITE_SERVER_URL` | `http://localhost:8080` | Address of the server |
-| `VITE_BASE_PATH` | `/` | Path where the site is served, for example `/good-bingo/`. The workflow sets it |
+| `VITE_BASE_PATH` | `/` | Path where the site is served, for example `/good-bingo/` |
 | `VITE_ALLOW_INSECURE_HTTP` | `false` | Allows an `http://` server on another machine. Only for a private network |
 
 ## Security

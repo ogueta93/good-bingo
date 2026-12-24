@@ -12,7 +12,7 @@ Behaviour is specified before it is written, with [OpenSpec](https://github.com/
 4. Write the tests.
 5. Move its requirements into `openspec/specs/` with `openspec archive`, and merge into `develop`.
 
-`main` is the stable branch. Pushing to it publishes the site.
+`main` is the stable branch. GitHub runs every check on each push to either branch and on pull requests.
 
 `openspec/specs/` always describes what the app does today. When in doubt about a behaviour, look there first.
 
@@ -28,7 +28,7 @@ The bar at the bottom switches scenario and role, `R` plays the scenario again a
 
 ## Changing the protocol
 
-1. Edit the types in `crates/bingo-protocol`.
+1. Edit the types in `crates/bingo-protocol` and update [Protocol](protocol.md).
 2. Raise `PROTOCOL_VERSION`, and also `JOURNAL_VERSION` if stored commands change.
 3. Regenerate the TypeScript types. Never edit `web/src/lib/protocol` by hand.
 
@@ -42,7 +42,7 @@ The bar at the bottom switches scenario and role, `R` plays the scenario again a
    UPDATE_WEB_FIXTURES=1 cargo test -p bingo-application --test web_transcripts
    ```
 
-The publication workflow fails if either is out of date.
+The checks on GitHub fail if either is out of date.
 
 ## Tests
 
