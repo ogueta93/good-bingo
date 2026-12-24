@@ -11,6 +11,7 @@
   import { services } from '../../services';
   import CreateSessionForm from './CreateSessionForm.svelte';
   import JoinForm from './JoinForm.svelte';
+  import ProjectCredits from './ProjectCredits.svelte';
   import StoredAccessList from './StoredAccessList.svelte';
 
   type Mode = 'play' | 'create' | 'display' | 'host';
@@ -80,6 +81,8 @@
       {/if}
     </Panel>
   </div>
+
+  <div class="credits"><ProjectCredits /></div>
 </main>
 
 <style>
@@ -89,12 +92,15 @@
       'brand'
       'side'
       'form';
+    --credits-gap: clamp(0.25rem, (100dvh - 40rem) * 0.15, 0.75rem);
+    --credits-room: calc(var(--credits-gap) + 0.9rem);
+    position: relative;
     align-content: center;
     gap: var(--space-3);
     width: min(40rem, 100%);
     min-height: 100dvh;
     margin: 0 auto;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-4) var(--credits-room);
   }
 
   .brand {
@@ -127,6 +133,11 @@
 
   .form {
     grid-area: form;
+  }
+
+  .credits {
+    position: absolute;
+    inset: auto 0 var(--credits-gap);
   }
 
   .form :global(.panel > .content) {
@@ -207,6 +218,12 @@
     }
   }
 
+  @media (min-width: 40rem) {
+    .entry {
+      --credits-gap: clamp(0.25rem, (100dvh - 40rem) * 0.2, 2rem);
+    }
+  }
+
   @media (max-height: 44rem) {
     .tagline {
       display: none;
@@ -226,7 +243,7 @@
   @media (orientation: landscape) and (max-height: 32rem) {
     .entry {
       gap: var(--space-2);
-      padding-block: var(--space-2);
+      padding-block: var(--space-2) var(--credits-room);
     }
 
     .form :global(form) {
