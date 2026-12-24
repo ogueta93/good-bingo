@@ -35,16 +35,12 @@ The published site's server address SHALL come from a repository setting, not fr
 - **WHEN** the workflow runs without the server address setting
 - **THEN** the publication fails with a message naming the missing setting
 
-### Requirement: Published site without the asset kit
-The automated publication SHALL build the site from the repository alone, with the project's own art, and SHALL NOT download any third-party art. The published site SHALL look the same as a local build.
+### Requirement: Site built from the repository alone
+The automated publication SHALL build the site from the repository alone, without downloading any art, and the published site SHALL look the same as a local build.
 
 #### Scenario: Automated build
 - **WHEN** the workflow builds the site
-- **THEN** the published site uses the project's own look
-
-#### Scenario: Same look as a local build
-- **WHEN** the same commit is built locally on a machine that still has the kit folder and by the workflow
-- **THEN** both sites show the same pieces, colors and layout
+- **THEN** the published site looks the same as a local build of the same commit
 
 ### Requirement: Card reader served by the site
 The site SHALL serve the card recognition engine and its data itself, from the site's own address, and the published site's content security policy SHALL allow that engine to run while still blocking scripts and connections to any other origin. The engine SHALL not be part of the first page load.

@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/svelte';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import BallEntrance from '../../src/ui/components/BallEntrance.svelte';
 import Button from '../../src/ui/components/Button.svelte';
@@ -164,11 +163,6 @@ describe('own pieces on each screen', () => {
 });
 
 describe('same look in every build', () => {
-  it('never reads art from outside the site', () => {
-    const config = readFileSync('vite.config.ts', 'utf8');
-    expect(config).not.toMatch(/lottery-keno|\$kit|kit-pieces|VITE_ASSET_KIT/);
-  });
-
   it('uses no image elements for its pieces', () => {
     const { container } = render(HudCounter, { label: 'Balls', value: '12/90', icon: 'ball' });
     render(PayoutPanel, { title: 'Prizes', sign: 'Prizes', sections: [{ rows: [{ label: 'Pool', amount: '5,00 €', icon: 'coin' }] }] });

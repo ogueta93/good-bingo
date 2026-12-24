@@ -204,11 +204,11 @@ The site SHALL draw its own pixel icons for: coin, money bag, ticket, winning ti
 - **THEN** the TV shows the prizes on the marquee payout panel
 
 ### Requirement: Same look in every build
-Every build SHALL show the same look, the same pieces and the same layout, whatever art exists on the machine that builds it. No screen SHALL show a missing image.
+Every build SHALL show the same look, the same pieces and the same layout, whatever files exist on the machine that builds it. No screen SHALL show a missing image.
 
-#### Scenario: Machine with the old kit folder
-- **WHEN** the site is built on a machine that still has the kit folder at the repository root
-- **THEN** the built site contains no file from that folder and looks the same as the published site
+#### Scenario: Other art on the machine
+- **WHEN** the site is built on a machine with other art next to the project
+- **THEN** the built site contains none of it and looks the same as the published site
 
 ### Requirement: Ball animations
 When a page opens with a ball already drawn, that ball SHALL roll in next to the drum. A newly drawn ball SHALL come out of the drum as described in "Drum animation". When a person has asked their system to reduce motion, the interface SHALL show the final state without animating.
