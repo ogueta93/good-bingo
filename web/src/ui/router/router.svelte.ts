@@ -1,17 +1,26 @@
-import { formatRoute, parseRoute, type Route } from './routes';
+import { formatRoute, isFormerAddress, parseRoute, type Route } from './routes';
 
-let current = $state<Route>(parseRoute(window.location.hash));
+let current = $state<Route>(readAddress());
 
-window.addEventListener('hashchange', () => {
-  current = parseRoute(window.location.hash);
+window.addEventListener('popstate', () => {
+  current = readAddress();
 });
+
+function readAddress(): Route {
+  const route = parseRoute(window.location);
+  if (isFormerAddress(window.location)) {
+    window.history.replaceState(null, '', formatRoute(route));
+  }
+  return route;
+}
 
 export const router = {
   get current(): Route {
     return current;
   },
   go(route: Route): void {
-    window.location.hash = formatRoute(route);
+    window.history.pushState(null, '', formatRoute(route));
+    current = route;
   },
   replace(route: Route): void {
     window.history.replaceState(null, '', formatRoute(route));

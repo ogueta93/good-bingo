@@ -95,6 +95,7 @@ Then open `http://192.168.1.20:7069` on the computer, not `localhost`, so the QR
 | Variable | Default | Description |
 | --- | --- | --- |
 | `VITE_SERVER_URL` | `http://localhost:8080` | Server address used for HTTP and WebSocket (`https` becomes `wss`). A build needs `https://` except for this machine |
+| `VITE_BASE_PATH` | `/` | Path the site is served from, starting and ending with `/`, for example `/good-bingo/`. The publication workflow takes it from GitHub Pages |
 | `VITE_ALLOW_INSECURE_HTTP` | `false` | Build for an `http://` server on another machine. Only for a private network |
 
 Variables can be set in the environment or in `web/.env.local`.
@@ -163,3 +164,5 @@ Earlier versions used a licensed asset kit. It is no longer used. Its folder nam
 3. Add the Pages origin (for example `https://<user>.github.io`) to the server's `ALLOWED_ORIGINS`.
 
 The server must be reachable over HTTPS (see [HTTPS](#https)), because a page served over HTTPS cannot open `ws://` connections.
+
+GitHub Pages opens addresses such as `/host/ABC234` through `404.html`, a copy of `index.html` that the build writes. On another web server, answer unknown addresses with `index.html`.

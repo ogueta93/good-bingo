@@ -7,7 +7,7 @@ import type { SessionView } from '../../src/lib/protocol/SessionView';
 import { m } from '../../src/paraglide/messages';
 import { formatMoney } from '../../src/ui/i18n/format';
 import { cardOrder, cardRanking, cardView, stageSize, stageView } from '../../src/ui/game-views.svelte';
-import { renderApp } from '../support/app';
+import { currentAddress, renderApp } from '../support/app';
 import { access } from '../support/fakes';
 import { CARMEN } from '../support/host-view';
 import { ANA, CARD_A_ROWS, CARD_B_ROWS, freeCard, ownCard, playerView } from '../support/player-view';
@@ -635,7 +635,7 @@ describe('player account', () => {
     await user.click(button(m.leave_title()));
     const dialog = screen.getByRole('dialog', { name: m.leave_title() });
     await user.click(within(dialog).getByRole('button', { name: m.leave_device_button() }));
-    await waitFor(() => expect(window.location.hash).toBe('#/'));
+    await waitFor(() => expect(currentAddress()).toBe('/'));
     expect(app.accesses.all()).toEqual([OTHER]);
     expect(commandsOf(app)).toEqual([]);
   });
@@ -652,7 +652,7 @@ describe('player account', () => {
     await act(() =>
       app.transport.latest.receive({ type: 'rejected', requestId: null, code: 'token_revoked', message: '' }),
     );
-    await waitFor(() => expect(window.location.hash).toBe('#/'));
+    await waitFor(() => expect(currentAddress()).toBe('/'));
     expect(screen.queryByText(m.notice_lost_access())).not.toBeInTheDocument();
     expect(app.accesses.all()).toEqual([OTHER]);
   });

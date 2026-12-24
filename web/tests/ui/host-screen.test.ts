@@ -9,7 +9,7 @@ import type { SessionView } from '../../src/lib/protocol/SessionView';
 import { m } from '../../src/paraglide/messages';
 import { formatMoney } from '../../src/ui/i18n/format';
 import PrizeCounters from '../../src/ui/screens/shared/PrizeCounters.svelte';
-import { renderApp } from '../support/app';
+import { currentAddress, renderApp } from '../support/app';
 import { access } from '../support/fakes';
 import { numberDraws, playerStats, sessionStats } from '../support/stats';
 import { CARMEN, DIEGO, PAPER_ROWS, held, hostView, layoutOf } from '../support/host-view';
@@ -117,7 +117,7 @@ describe('host screen', () => {
     const user = userEvent.setup();
     await hostApp(hostView());
     await user.click(tab(m.host_tab_players()));
-    expect(window.location.hash).toBe('#/host/ABC123?tab=players');
+    expect(currentAddress()).toBe('/host/ABC123?tab=players');
     expect(screen.getByRole('heading', { name: m.players_title({ count: 2 }) })).toBeInTheDocument();
   });
 
@@ -324,7 +324,7 @@ describe('secret join links', () => {
   it('join as host controller with the host code and leave no trace of it', async () => {
     const app = renderApp({ name: 'join', gameCode: 'ABC123', role: 'host', linkCode: null, hostCode: 'HOSTCODE' });
     const length = window.history.length;
-    await waitFor(() => expect(window.location.hash).toBe('#/host/ABC123'));
+    await waitFor(() => expect(currentAddress()).toBe('/host/ABC123'));
     expect(app.api.joined).toEqual([
       { code: 'ABC123', role: 'host', nickname: null, hostCode: 'HOSTCODE', linkCode: null },
     ]);
