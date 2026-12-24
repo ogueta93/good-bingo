@@ -10,6 +10,7 @@ class FakeAudio {
   loaded = false;
   onended: (() => void) | null = null;
   onerror: (() => void) | null = null;
+  onpause: (() => void) | null = null;
   failPlay = false;
 
   play(): Promise<void> {
@@ -123,6 +124,32 @@ describe('BrowserAudioPlayer', () => {
     vi.advanceTimersByTime(400);
     expect(created[0]!.volume).toBe(0);
     expect(created[0]!.paused).toBe(true);
+  });
+
+  it('silences a fading track as soon as another starts', () => {
+    const { player, created } = setup();
+    player.loop('game.mp3', 0.7);
+    player.stopLoop(800);
+    player.loop('gala.mp3', 1);
+    expect(created.map((audio) => audio.paused)).toEqual([true, false]);
+    vi.advanceTimersByTime(800);
+    expect(created[1]!.volume).toBe(1);
+    expect(created[1]!.paused).toBe(false);
+  });
+
+  it('silences a fading track when everything stops', () => {
+    const { player, created } = setup();
+    player.loop('game.mp3', 0.7);
+    player.stopLoop(800);
+    player.stopAll();
+    expect(created[0]!.paused).toBe(true);
+  });
+
+  it('finishes a clip the system pauses', async () => {
+    const { player, created } = setup();
+    const sound = player.play('ball.mp3');
+    created[0]!.onpause!();
+    await expect(sound.finished).resolves.toBeUndefined();
   });
 
   it('stops every clip and the music at once', async () => {

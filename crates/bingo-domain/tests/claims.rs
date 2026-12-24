@@ -262,6 +262,27 @@ fn a_card_under_review_cannot_be_marked() {
 }
 
 #[test]
+fn a_card_has_one_waiting_claim_per_figure() {
+    let mut t = table(26);
+    draw_until_card_has_drawn_number(&mut t);
+    let first = t
+        .session
+        .claim(t.diego, t.diego_card, Figure::Line)
+        .unwrap()
+        .value;
+
+    let under_review = Err(SessionError::CardUnderReview(t.diego_card));
+    let by_player = t.session.claim(t.diego, t.diego_card, Figure::Line);
+    assert_eq!(by_player.map(|_| ()), under_review);
+    let by_host = t.session.claim_as_host(t.diego_card, Figure::Line);
+    assert_eq!(by_host.map(|_| ()), under_review);
+    assert_eq!(t.session.claims().len(), 1);
+
+    t.session.reject_claim(first.id).unwrap();
+    assert!(t.session.claim(t.diego, t.diego_card, Figure::Line).is_ok());
+}
+
+#[test]
 fn claims_record_the_marks_of_their_card() {
     let mut t = table(27);
     let drawn = draw_until_card_has_drawn_number(&mut t);

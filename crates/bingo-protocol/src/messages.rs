@@ -41,6 +41,7 @@ pub enum ServerMessage {
         after_ball: u8,
         probabilities: ProbabilitiesView,
     },
+    Heartbeat,
     Accepted {
         request_id: u32,
     },

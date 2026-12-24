@@ -44,6 +44,10 @@ fn record(number: u32, price: u64, cards: &[(u32, u32)], payouts: Vec<Payout>) -
     }
 }
 
+fn highlights_of(ledger: &SessionLedger, player: PlayerId) -> PlayerHighlights {
+    ledger.player_highlights(&ledger.player_stats_of(player), &ledger.player_stats())
+}
+
 #[test]
 fn card_played_by_two_players_accumulates_its_history() {
     let mut ledger = SessionLedger::default();
@@ -269,7 +273,7 @@ fn biggest_prize_adds_up_the_cards_that_won_one_figure() {
         ],
     )]);
 
-    let highlights = ledger.player_highlights(player(1));
+    let highlights = highlights_of(&ledger, player(1));
 
     assert_eq!(highlights.biggest_prize, Some(euros(800)));
     assert_eq!(highlights.best_card, Some((card(4), euros(1000))));
@@ -289,7 +293,7 @@ fn best_card_ties_go_to_the_lowest_card() {
     )]);
 
     assert_eq!(
-        ledger.player_highlights(player(1)).best_card,
+        highlights_of(&ledger, player(1)).best_card,
         Some((card(3), euros(200)))
     );
 }
@@ -306,9 +310,9 @@ fn players_with_the_same_winnings_share_a_position() {
         ],
     )]);
 
-    assert_eq!(ledger.player_highlights(player(1)).position, 1);
-    assert_eq!(ledger.player_highlights(player(2)).position, 1);
-    assert_eq!(ledger.player_highlights(player(3)).position, 3);
+    assert_eq!(highlights_of(&ledger, player(1)).position, 1);
+    assert_eq!(highlights_of(&ledger, player(2)).position, 1);
+    assert_eq!(highlights_of(&ledger, player(3)).position, 3);
 }
 
 #[test]
@@ -320,7 +324,7 @@ fn a_player_who_won_nothing_has_no_prize_or_card() {
         vec![payout(1, 1, Figure::Bingo, 180)],
     )]);
 
-    let highlights = ledger.player_highlights(player(2));
+    let highlights = highlights_of(&ledger, player(2));
 
     assert_eq!(highlights.biggest_prize, None);
     assert_eq!(highlights.best_card, None);

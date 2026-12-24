@@ -252,25 +252,125 @@ async fn a_storage_failure_rejects_the_command_and_keeps_memory_in_sync() {
     server.stop().await;
 }
 
+async fn execute(database: &std::path::Path, sql: &str) {
+    let pool = sqlx::SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql.to_owned()))
+        .execute(&pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn unreadable_sessions_do_not_stop_the_others() {
+    let dir = TempDir::new();
+    let journal = SqliteJournal::open(&dir.database()).await.unwrap();
+    for code in ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD"] {
+        store_session(&journal, code, 1, None).await;
+    }
+    store_session(&journal, "EEEEEE", 3, Some(1)).await;
+    execute(
+        &dir.database(),
+        r#"UPDATE journal SET record = '{"version":10,"broken":true}' WHERE game_code = 'AAAAAA';
+        UPDATE journal SET record = '{"version":3,"command":"gone"}' WHERE game_code = 'BBBBBB';
+        UPDATE journal SET record = 'garbage' WHERE game_code = 'CCCCCC';
+        UPDATE journal SET sequence = 2 WHERE game_code = 'EEEEEE' AND sequence = 1;"#,
+    )
+    .await;
+
+    let server = TestServer::start(&dir.database()).await;
+    for (code, status) in [
+        ("AAAAAA", StatusCode::NOT_FOUND),
+        ("BBBBBB", StatusCode::NOT_FOUND),
+        ("CCCCCC", StatusCode::NOT_FOUND),
+        ("DDDDDD", StatusCode::OK),
+        ("EEEEEE", StatusCode::NOT_FOUND),
+    ] {
+        let (actual, _) = server
+            .join(json!({ "code": code, "role": "display" }))
+            .await;
+        assert_eq!(actual, status, "{code}");
+    }
+    let mut stored = journal.codes().await.unwrap();
+    stored.sort();
+    assert_eq!(stored, vec!["AAAAAA", "CCCCCC", "DDDDDD", "EEEEEE"]);
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn a_session_that_cannot_be_recovered_stops_drawing() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    let diego = server
+        .join_ok(json!({ "code": session.game_code, "role": "player", "nickname": "Diego" }))
+        .await;
+    let (mut host, _) = server.device(&session.token).await;
+    host.command(Command::QuickPick {
+        player: diego.player,
+        count: 1,
+    })
+    .await;
+    host.command(Command::SetPaid {
+        player: diego.player.unwrap(),
+        paid: true,
+    })
+    .await;
+    host.command(Command::StartDrawing).await;
+    host.command(Command::SetAutoDraw {
+        interval_seconds: Some(3),
+    })
+    .await;
+    let code = GameCode::parse(&session.game_code).unwrap();
+    let journal = SqliteJournal::open(&dir.database()).await.unwrap();
+    let stored = journal.load(&code).await.unwrap();
+
+    execute(
+        &dir.database(),
+        "UPDATE journal SET sequence = sequence + 100;
+        CREATE TRIGGER sabotage BEFORE INSERT ON journal BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+    )
+    .await;
+    host.socket
+        .send_json(&bingo_protocol::ClientMessage::Command {
+            request_id: 99,
+            command: Command::DrawBall,
+        })
+        .await;
+    assert!(host.socket.is_closed().await);
+
+    execute(
+        &dir.database(),
+        "DROP TRIGGER sabotage; UPDATE journal SET sequence = sequence - 100;",
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(8)).await;
+    assert_eq!(journal.load(&code).await.unwrap(), stored);
+    let (status, _) = server
+        .join(json!({ "code": session.game_code, "role": "display" }))
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    server.stop().await;
+
+    let server = TestServer::start(&dir.database()).await;
+    server.device(&session.token).await;
+    server.stop().await;
+}
+
 #[tokio::test]
 async fn expired_sessions_are_deleted_and_recent_ones_kept() {
     let dir = TempDir::new();
     let journal = SqliteJournal::open(&dir.database()).await.unwrap();
     store_session(&journal, "AAAAAA", 7, None).await;
     store_session(&journal, "BBBBBB", 30, Some(25)).await;
-    store_session(&journal, "CCCCCC", 2, None).await;
+    store_session(&journal, "CCCCCC", 1, None).await;
     store_session(&journal, "DDDDDD", 30, Some(1)).await;
 
     let server = TestServer::start(&dir.database()).await;
     let mut remaining = Vec::new();
     for _ in 0..50 {
-        remaining = journal
-            .load_all()
-            .await
-            .unwrap()
-            .into_iter()
-            .map(|(code, _)| code.as_str().to_owned())
-            .collect::<Vec<_>>();
+        remaining = journal.codes().await.unwrap();
         if remaining.len() == 2 {
             break;
         }

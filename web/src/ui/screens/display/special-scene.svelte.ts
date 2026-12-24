@@ -3,6 +3,7 @@ import { SCENE_MS, isSpecial, sceneOf, sceneStartMs, type PhraseStarts, type Sce
 import type { VoiceLanguage } from '../../../domain/sounds';
 import { BALL_SHOWN_MS } from '../../../lib/protocol/ballTiming';
 import phraseStarts from '../../../assets/sound/voice/phrase-starts.json';
+import { prefersReducedMotion } from '../../reduced-motion';
 
 export interface PlayingScene {
   readonly ball: number;
@@ -14,7 +15,7 @@ export function specialScene(drawn: () => readonly number[], language: () => Voi
   let current = $state<PlayingScene | null>(null);
   const count = $derived(drawn().length);
   let previous = untrack(() => count);
-  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = prefersReducedMotion();
 
   $effect(() => {
     const oneNewBall = count === previous + 1;

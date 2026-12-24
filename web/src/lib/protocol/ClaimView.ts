@@ -2,4 +2,8 @@
 import type { ClaimStatus } from "./ClaimStatus";
 import type { Figure } from "./Figure";
 
-export type ClaimView = { id: number, card: number, player: number, figure: Figure, position: number, correct: boolean, status: ClaimStatus, marks: Array<number>, };
+export type ClaimView = { id: number, card: number, player: number, figure: Figure, position: number, 
+/**
+ * Absent while the claim waits, except for host controllers.
+ */
+correct: boolean | null, status: ClaimStatus, marks: Array<number>, };

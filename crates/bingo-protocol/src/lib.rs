@@ -21,7 +21,7 @@ pub use views::{
     StatsView, ViewRole,
 };
 
-pub const PROTOCOL_VERSION: u32 = 11;
+pub const PROTOCOL_VERSION: u32 = 12;
 
 /// Time from a ball being drawn until every screen shows it; the automatic interval starts then.
 pub const BALL_SHOWN_MS: u64 = 2_150;

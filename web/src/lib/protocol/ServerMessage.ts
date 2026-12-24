@@ -4,4 +4,4 @@ import type { Event } from "./Event";
 import type { ProbabilitiesView } from "./ProbabilitiesView";
 import type { SessionView } from "./SessionView";
 
-export type ServerMessage = { "type": "snapshot", view: SessionView, } | { "type": "event", event: Event, } | { "type": "probabilities", game: number, afterBall: number, probabilities: ProbabilitiesView, } | { "type": "accepted", requestId: number, } | { "type": "rejected", requestId: number | null, code: ErrorCode, message: string, };
+export type ServerMessage = { "type": "snapshot", view: SessionView, } | { "type": "event", event: Event, } | { "type": "probabilities", game: number, afterBall: number, probabilities: ProbabilitiesView, } | { "type": "heartbeat" } | { "type": "accepted", requestId: number, } | { "type": "rejected", requestId: number | null, code: ErrorCode, message: string, };

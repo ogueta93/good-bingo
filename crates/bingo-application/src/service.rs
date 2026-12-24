@@ -22,6 +22,7 @@ use crate::views::{domain_card_style, domain_currency, domain_figure};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExpiryPolicy {
     pub inactive_millis: u64,
+    pub unused_millis: u64,
     pub closed_retention_millis: u64,
 }
 
@@ -296,8 +297,12 @@ impl SessionService {
         match self.closed_at {
             Some(closed_at) => now.millis_since(closed_at) >= policy.closed_retention_millis,
             None => {
-                !self.has_connections()
-                    && now.millis_since(self.last_activity) >= policy.inactive_millis
+                let allowed = if self.session.has_ever_had_players() {
+                    policy.inactive_millis
+                } else {
+                    policy.unused_millis.min(policy.inactive_millis)
+                };
+                !self.has_connections() && now.millis_since(self.last_activity) >= allowed
             }
         }
     }

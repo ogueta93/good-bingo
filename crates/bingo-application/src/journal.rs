@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::access::{GameCode, HostCode, LinkCode, TokenHash};
 use crate::ports::Timestamp;
 
-pub const JOURNAL_VERSION: u32 = 9;
+pub const JOURNAL_VERSION: u32 = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -18,6 +18,7 @@
   import PixelIcon from '../../components/PixelIcon.svelte';
   import { formatMoney, formatNames } from '../../i18n/format';
   import { locale } from '../../i18n/locale.svelte';
+  import { prefersReducedMotion } from '../../reduced-motion';
 
   interface Props {
     view: SessionView;
@@ -33,7 +34,7 @@
 
   const DOCK_SCALE = 0.4;
   const CLOSE_MS = 700;
-  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = prefersReducedMotion();
   const DOCK_MARGIN = 6;
   const DOCK_HEIGHT_IN_BARS = 1.5;
 

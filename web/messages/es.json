@@ -143,13 +143,9 @@
   "host_tab_access": "Acceso",
   "game_title": "Partida nº {number}",
   "session_closed": "Sesión cerrada",
-  "cards_in_play": "Cartones en juego: {count}",
-  "prize_pool": "Bote: {amount}",
-  "balls_drawn": "{count} de {total} bolas",
   "hud_balls": "Bolas",
   "hud_cards": "Cartones",
   "hud_pool": "Bote",
-  "hud_players": "Jugadores",
   "drum_empty_notice": "El bombo está vacío. Pausa para resolver el bingo.",
   "draw_ball_button": "Sacar bola",
   "pause_button": "Pausar",
@@ -158,7 +154,6 @@
   "game_finished_text": "La partida ha terminado.",
   "see_results_button": "Ver resultados",
   "next_game_button": "Siguiente partida",
-  "board_title": "Bolas sacadas",
   "close_session_title": "Cerrar la sesión",
   "close_session_hint": "Termina la sesión para todos, sin gala. Los resultados se pueden seguir viendo.",
   "close_session_button": "Cerrar la sesión",
@@ -405,21 +400,6 @@
   "filter_series": "Serie",
   "series_all": "Todas",
   "filter_clear": "Quitar filtros",
-  "cards_matching": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "1 cartón",
-        "countPlural=other": "{count} cartones"
-      }
-    }
-  ],
   "favourites_count": [
     {
       "declarations": [
@@ -595,7 +575,6 @@
   "display_paused": "Partida en pausa",
   "display_recent_balls": "Últimas bolas",
   "display_more_players": "y {count} más",
-  "card_taken": "Tuyo",
   "release_short": "Quitar",
   "filters_button": "Filtros",
   "filters_done": [
@@ -789,6 +768,7 @@
   "scanner_retake_button": "Otra foto",
   "scanner_preparing": "Preparando el lector…",
   "scanner_reading": "Leyendo los números…",
+  "scanner_photo_unreadable": "No se puede abrir esta foto. Prueba con otra, en JPG o PNG.",
   "scanner_failed": "No se ha podido leer el cartón.",
   "scanner_retry_button": "Reintentar",
   "scanner_type_button": "Escribirlo a mano",
@@ -875,22 +855,6 @@
   "stats_podium": "Podio",
   "stats_line_leader": "Más líneas",
   "stats_bingo_leader": "Más bingos",
-  "stats_lucky_card": "Cartón de la suerte",
-  "stats_prizes": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "1 premio",
-        "countPlural=other": "{count} premios"
-      }
-    }
-  ],
   "stats_card": "Cartón {card}",
   "stats_fastest_game": "Partida más rápida",
   "stats_slowest_game": "Partida más lenta",

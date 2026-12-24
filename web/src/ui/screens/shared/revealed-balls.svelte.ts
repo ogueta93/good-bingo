@@ -1,5 +1,6 @@
 import { untrack } from 'svelte';
 import { BALL_SHOWN_MS } from '../../../lib/protocol/ballTiming';
+import { prefersReducedMotion } from '../../reduced-motion';
 
 export const BALL_LEAVES_DRUM_MS = 1650;
 
@@ -10,8 +11,7 @@ export function revealedBalls(
   let current = $state<readonly number[]>(drawn());
   let timer: ReturnType<typeof setTimeout> | undefined;
   let scheduledCount: number | null = null;
-  const reducedMotion =
-    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = prefersReducedMotion();
 
   function reveal(next: readonly number[]) {
     clearTimeout(timer);

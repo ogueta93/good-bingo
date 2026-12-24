@@ -23,20 +23,35 @@
 
   const context = host();
   const id = $props.id();
-  const config = untrack(() => context.view.public.config);
+  const saved = untrack(() => context.view.public.config);
 
-  let priceCents = $state<number | null>(config.priceCents);
-  let currency = $state(config.currency);
-  let rounding = $state(config.rounding);
-  const split = splitOf(config);
-  let linePercentage = $state(split.linePercentage);
-  let hostPercentage = $state(split.hostPercentage);
+  let priceCents = $state<number | null>(saved.priceCents);
+  let currency = $state(saved.currency);
+  let rounding = $state(saved.rounding);
+  let linePercentage = $state(splitOf(saved).linePercentage);
+  let hostPercentage = $state(splitOf(saved).hostPercentage);
   let series = $state(1);
   let notice = $state<string | null>(null);
   let seriesNotice = $state<string | null>(null);
+  let openings = $state(0);
 
   const settings = new Submission();
   const adding = new Submission();
+
+  $effect(() => {
+    if (open) untrack(showSavedValues);
+  });
+
+  function showSavedValues() {
+    const config = context.view.public.config;
+    priceCents = config.priceCents;
+    currency = config.currency;
+    rounding = config.rounding;
+    ({ linePercentage, hostPercentage } = splitOf(config));
+    series = 1;
+    seriesNotice = null;
+    openings += 1;
+  }
 
   const tooHigh = $derived(splitExceedsPool({ linePercentage, hostPercentage }));
   const invalidPrice = $derived(priceCents === null || priceCents <= 0);
@@ -73,40 +88,42 @@
 </script>
 
 <Dialog bind:open title={m.settings_title()} sheet wide>
-  <form id="{id}-settings" class="form" onsubmit={save} novalidate>
-    <CurrencyField bind:value={currency} />
-    <MoneyField
-      id="{id}-price"
-      label={m.field_price()}
-      bind:cents={priceCents}
-      {currency}
-      required
-      error={invalidPrice ? m.invalid_amount() : undefined}
-    />
-    <div class="pair">
-      <PrizeSplitFields {id} bind:linePercentage bind:hostPercentage />
-    </div>
-    <CheckField id="{id}-rounding" label={m.field_rounding()} hint={m.rounding_hint()} bind:checked={rounding} />
-  </form>
+  {#key openings}
+    <form id="{id}-settings" class="form" onsubmit={save} novalidate>
+      <CurrencyField bind:value={currency} />
+      <MoneyField
+        id="{id}-price"
+        label={m.field_price()}
+        bind:cents={priceCents}
+        {currency}
+        required
+        error={invalidPrice ? m.invalid_amount() : undefined}
+      />
+      <div class="pair">
+        <PrizeSplitFields {id} bind:linePercentage bind:hostPercentage />
+      </div>
+      <CheckField id="{id}-rounding" label={m.field_rounding()} hint={m.rounding_hint()} bind:checked={rounding} />
+    </form>
 
-  {#if context.can('setExtraPot')}
-    {#key open}<ExtraPotForm {currency} />{/key}
-  {/if}
+    {#if context.can('setExtraPot')}
+      <ExtraPotForm {currency} />
+    {/if}
 
-  <form class="form series section" onsubmit={addSeries} novalidate>
-    <NumberField
-      id="{id}-series"
-      label={m.field_add_series()}
-      bind:value={series}
-      min={1}
-      max={100}
-      hint={m.add_series_hint({ cards: (isValidSeriesCount(series) ? series : 0) * CARDS_PER_SERIES })}
-      error={isValidSeriesCount(series) ? undefined : m.invalid_series_count()}
-    />
-    <ErrorMessage failure={adding.failure} />
-    {#if seriesNotice}<p class="added" role="status">{seriesNotice}</p>{/if}
-    <Button type="submit" variant="secondary" icon="plus" busy={adding.busy} onclick={() => (seriesNotice = null)}>{m.add_series_button()}</Button>
-  </form>
+    <form class="form series section" onsubmit={addSeries} novalidate>
+      <NumberField
+        id="{id}-series"
+        label={m.field_add_series()}
+        bind:value={series}
+        min={1}
+        max={100}
+        hint={m.add_series_hint({ cards: (isValidSeriesCount(series) ? series : 0) * CARDS_PER_SERIES })}
+        error={isValidSeriesCount(series) ? undefined : m.invalid_series_count()}
+      />
+      <ErrorMessage failure={adding.failure} />
+      {#if seriesNotice}<p class="added" role="status">{seriesNotice}</p>{/if}
+      <Button type="submit" variant="secondary" icon="plus" busy={adding.busy} onclick={() => (seriesNotice = null)}>{m.add_series_button()}</Button>
+    </form>
+  {/key}
 
   {#snippet actions()}
     <ErrorMessage failure={settings.failure} />

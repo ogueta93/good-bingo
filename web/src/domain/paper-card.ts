@@ -32,10 +32,6 @@ export function isBallNumber(number: number): boolean {
   return Number.isInteger(number) && number >= 1 && number <= 90;
 }
 
-export function emptyRows(): (number | null)[][] {
-  return Array.from({ length: ROWS }, () => Array<number | null>(NUMBERS_PER_ROW).fill(null));
-}
-
 export function draftPaperCard(rows: TypedRows): PaperCardDraft {
   const layout: Layout = Array.from({ length: ROWS }, () => Array<number | null>(COLUMNS).fill(null));
   const problems: CardProblem[] = [];

@@ -17,7 +17,8 @@ The server is configured through environment variables:
 | `CLOSED_SESSION_RETENTION_HOURS` | `24` | Hours a closed session is kept before it is deleted |
 | `MAX_ACTIVE_SESSIONS` | `100` | Maximum number of sessions at the same time |
 | `MAX_DEVICES_PER_SESSION` | `200` | Maximum number of devices that can join one session |
-| `TRUST_PROXY_HEADERS` | `false` | Use `X-Forwarded-For` as the client address (only behind a trusted reverse proxy) |
+| `MAX_SESSIONS_PER_ADDRESS_HOUR` | `20` | Maximum number of sessions one client address can create per hour |
+| `TRUST_PROXY_HEADERS` | `false` | Use the last address of `X-Forwarded-For`, the one the reverse proxy adds, as the client address (only behind one trusted reverse proxy) |
 | `RUST_LOG` | `info` | Log level |
 
 An invalid value stops the server at startup with an error naming the variable.

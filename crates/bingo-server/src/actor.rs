@@ -18,6 +18,7 @@ use crate::journal::SqliteJournal;
 const MAILBOX_CAPACITY: usize = 256;
 const OUTBOX_CAPACITY: usize = 512;
 const EXPIRY_CHECK_INTERVAL: Duration = Duration::from_secs(5 * 60);
+const MAX_CONNECTIONS_PER_DEVICE: usize = 10;
 const PROBABILITY_SIMULATIONS: u32 = 2_000;
 
 pub type ConnectionId = u64;
@@ -141,6 +142,7 @@ struct SessionActor {
     clock: SystemClock,
     estimator: Arc<WinProbabilityEstimator>,
     mailbox: mpsc::Sender<ActorMessage>,
+    unrecoverable: bool,
 }
 
 pub fn spawn(service: SessionService, context: ActorContext) -> SessionHandle {
@@ -156,6 +158,7 @@ pub fn spawn(service: SessionService, context: ActorContext) -> SessionHandle {
         clock: SystemClock,
         estimator: Arc::new(WinProbabilityEstimator::new(PROBABILITY_SIMULATIONS)),
         mailbox: mailbox.clone(),
+        unrecoverable: false,
     };
     tokio::spawn(actor.run(inbox));
     SessionHandle { mailbox }
@@ -165,7 +168,7 @@ impl SessionActor {
     async fn run(mut self, mut inbox: mpsc::Receiver<ActorMessage>) {
         let mut expiry_check = tokio::time::interval(EXPIRY_CHECK_INTERVAL);
         expiry_check.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        loop {
+        while !self.unrecoverable {
             let auto_draw_deadline = self.auto_draw_deadline();
             tokio::select! {
                 message = inbox.recv() => match message {
@@ -231,6 +234,7 @@ impl SessionActor {
         let role = self.service.role(&token)?;
         let view = self.service.view_for(&token)?;
         let notices = self.service.connect(&token, self.clock.now())?;
+        self.make_room_for(&token);
         let id = self.next_connection;
         self.next_connection += 1;
         self.connections.insert(
@@ -243,6 +247,28 @@ impl SessionActor {
         );
         self.broadcast(notices);
         Ok(Connected { id, view })
+    }
+
+    fn make_room_for(&mut self, token: &TokenHash) {
+        let open = || {
+            self.connections
+                .iter()
+                .filter(|(_, connection)| connection.token == *token)
+                .map(|(id, _)| *id)
+        };
+        if open().count() < MAX_CONNECTIONS_PER_DEVICE {
+            return;
+        }
+        if let Some(oldest) = open().min() {
+            self.drop_connection(oldest);
+        }
+    }
+
+    fn drop_connection(&mut self, id: ConnectionId) {
+        if let Some(connection) = self.connections.get(&id) {
+            let _ = connection.outbox.try_send(Outgoing::Close);
+        }
+        self.disconnect(id);
     }
 
     fn disconnect(&mut self, connection: ConnectionId) {
@@ -362,6 +388,7 @@ impl SessionActor {
                 tracing::error!(game = %self.code.as_str(), %error, "session rebuild failed");
                 self.close_all();
                 self.context.directory.remove(&self.code).await;
+                self.unrecoverable = true;
             }
         }
     }
@@ -396,8 +423,13 @@ impl SessionActor {
         }
     }
 
-    fn broadcast_all(&mut self, message: ServerMessage) {
-        let ids: Vec<ConnectionId> = self.connections.keys().copied().collect();
+    fn send_to_displays(&mut self, message: ServerMessage) {
+        let ids: Vec<ConnectionId> = self
+            .connections
+            .iter()
+            .filter(|(_, connection)| connection.role == Role::Display)
+            .map(|(id, _)| *id)
+            .collect();
         for id in ids {
             self.send_to(id, message.clone());
         }
@@ -434,8 +466,7 @@ impl SessionActor {
             .is_err()
         {
             tracing::warn!(game = %self.code.as_str(), "dropping a connection that cannot keep up");
-            let _ = connection.outbox.try_send(Outgoing::Close);
-            self.disconnect(id);
+            self.drop_connection(id);
         }
     }
 
@@ -478,7 +509,7 @@ impl SessionActor {
         let (game, after_ball, probabilities) =
             (result.game, result.after_ball, result.view.clone());
         if self.service.accept_probabilities(result) {
-            self.broadcast_all(ServerMessage::Probabilities {
+            self.send_to_displays(ServerMessage::Probabilities {
                 game,
                 after_ball,
                 probabilities,

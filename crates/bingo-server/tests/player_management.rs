@@ -213,7 +213,7 @@ async fn sessions_from_an_older_journal_version_are_discarded() {
     server.stop().await;
 
     let journal = SqliteJournal::open(&dir.database()).await.unwrap();
-    assert!(journal.load_all().await.unwrap().is_empty());
+    assert!(journal.codes().await.unwrap().is_empty());
 }
 
 #[tokio::test]

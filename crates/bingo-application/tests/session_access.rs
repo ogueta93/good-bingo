@@ -59,13 +59,13 @@ fn a_display_joins_with_the_game_code_and_cannot_send_commands() {
     assert_eq!(table.view(&display).role, ViewRole::Display);
 
     table.host(Command::AddSeries { count: 1 });
-    let before = table.service.public_view();
+    let before = table.service.public_view(Role::Host);
     let length = table.service.journal_length();
     let error = table
         .run(&display, Command::AddSeries { count: 1 })
         .unwrap_err();
     assert_eq!(error, AppError::Forbidden);
-    assert_eq!(table.service.public_view(), before);
+    assert_eq!(table.service.public_view(Role::Host), before);
     assert_eq!(table.service.journal_length(), length);
 }
 

@@ -18,6 +18,7 @@
   import NeonFrame from '../../components/NeonFrame.svelte';
   import { fitRows } from '../../components/fit-rows';
   import { revealedBalls } from './revealed-balls.svelte';
+  import { prefersReducedMotion } from '../../reduced-motion';
 
   interface Props {
     view: SessionView;
@@ -35,7 +36,7 @@
   const current = $derived(standings(shownView));
   const shown = $derived(current.rows.slice(0, capacity));
   const title = $derived(current.figure === 'line' ? m.figure_line() : m.figure_bingo());
-  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = prefersReducedMotion();
 
   let moves = $state<Record<number, Move>>({});
   let positions = new Map<number, number>();

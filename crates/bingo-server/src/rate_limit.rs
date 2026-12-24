@@ -1,37 +1,69 @@
 use std::collections::{HashMap, VecDeque};
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv6Addr};
 use std::time::{Duration, Instant};
 
-const MAX_FAILURES: usize = 10;
-const WINDOW: Duration = Duration::from_secs(60);
+const IPV6_NETWORK_MASK: u128 = !0 << 64;
 
-#[derive(Debug, Default)]
-pub struct FailedJoinLimiter {
-    failures: HashMap<IpAddr, VecDeque<Instant>>,
+/// Counts what each client address did within a sliding window of time.
+#[derive(Debug)]
+pub struct AddressLimiter {
+    limit: usize,
+    window: Duration,
+    seen: HashMap<IpAddr, VecDeque<Instant>>,
 }
 
-impl FailedJoinLimiter {
-    pub fn is_limited(&mut self, address: IpAddr, now: Instant) -> bool {
-        self.prune(now);
-        self.failures
-            .get(&address)
-            .is_some_and(|failures| failures.len() >= MAX_FAILURES)
+impl AddressLimiter {
+    pub fn new(limit: usize, window: Duration) -> Self {
+        Self {
+            limit,
+            window,
+            seen: HashMap::new(),
+        }
     }
 
-    pub fn record_failure(&mut self, address: IpAddr, now: Instant) {
-        self.failures.entry(address).or_default().push_back(now);
+    pub fn is_limited(&mut self, address: IpAddr, now: Instant) -> bool {
+        self.prune(now);
+        self.seen
+            .get(&network_of(address))
+            .is_some_and(|seen| seen.len() >= self.limit)
+    }
+
+    pub fn record(&mut self, address: IpAddr, now: Instant) {
+        self.seen
+            .entry(network_of(address))
+            .or_default()
+            .push_back(now);
+    }
+
+    pub fn try_acquire(&mut self, address: IpAddr, now: Instant) -> bool {
+        let allowed = !self.is_limited(address, now);
+        if allowed {
+            self.record(address, now);
+        }
+        allowed
     }
 
     fn prune(&mut self, now: Instant) {
-        self.failures.retain(|_, failures| {
-            while failures
+        let window = self.window;
+        self.seen.retain(|_, seen| {
+            while seen
                 .front()
-                .is_some_and(|at| now.duration_since(*at) >= WINDOW)
+                .is_some_and(|at| now.duration_since(*at) >= window)
             {
-                failures.pop_front();
+                seen.pop_front();
             }
-            !failures.is_empty()
+            !seen.is_empty()
         });
+    }
+}
+
+/// An IPv6 client can use any address of its /64, so the whole network counts as one.
+fn network_of(address: IpAddr) -> IpAddr {
+    match address.to_canonical() {
+        IpAddr::V6(address) => {
+            IpAddr::V6(Ipv6Addr::from_bits(address.to_bits() & IPV6_NETWORK_MASK))
+        }
+        address => address,
     }
 }
 

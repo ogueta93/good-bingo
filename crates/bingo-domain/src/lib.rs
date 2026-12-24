@@ -31,7 +31,7 @@ pub use events::SessionEvent;
 pub use game::{GamePhase, PlayedCard};
 pub use number_set::NumberSet;
 pub use players::{CardStyle, Player, PlayerName, PlayerStatus};
-pub use pool::{CardState, MAX_CARDS_PER_PLAYER};
+pub use pool::{CardState, MAX_CARDS_PER_PLAYER, MAX_SERIES};
 pub use prizes::{Payout, PrizeDistribution, Settlement};
 pub use probability::{WinProbabilities, WinProbabilityEstimator};
 pub use progress::Progress;

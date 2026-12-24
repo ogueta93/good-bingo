@@ -193,13 +193,13 @@ fn players_changing_their_own_cards_are_not_told_by_the_host() {
 fn a_player_drawing_a_ball_changes_nothing() {
     let mut game = game();
     game.table.start_drawing();
-    let before = game.table.service.public_view();
+    let before = game.table.service.public_view(Role::Host);
     let error = game
         .table
         .run(&game.diego.0.clone(), Command::DrawBall)
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::Forbidden);
-    assert_eq!(game.table.service.public_view(), before);
+    assert_eq!(game.table.service.public_view(Role::Host), before);
 }
 
 #[test]
@@ -533,9 +533,13 @@ fn probabilities_are_estimated_while_drawing_and_stale_results_are_discarded() {
     let total: f64 = fresh.view.bingo.iter().map(|p| p.percent).sum();
     assert!((total - 100.0).abs() < 1e-6);
     assert_eq!(
-        game.table.view(&game.diego.0).public.probabilities,
+        game.table.view(&game.display).public.probabilities,
         Some(fresh.view)
     );
+    let host = game.table.host.clone();
+    for token in [&game.diego.0, &host] {
+        assert_eq!(game.table.view(token).public.probabilities, None);
+    }
 }
 
 #[test]

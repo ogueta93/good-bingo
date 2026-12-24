@@ -294,6 +294,32 @@ describe('host settings feedback', () => {
   });
 });
 
+describe('reopening the settings', () => {
+  const price = () => screen.getByLabelText<HTMLInputElement>(m.field_price());
+
+  it('forgets what was not saved', async () => {
+    const user = userEvent.setup();
+    await hostApp(hostView());
+    await user.click(button(m.settings_button()));
+    const saved = price().value;
+    await user.clear(price());
+    await user.type(price(), '9.99');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: m.close_button() }));
+    await user.click(button(m.settings_button()));
+    expect(price()).toHaveValue(saved);
+  });
+
+  it('shows what another host changed meanwhile', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView());
+    const config = { ...hostView().public.config, priceCents: 777, linePercentage: 35 };
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'configurationChanged', config } }));
+    await user.click(button(m.settings_button()));
+    await user.click(button(m.save_settings_button()));
+    expect(lastCommand(app).command).toMatchObject({ type: 'changeConfiguration', priceCents: 777, linePercentage: 35 });
+  });
+});
+
 describe('secret join links', () => {
   it('join as host controller with the host code and leave no trace of it', async () => {
     const app = renderApp({ name: 'join', gameCode: 'ABC123', role: 'host', linkCode: null, hostCode: 'HOSTCODE' });
@@ -668,6 +694,21 @@ describe('scanning a paper card', () => {
 
     await user.click(button(m.register_card_button()));
     expect(lastCommand(app).command).toEqual({ type: 'registerPhysicalCard', player: 2, layout: layoutOf(PAPER_ROWS) });
+  });
+
+  it('says when a photo cannot be opened and lets the host choose another', async () => {
+    const { user } = await openScanner({ read: async () => readingsOf(withoutFortySeven()) });
+    const scanner = screen.getByRole('dialog', { name: m.scanner_title({ nickname: 'Carmen' }) });
+    vi.mocked(createImageBitmap).mockRejectedValueOnce(new Error('unsupported'));
+    await user.upload(
+      scanner.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(['card'], 'card.jpg', { type: 'image/jpeg' }),
+    );
+    expect(await within(scanner).findByText(m.scanner_photo_unreadable())).toBeInTheDocument();
+    expect(within(scanner).getByRole('button', { name: m.scanner_photo_button() })).toBeInTheDocument();
+
+    await scanPhoto(user);
+    expect(await screen.findByText(m.paper_scan_to_check({ count: 2 }))).toBeInTheDocument();
   });
 
   it('lets the host type the card when reading fails', async () => {

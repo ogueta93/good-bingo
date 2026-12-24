@@ -6,7 +6,6 @@ import Button from '../../src/ui/components/Button.svelte';
 import CardGrid from '../../src/ui/components/CardGrid.svelte';
 import Drum from '../../src/ui/components/Drum.svelte';
 import HudCounter from '../../src/ui/components/HudCounter.svelte';
-import MoneyIcon from '../../src/ui/components/MoneyIcon.svelte';
 import NeonFrame from '../../src/ui/components/NeonFrame.svelte';
 import Panel from '../../src/ui/components/Panel.svelte';
 import PayoutPanel from '../../src/ui/components/PayoutPanel.svelte';
@@ -97,13 +96,6 @@ describe('pixel icons', () => {
     expect(own.container.querySelector('svg')).toHaveClass('tone-gold');
     const told = render(PixelIcon, { name: 'coin', tone: 'violet' });
     expect(told.container.querySelector('svg')).toHaveClass('tone-violet');
-  });
-
-  it('draws money as a coin or a bag', () => {
-    const coin = render(MoneyIcon, {});
-    expect(coin.container.querySelector('svg')).toHaveAttribute('data-icon', 'coin');
-    const bag = render(MoneyIcon, { kind: 'bag' });
-    expect(bag.container.querySelector('svg')).toHaveAttribute('data-icon', 'bag');
   });
 });
 

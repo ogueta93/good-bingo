@@ -199,7 +199,8 @@ pub struct ClaimView {
     pub player: u32,
     pub figure: Figure,
     pub position: u8,
-    pub correct: bool,
+    /// Absent while the claim waits, except for host controllers.
+    pub correct: Option<bool>,
     pub status: ClaimStatus,
     pub marks: Vec<u8>,
 }

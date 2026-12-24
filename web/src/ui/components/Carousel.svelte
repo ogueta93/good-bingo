@@ -2,6 +2,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { m } from '../../paraglide/messages';
   import Button from './Button.svelte';
+  import { prefersReducedMotion } from '../reduced-motion';
 
   interface Props {
     label: string;
@@ -24,10 +25,13 @@
   const total = $derived(items.length);
 
   let shownKey: string | number | undefined;
+  let placedKeys: readonly (string | number)[] | undefined;
 
   $effect(() => {
     const keys = items.map(key);
     untrack(() => {
+      if (sameOrder(keys, placedKeys)) return;
+      placedKeys = keys;
       const kept = holdPosition || shownKey === undefined ? -1 : keys.indexOf(shownKey);
       const next = kept >= 0 ? kept : Math.min(index, Math.max(0, keys.length - 1));
       if (holdPosition) pin(next);
@@ -61,6 +65,10 @@
     };
   });
 
+  function sameOrder(keys: readonly (string | number)[], previous: readonly (string | number)[] | undefined): boolean {
+    return previous?.length === keys.length && keys.every((value, position) => value === previous[position]);
+  }
+
   function pin(position: number) {
     if (!track || sliding) return;
     const scroller = track;
@@ -87,10 +95,6 @@
 
   function easeInOut(t: number): number {
     return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-  }
-
-  function prefersReducedMotion(): boolean {
-    return matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   function stopSliding() {
