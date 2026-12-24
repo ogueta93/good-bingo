@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { serverFailure } from '../../src/application/failure';
 import { m } from '../../src/paraglide/messages';
 import { access } from '../support/fakes';
-import { renderApp } from '../support/app';
+import { currentAddress, renderApp } from '../support/app';
 
 const ENTRY = { name: 'entry', notice: null } as const;
 
@@ -22,7 +22,7 @@ describe('entry screen', () => {
     await user.tab();
     await user.keyboard('Ana{Enter}');
 
-    await waitFor(() => expect(window.location.hash).toBe('#/play/ABC123'));
+    await waitFor(() => expect(currentAddress()).toBe('/play/ABC123'));
     expect(api.joined).toEqual([
       { code: 'ABC123', role: 'player', nickname: 'Ana', hostCode: null, linkCode: null },
     ]);
@@ -59,7 +59,7 @@ describe('entry screen', () => {
     await user.click(screen.getByRole('button', { name: m.join_button() }));
     expect(await screen.findByText(m.error_nickname_taken())).toBeInTheDocument();
     expect(screen.getByText(m.error_nickname_taken()).closest('[role="alert"]')).not.toBeNull();
-    expect(window.location.hash).toBe('#/');
+    expect(currentAddress()).toBe('/');
   });
 
   it('joins as host with the host code', async () => {
@@ -70,7 +70,7 @@ describe('entry screen', () => {
     const hostCode = screen.getByLabelText(m.field_host_code());
     expect(hostCode).toHaveAttribute('type', 'password');
     await user.type(hostCode, 'secret1{Enter}');
-    await waitFor(() => expect(window.location.hash).toBe('#/host/ABC123'));
+    await waitFor(() => expect(currentAddress()).toBe('/host/ABC123'));
     expect(api.joined[0]).toMatchObject({ role: 'host', hostCode: 'SECRET1' });
   });
 
@@ -79,7 +79,7 @@ describe('entry screen', () => {
     const { api } = renderApp(ENTRY);
     await user.click(screen.getByRole('radio', { name: m.mode_create() }));
     await user.click(screen.getByRole('button', { name: m.create_button() }));
-    await waitFor(() => expect(window.location.hash).toBe('#/host/NEW001'));
+    await waitFor(() => expect(currentAddress()).toBe('/host/NEW001'));
     expect(api.created).toEqual([
       { priceCents: 100, linePercentage: 20, bingoPercentage: 80, series: 17, currency: 'eur', rounding: true },
     ]);
@@ -103,7 +103,7 @@ describe('entry screen', () => {
     expect(rounding).toBeChecked();
     await user.click(rounding);
     await user.click(screen.getByRole('button', { name: m.create_button() }));
-    await waitFor(() => expect(window.location.hash).toBe('#/host/NEW001'));
+    await waitFor(() => expect(currentAddress()).toBe('/host/NEW001'));
     expect(api.created).toEqual([
       { priceCents: 100, linePercentage: 20, bingoPercentage: 70, series: 8, currency: 'usd', rounding: false },
     ]);
@@ -135,7 +135,7 @@ describe('entry screen', () => {
       name: m.entry_continue_one({ item: m.entry_continue_item({ role: m.role_display(), code: 'OLD111' }) }),
     });
     await user.click(saved);
-    await waitFor(() => expect(window.location.hash).toBe('#/display/OLD111'));
+    await waitFor(() => expect(currentAddress()).toBe('/display/OLD111'));
   });
 
   it('offers one list to pick among several saved accesses', async () => {
@@ -149,7 +149,7 @@ describe('entry screen', () => {
       m.entry_continue_item({ role: m.role_host(), code: 'OLD222' }),
     );
     await user.click(screen.getByRole('button', { name: m.entry_continue_title() }));
-    await waitFor(() => expect(window.location.hash).toBe('#/host/OLD222'));
+    await waitFor(() => expect(currentAddress()).toBe('/host/OLD222'));
   });
 
   it('tells the user when a saved access stopped working', () => {
@@ -172,7 +172,7 @@ describe('entry screen', () => {
 describe('join links', () => {
   it('join a device-less player at once with the link code', async () => {
     const { api } = renderApp({ name: 'join', gameCode: 'ABC123', role: 'player', linkCode: 'X7K9' });
-    await waitFor(() => expect(window.location.hash).toBe('#/play/ABC123'));
+    await waitFor(() => expect(currentAddress()).toBe('/play/ABC123'));
     expect(api.joined).toEqual([
       { code: 'ABC123', role: 'player', nickname: null, hostCode: null, linkCode: 'X7K9' },
     ]);

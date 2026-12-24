@@ -48,6 +48,10 @@ export class FakeApi implements SessionApi {
   }
 }
 
+export function currentAddress(): string {
+  return window.location.pathname + window.location.search + window.location.hash;
+}
+
 export function renderApp(
   route: Route,
   stored: StoredAccess[] = [],

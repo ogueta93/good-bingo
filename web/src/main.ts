@@ -49,7 +49,7 @@ const context = servicesContext({
   displaySound,
   fullscreen: new BrowserFullscreen(document),
   camera: new BrowserCamera(window.isSecureContext, navigator.mediaDevices),
-  recognizer: new TesseractCardRecognizer(new URL('ocr/', document.baseURI).href),
+  recognizer: new TesseractCardRecognizer(new URL(`${import.meta.env.BASE_URL}ocr/`, window.location.origin).href),
   locator: new GridLocator(),
   connect: (access) =>
     new SessionConnection(access, {

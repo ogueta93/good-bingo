@@ -16,9 +16,17 @@ export type Route =
 
 const ROLE_PATHS: Record<Role, string> = { display: 'display', host: 'host', player: 'play' };
 
-export function parseRoute(hash: string): Route {
-  const [path = '', query = ''] = hash.replace(/^#/, '').split('?');
-  const params = new URLSearchParams(query);
+type Address = Pick<Location, 'pathname' | 'search' | 'hash'>;
+
+const FORMER_PREFIX = '#/';
+
+/** Whether the address uses the former format, with the whole route after a `#`. */
+export function isFormerAddress({ hash }: Pick<Address, 'hash'>): boolean {
+  return hash.startsWith(FORMER_PREFIX);
+}
+
+export function parseRoute(address: Address, base = import.meta.env.BASE_URL): Route {
+  const { path, params, secrets } = partsOf(address, base);
   const [first, second] = path.split('/').filter((part) => part.length > 0);
   if (first === 'join' && second) {
     const as = params.get('as');
@@ -26,9 +34,9 @@ export function parseRoute(hash: string): Route {
       name: 'join',
       gameCode: normalizeCode(second),
       role: isRole(as) ? as : 'player',
-      linkCode: params.get('link') ? normalizeCode(params.get('link') ?? '') : null,
+      linkCode: secrets.get('link') ? normalizeCode(secrets.get('link') ?? '') : null,
     };
-    const hostCode = params.get('host');
+    const hostCode = secrets.get('host');
     return hostCode && route.role === 'host' ? { ...route, hostCode: normalizeCode(hostCode) } : route;
   }
   const role = roleOfPath(first);
@@ -39,26 +47,37 @@ export function parseRoute(hash: string): Route {
   return { name: 'entry', notice: params.get('notice') === 'lostAccess' ? 'lostAccess' : null };
 }
 
-export function formatRoute(route: Route): string {
+function partsOf({ pathname, search, hash }: Address, base: string) {
+  if (isFormerAddress({ hash })) {
+    const [path = '', query = ''] = hash.slice(FORMER_PREFIX.length).split('?');
+    const params = new URLSearchParams(query);
+    return { path, params, secrets: params };
+  }
+  return {
+    path: pathname.startsWith(base) ? pathname.slice(base.length) : '',
+    params: new URLSearchParams(search),
+    secrets: new URLSearchParams(hash.slice(1)),
+  };
+}
+
+/** Link and host codes go after the `#`, the part of an address that browsers keep to themselves. */
+export function formatRoute(route: Route, base = import.meta.env.BASE_URL): string {
   switch (route.name) {
     case 'entry':
-      return route.notice ? `#/?notice=${route.notice}` : '#/';
+      return route.notice ? `${base}?notice=${route.notice}` : base;
     case 'join': {
-      const params = new URLSearchParams();
-      if (route.role !== 'player') {
-        params.set('as', route.role);
-      }
+      const secrets = new URLSearchParams();
       if (route.linkCode) {
-        params.set('link', route.linkCode);
+        secrets.set('link', route.linkCode);
       }
       if (route.hostCode) {
-        params.set('host', route.hostCode);
+        secrets.set('host', route.hostCode);
       }
-      const query = params.toString();
-      return `#/join/${route.gameCode}${query ? `?${query}` : ''}`;
+      const query = route.role === 'player' ? '' : `?as=${route.role}`;
+      return `${base}join/${route.gameCode}${query}${secrets.size > 0 ? `#${secrets}` : ''}`;
     }
     case 'role':
-      return `#/${ROLE_PATHS[route.role]}/${route.gameCode}${route.tab ? `?tab=${encodeURIComponent(route.tab)}` : ''}`;
+      return `${base}${ROLE_PATHS[route.role]}/${route.gameCode}${route.tab ? `?tab=${encodeURIComponent(route.tab)}` : ''}`;
   }
 }
 
@@ -66,6 +85,6 @@ function roleOfPath(path: string | undefined): Role | undefined {
   return (Object.keys(ROLE_PATHS) as Role[]).find((role) => ROLE_PATHS[role] === path);
 }
 
-export function siteLink(route: Route, location: Pick<Location, 'origin' | 'pathname'> = window.location): string {
-  return `${location.origin}${location.pathname}${formatRoute(route)}`;
+export function siteLink(route: Route, location: Pick<Location, 'origin'> = window.location): string {
+  return `${location.origin}${formatRoute(route)}`;
 }
