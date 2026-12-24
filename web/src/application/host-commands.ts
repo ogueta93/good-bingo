@@ -78,6 +78,10 @@ export class HostCommands {
     return this.sender.send({ type: 'closeSession' });
   }
 
+  closeSessionWithGala(): Promise<void> {
+    return this.sender.send({ type: 'closeSessionWithGala' });
+  }
+
   addPlayer(nickname: string): Promise<void> {
     return this.checked(isValidNickname(nickname), { type: 'addPlayer', nickname: cleanNickname(nickname) });
   }

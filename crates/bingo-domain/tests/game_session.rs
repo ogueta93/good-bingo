@@ -192,7 +192,7 @@ fn closing_after_a_finished_game_keeps_statistics() {
     start_drawing(&mut session);
     win(&mut session, &mut random, Figure::Bingo);
 
-    session.close(&mut random).unwrap();
+    session.close().unwrap();
 
     assert!(session.is_closed());
     assert_eq!(session.totals().games_played, 1);
@@ -207,8 +207,10 @@ fn closing_during_a_game_is_rejected() {
     let player = join(&mut session, "Diego");
     session.quick_pick(player, 1, &mut random).unwrap();
     start_drawing(&mut session);
+    assert_eq!(session.close(), Err(SessionError::InvalidSessionState));
     assert_eq!(
-        session.close(&mut random),
+        session.close_with_gala(&mut random),
         Err(SessionError::InvalidSessionState)
     );
+    assert!(!session.is_closed());
 }

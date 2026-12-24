@@ -662,7 +662,10 @@ impl SessionService {
             }
             (Role::Host, Command::OpenNextGame) => self.session.open_next_game()?.events,
             (Role::Host, Command::AbortGame) => self.session.abort_game()?.events,
-            (Role::Host, Command::CloseSession) => self.session.close(random)?.events,
+            (Role::Host, Command::CloseSession) => self.session.close()?.events,
+            (Role::Host, Command::CloseSessionWithGala) => {
+                self.session.close_with_gala(random)?.events
+            }
             (Role::Player(player), Command::ReserveCard { card }) => {
                 self.session.reserve(player, CardId::new(*card))?.events
             }

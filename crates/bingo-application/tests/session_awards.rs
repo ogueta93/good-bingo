@@ -1,7 +1,7 @@
 mod support;
 
-use bingo_application::SessionService;
-use bingo_domain::{Award, AwardFigure, AwardKind as DomainAwardKind, PlayerId};
+use bingo_application::{AppError, SessionService};
+use bingo_domain::{Award, AwardFigure, AwardKind as DomainAwardKind, PlayerId, SessionError};
 use bingo_protocol::{
     AwardFigureView, AwardKind, AwardView, Command, Event, Figure, GalaView, PROTOCOL_VERSION,
 };
@@ -30,7 +30,7 @@ fn release_own_cards(table: &mut Table, player: PlayerId, count: usize) {
     }
 }
 
-fn closed_after_three_games(seed: u64) -> Gala {
+fn three_finished_games(seed: u64) -> (Table, PlayerId) {
     let mut table = Table::seeded(seed);
     let (_, diego) = table.player("Diego");
     let (_, alejandro) = table.player("Alejandro");
@@ -49,7 +49,12 @@ fn closed_after_three_games(seed: u64) -> Gala {
         table.win(Figure::Line);
         table.win(Figure::Bingo);
     }
-    let closing_events = events(&table.host(Command::CloseSession));
+    (table, alejandro)
+}
+
+fn closed_after_three_games(seed: u64) -> Gala {
+    let (mut table, alejandro) = three_finished_games(seed);
+    let closing_events = events(&table.host(Command::CloseSessionWithGala));
     Gala {
         table,
         alejandro,
@@ -165,15 +170,27 @@ fn the_closing_event_carries_the_gala() {
 }
 
 #[test]
-fn closing_before_any_finished_game_has_no_gala() {
-    let mut table = Table::seeded(30);
-    let (_, diego) = table.player("Diego");
-    table.quick_pick(diego, 2);
+fn a_plain_close_has_no_gala() {
+    let (mut table, _) = three_finished_games(GALA_SEED);
 
     let closing = events(&table.host(Command::CloseSession));
 
     assert!(closing.contains(&Event::SessionClosed { gala: None }));
     assert_eq!(gala_view(&table), None);
+    assert!(table.records.last().unwrap().random.is_empty());
+}
+
+#[test]
+fn the_gala_is_refused_before_any_finished_game() {
+    let mut table = Table::seeded(30);
+    let (_, diego) = table.player("Diego");
+    table.quick_pick(diego, 2);
+    let host = table.host.clone();
+
+    let error = table.run(&host, Command::CloseSessionWithGala).unwrap_err();
+
+    assert_eq!(error, AppError::Domain(SessionError::InvalidSessionState));
+    assert!(!table.view(&host).public.closed);
 }
 
 #[test]
@@ -192,6 +209,6 @@ fn a_replay_restores_the_same_gala() {
 }
 
 #[test]
-fn the_protocol_version_reflects_the_awards_gala() {
-    assert_eq!(PROTOCOL_VERSION, 10);
+fn the_protocol_version_reflects_closing_with_the_gala() {
+    assert_eq!(PROTOCOL_VERSION, 11);
 }
