@@ -28,7 +28,7 @@ The bar at the bottom switches scenario and role, `R` plays the scenario again a
 
 ## Changing the protocol
 
-1. Edit the types in `crates/bingo-protocol`.
+1. Edit the types in `crates/bingo-protocol` and update [Protocol](protocol.md).
 2. Raise `PROTOCOL_VERSION`, and also `JOURNAL_VERSION` if stored commands change.
 3. Regenerate the TypeScript types. Never edit `web/src/lib/protocol` by hand.
 

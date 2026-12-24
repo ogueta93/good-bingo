@@ -10,6 +10,8 @@ A **session** is a bingo night: one or more games with the same people. Each dev
 | Game Master | Phone, tablet or computer | Runs the session: cards, payments, draw and prizes |
 | Player | Phone | Chooses cards, marks numbers and claims line and bingo |
 
+![The TV waiting for people to join](images/display-invite.webp)
+
 ## A night, step by step
 
 1. **Create the session.** Choose *Create a game* and set the card price, the share of the pool for line and bingo, and how many series of six cards there are. You become the Game Master.
