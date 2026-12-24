@@ -175,7 +175,7 @@
     font-size: var(--text-s);
   }
 
-  @media (orientation: landscape) and (min-width: 40rem) {
+  @media (orientation: landscape) and (min-width: 35rem) {
     .entry {
       grid-template-areas:
         'brand form'
@@ -240,18 +240,86 @@
     }
   }
 
+  @media (orientation: portrait) and (max-width: 40rem) and (max-height: 56rem), (orientation: landscape) and (max-height: 40rem) {
+    .entry,
+    .side {
+      gap: var(--space-2);
+    }
+
+    .form :global(form),
+    .form :global(.fields) {
+      gap: var(--space-2) var(--space-3);
+    }
+
+    .form :global(label),
+    .form :global(.hint) {
+      line-height: 1.2;
+    }
+
+    .form :global(.field label) {
+      font-size: var(--text-s);
+    }
+
+    .form :global(.hint) {
+      font-size: 0.75rem;
+    }
+
+    .form :global(.currency .label) {
+      display: none;
+    }
+
+    .form :global(.currency .segmented) {
+      flex: 1;
+      gap: var(--space-1);
+    }
+
+    .form :global(.currency .option) {
+      flex: 1;
+      min-width: 0;
+      padding-block: 0;
+    }
+  }
+
   @media (orientation: landscape) and (max-height: 32rem) {
     .entry {
-      gap: var(--space-2);
+      --touch-target: 2.25rem;
+      grid-template-columns: minmax(10.5rem, 14rem) minmax(0, 38rem);
+      column-gap: var(--space-4);
       padding-block: var(--space-2) var(--credits-room);
     }
 
-    .form :global(form) {
-      gap: var(--space-2);
+    .form :global(.panel > .content) {
+      padding: var(--space-2) var(--space-3);
     }
 
-    .drum :global(.drum.small) {
-      --drum-px: 1px;
+    .form :global(form),
+    .form :global(.fields) {
+      row-gap: var(--space-1);
+    }
+
+    .form :global(.field) {
+      gap: 0.125rem;
+    }
+
+    .form :global(.field input) {
+      padding-block: var(--space-1);
+    }
+
+    .form :global(.button) {
+      min-height: var(--touch-target);
+      padding-block: var(--space-1);
+    }
+
+    h1 {
+      font-size: var(--text-l);
+    }
+
+    .side :global(.continue.many) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .drum {
+      display: none;
     }
   }
 </style>
