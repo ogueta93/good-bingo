@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the display calls the game aloud: new balls, claims and wins spoken with the device's own speech synthesis in the screen's language, and how people turn the voice on and off.
+Defines how the display calls the game aloud: new balls, claims and wins spoken with recorded voices in the screen's language, and how people turn the voice on and off.
 
 ## Requirements
 

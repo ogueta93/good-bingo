@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change playtest-fixes. Update Purpose after archive.
+Lets developers see and replay the real screens with made-up games, without a server or a real session, in development builds only.
 
 ## Requirements
 
