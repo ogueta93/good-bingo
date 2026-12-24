@@ -9,6 +9,18 @@ A self-hosted web app to play Spanish 90-ball bingo with friends in the same roo
 - **A show on the TV:** recorded voices, music, animations and an awards gala to end the night.
 - **Spanish and English.**
 
+![The TV during the draw, with the animation of number 22](docs/images/display-draw.webp)
+
+| The winners | The awards gala |
+| --- | --- |
+| ![The TV celebrating five line winners](docs/images/display-win.webp) | ![An award on the TV](docs/images/display-gala.webp) |
+
+<p align="center">
+  <img src="docs/images/player.webp" width="32%" alt="A player's phone with their cards">
+  &nbsp;&nbsp;
+  <img src="docs/images/game-master.webp" width="32%" alt="The Game Master's phone with a claim waiting">
+</p>
+
 ## Quick start
 
 You need [Rust](https://rustup.rs) (stable) and Node.js 24.
@@ -63,6 +75,7 @@ docs/                 Documentation
 
 - [User guide](docs/user-guide.md): how a bingo night works, role by role.
 - [Architecture](docs/architecture.md): how the pieces fit together and why.
+- [Protocol](docs/protocol.md): messages between the site and the server, to write another client.
 - [Development](docs/development.md): working on the code, tests and tools.
 - [Deployment](docs/deployment.md): putting it on the internet, configuration and security.
 
