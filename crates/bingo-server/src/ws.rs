@@ -1,9 +1,10 @@
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket};
-use axum::extract::{State, WebSocketUpgrade};
+use axum::extract::{ConnectInfo, State, WebSocketUpgrade};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use bingo_application::{AppError, DeviceToken};
@@ -15,6 +16,8 @@ use tokio::time::{Instant, MissedTickBehavior};
 
 use crate::actor::{self, ConnectionId, Outgoing, SessionHandle, protocol_rejection, rejection};
 use crate::config::Keepalive;
+use crate::http::client_address;
+use crate::pending::PendingConnection;
 use crate::state::AppState;
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
@@ -44,27 +47,33 @@ enum Incoming {
 
 pub async fn upgrade(
     State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
     if !state.is_allowed_origin(headers.get(header::ORIGIN)) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let address = client_address(&headers, peer, state.config.trust_proxy_headers);
+    let Some(pending) = state.pending_connections.admit(address) else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
     upgrade
         .max_message_size(MAX_MESSAGE_BYTES)
         .max_frame_size(MAX_MESSAGE_BYTES)
-        .on_upgrade(move |socket| serve(state, socket))
+        .on_upgrade(move |socket| serve(state, socket, pending))
 }
 
-async fn serve(state: Arc<AppState>, socket: WebSocket) {
+async fn serve(state: Arc<AppState>, socket: WebSocket, pending: PendingConnection) {
     let keepalive = state.config.keepalive;
     let (sender, mut stream) = socket.split();
     let mut sink = Sink {
         socket: sender,
         timeout: keepalive.send_timeout,
     };
-    let Some((handle, connection, outbox)) = authenticate(&state, &mut sink, &mut stream).await
-    else {
+    let authenticated = authenticate(&state, &mut sink, &mut stream).await;
+    drop(pending);
+    let Some((handle, connection, outbox)) = authenticated else {
         sink.send(Message::Close(None)).await;
         return;
     };

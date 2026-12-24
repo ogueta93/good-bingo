@@ -1,9 +1,11 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
 
 use thiserror::Error;
+
+use crate::record_cipher::RecordCipher;
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("invalid value for {variable}: {message}")]
@@ -30,10 +32,11 @@ impl Default for Keepalive {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Config {
     pub bind_address: SocketAddr,
     pub database_path: PathBuf,
+    pub storage_cipher: Option<RecordCipher>,
     pub allowed_origins: Vec<String>,
     pub inactive_session_hours: u64,
     pub closed_session_retention_hours: u64,
@@ -51,10 +54,11 @@ impl Config {
 
     pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         Ok(Self {
-            bind_address: parse(&lookup, "BIND_ADDRESS", "0.0.0.0:8080")?,
+            bind_address: parse(&lookup, "BIND_ADDRESS", "127.0.0.1:8080")?,
             database_path: PathBuf::from(
                 lookup("DATABASE_PATH").unwrap_or_else(|| "./data/bingo.sqlite".into()),
             ),
+            storage_cipher: storage_cipher(&lookup)?,
             allowed_origins: origins(&lookup)?,
             inactive_session_hours: positive(&lookup, "INACTIVE_SESSION_HOURS", "6")?,
             closed_session_retention_hours: positive(
@@ -118,10 +122,20 @@ fn origins(lookup: &impl Fn(&str) -> Option<String>) -> Result<Vec<String>, Conf
     let invalid = origins
         .iter()
         .find(|origin| !(origin.starts_with("http://") || origin.starts_with("https://")));
-    match (origins.is_empty(), invalid) {
+    let allow_insecure: bool = parse(lookup, "ALLOW_INSECURE_HTTP", "false")?;
+    let insecure = origins
+        .iter()
+        .find(|origin| !allow_insecure && is_insecure(origin));
+    match (origins.is_empty(), invalid.or(insecure)) {
         (true, _) => Err(ConfigError {
             variable: "ALLOWED_ORIGINS",
             message: "at least one origin is required".into(),
+        }),
+        (_, Some(origin)) if insecure == Some(origin) => Err(ConfigError {
+            variable: "ALLOWED_ORIGINS",
+            message: format!(
+                "{origin:?} is not encrypted; use https://, or set ALLOW_INSECURE_HTTP=true on a private network"
+            ),
         }),
         (_, Some(origin)) => Err(ConfigError {
             variable: "ALLOWED_ORIGINS",
@@ -129,6 +143,38 @@ fn origins(lookup: &impl Fn(&str) -> Option<String>) -> Result<Vec<String>, Conf
         }),
         _ => Ok(origins),
     }
+}
+
+fn is_insecure(origin: &str) -> bool {
+    origin
+        .strip_prefix("http://")
+        .is_some_and(|authority| !is_same_machine(authority))
+}
+
+fn is_same_machine(authority: &str) -> bool {
+    let host = match authority.rsplit_once(':') {
+        Some((host, port)) if port.bytes().all(|byte| byte.is_ascii_digit()) => host,
+        _ => authority,
+    };
+    let address = host.trim_start_matches('[').trim_end_matches(']');
+    host.eq_ignore_ascii_case("localhost")
+        || address
+            .parse::<IpAddr>()
+            .is_ok_and(|address| address.is_loopback())
+}
+
+fn storage_cipher(
+    lookup: &impl Fn(&str) -> Option<String>,
+) -> Result<Option<RecordCipher>, ConfigError> {
+    lookup("STORAGE_KEY")
+        .filter(|key| !key.is_empty())
+        .map(|key| {
+            RecordCipher::from_key(&key).map_err(|message| ConfigError {
+                variable: "STORAGE_KEY",
+                message,
+            })
+        })
+        .transpose()
 }
 
 #[cfg(test)]

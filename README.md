@@ -10,9 +10,11 @@ The server is configured through environment variables:
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `BIND_ADDRESS` | `0.0.0.0:8080` | Address and port the server listens on |
+| `BIND_ADDRESS` | `127.0.0.1:8080` | Address and port the server listens on; by default only this machine can reach it (the container listens on `0.0.0.0:8080`) |
 | `DATABASE_PATH` | `./data/bingo.sqlite` | SQLite database file, created if missing |
-| `ALLOWED_ORIGINS` | `http://localhost:7069` | Comma-separated frontend origins allowed for HTTP and WebSocket |
+| `STORAGE_KEY` | none | Encrypts the stored sessions; at least 32 characters, for example from `openssl rand -hex 32`. Without the same key they cannot be read again |
+| `ALLOWED_ORIGINS` | `http://localhost:7069` | Comma-separated frontend origins allowed for HTTP and WebSocket; they must use `https://` except on this machine |
+| `ALLOW_INSECURE_HTTP` | `false` | Accept `http://` origins from other machines. Connections are then not encrypted: only for a private network |
 | `INACTIVE_SESSION_HOURS` | `6` | Hours without commands or connected devices before a session is deleted |
 | `CLOSED_SESSION_RETENTION_HOURS` | `24` | Hours a closed session is kept before it is deleted |
 | `MAX_ACTIVE_SESSIONS` | `100` | Maximum number of sessions at the same time |
@@ -32,20 +34,15 @@ cargo run -p bingo-server
 ### Docker
 
 ```sh
-ALLOWED_ORIGINS=https://<user>.github.io docker compose -f deployment/compose.yaml up -d --build
+cp deployment/.env.example deployment/.env   # then set the domain, the site's address and the storage key
+docker compose -f deployment/compose.yaml up -d --build
 ```
 
-`deployment/compose.yaml` builds the image from `deployment/server/Dockerfile` (with the repository root as build context) and keeps the database in the `bingo-data` volume, so sessions survive container restarts.
+`deployment/compose.yaml` builds the image from `deployment/server/Dockerfile` (with the repository root as build context) and keeps the database in the `bingo-data` volume, so sessions survive container restarts. It also starts Caddy, which serves the server over HTTPS at `DOMAIN` and obtains its certificate; ports 80 and 443 must be reachable from the internet. Keep `STORAGE_KEY` safe: without it the stored sessions cannot be read.
 
 ### HTTPS
 
-A frontend served over HTTPS (such as GitHub Pages) can only reach a server that is also served over HTTPS (`https://` and `wss://`). Put the server behind a reverse proxy that terminates TLS and forwards WebSocket upgrades, and set `TRUST_PROXY_HEADERS=true` so the join attempt limit uses the real client address. Example with Caddy:
-
-```
-bingo.example.com {
-    reverse_proxy localhost:8080
-}
-```
+A frontend served over HTTPS (such as GitHub Pages) can only reach a server that is also served over HTTPS (`https://` and `wss://`). The compose file already does this. To use your own reverse proxy instead, start only the server with `docker compose -f deployment/compose.yaml up -d --build bingo-server` and forward HTTPS requests and WebSocket upgrades to `127.0.0.1:8080`, the only address it is published on. `TRUST_PROXY_HEADERS=true` makes the limits use the last address of `X-Forwarded-For`, so the proxy must add the client's address there. With another proxy in front, such as Cloudflare, configure yours to pass on the real client address.
 
 ### Protocol types
 
@@ -85,6 +82,7 @@ The site runs at `http://localhost:7069`, which the server allows by default. Ot
 QR codes and join links use the address the site was opened with, so a phone can only follow them if that address is reachable from it. With `192.168.1.20` standing for the computer's address on the local network:
 
 ```sh
+BIND_ADDRESS=0.0.0.0:8080 ALLOW_INSECURE_HTTP=true \
 ALLOWED_ORIGINS=http://localhost:7069,http://192.168.1.20:7069 cargo run -p bingo-server
 cd web
 VITE_SERVER_URL=http://192.168.1.20:8080 npm run dev -- --host
@@ -96,7 +94,8 @@ Then open `http://192.168.1.20:7069` on the computer, not `localhost`, so the QR
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `VITE_SERVER_URL` | `http://localhost:8080` | Server address used for HTTP and WebSocket (`https` becomes `wss`) |
+| `VITE_SERVER_URL` | `http://localhost:8080` | Server address used for HTTP and WebSocket (`https` becomes `wss`). A build needs `https://` except for this machine |
+| `VITE_ALLOW_INSECURE_HTTP` | `false` | Build for an `http://` server on another machine. Only for a private network |
 
 Variables can be set in the environment or in `web/.env.local`.
 

@@ -7,12 +7,17 @@ import { playwright } from '@vitest/browser-playwright';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { contentSecurityPolicy } from './build/content-security-policy.ts';
 import { ocrAssets } from './build/ocr-assets.ts';
+import { requireSecureServer } from './build/secure-server.ts';
 
 const webFolder = fileURLToPath(new URL('.', import.meta.url));
 const defaultServerUrl = 'http://localhost:8080';
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode, isPreview }) => {
   const env = loadEnv(mode, webFolder, 'VITE_');
+  const serverUrl = env.VITE_SERVER_URL || defaultServerUrl;
+  if (command === 'build' && !isPreview) {
+    requireSecureServer(serverUrl, env.VITE_ALLOW_INSECURE_HTTP === 'true');
+  }
   return {
     base: './',
     plugins: [
@@ -23,7 +28,7 @@ export default defineConfig(({ mode }) => {
         outdir: './src/paraglide',
         strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
       }),
-      contentSecurityPolicy(env.VITE_SERVER_URL || defaultServerUrl),
+      contentSecurityPolicy(serverUrl),
       ocrAssets(),
     ],
     build: {

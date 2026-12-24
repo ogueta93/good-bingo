@@ -81,6 +81,7 @@ pub async fn create_session(
             "too many sessions created, try again later",
         ));
     }
+    state.directory.make_room().await;
     let mut random = SystemRandom::new();
     let mut directory = state.directory.lock().await;
     directory.registry.ensure_capacity()?;
@@ -168,7 +169,7 @@ pub async fn health(State(state): State<Arc<AppState>>) -> StatusCode {
 }
 
 /// The last forwarded address is the one the trusted proxy added; the client can fake any before it.
-fn client_address(headers: &HeaderMap, peer: SocketAddr, trust_proxy: bool) -> IpAddr {
+pub fn client_address(headers: &HeaderMap, peer: SocketAddr, trust_proxy: bool) -> IpAddr {
     let forwarded = || {
         headers
             .get_all("x-forwarded-for")

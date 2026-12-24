@@ -57,3 +57,13 @@ fn an_ipv6_network_counts_as_one_address() {
     assert!(limiter.is_limited(ALICE, now));
     assert!(!limiter.is_limited(BOB, now));
 }
+
+#[test]
+fn a_budget_allows_a_burst_and_then_a_steady_rate() {
+    let start = Instant::now();
+    let mut budget = Budget::new(100, 5, start);
+    let spent = |budget: &mut Budget, at| (0..1_000).filter(|_| budget.spend(at)).count();
+    assert_eq!(spent(&mut budget, start), 100);
+    assert_eq!(spent(&mut budget, start + Duration::from_secs(2)), 10);
+    assert_eq!(spent(&mut budget, start + Duration::from_secs(3600)), 100);
+}
