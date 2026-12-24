@@ -1,13 +1,15 @@
 use bingo_domain::{
-    CardId, CardOrigin as DomainOrigin, CardStats, CardStyle as DomainCardStyle, Claim,
-    ClaimStatus as DomainClaimStatus, Currency as DomainCurrency, Figure as DomainFigure,
+    Award, AwardFigure, AwardKind as DomainAwardKind, CardId, CardOrigin as DomainOrigin,
+    CardStats, CardStyle as DomainCardStyle, Claim, ClaimStatus as DomainClaimStatus,
+    Currency as DomainCurrency, Figure as DomainFigure, FigureLeader, GameBalls,
     GamePhase as DomainPhase, Money, PlayerId, PlayerStats, Settlement,
 };
 use bingo_protocol::{
-    CardOrigin, CardStatsView, CardStyle, CardView, ClaimStatus, ClaimView, ConfigView, Currency,
-    Figure, GamePhase, GameView, HeldCardView, HostView, Layout, OwnCardView, PayoutView,
-    PlayerProgressView, PlayerStatsView, PlayerSummary, ProgressView, PublicView, SessionView,
-    SettlementView, StatsView, ViewRole,
+    AwardFigureView, AwardKind, AwardView, BestCardView, CardOrigin, CardStatsView, CardStyle,
+    CardView, ClaimStatus, ClaimView, ConfigView, Currency, Figure, FigureLeaderView, GalaView,
+    GameBallsView, GamePhase, GameView, HeldCardView, HostView, Layout, OwnCardView, PayoutView,
+    PlayerProgressView, PlayerStatsView, PlayerSummary, PodiumPlaceView, ProgressView, PublicView,
+    SessionView, SettlementView, StatsView, ViewRole,
 };
 
 use crate::access::{Role, TokenHash};
@@ -25,18 +27,18 @@ impl SessionService {
         Ok(SessionView {
             role: view_role,
             me: me.map(PlayerId::value),
-            public: self.public_view(),
+            public: self.public_view(role),
             own_cards: me.map(|player| self.own_cards(player)).unwrap_or_default(),
             host: (role == Role::Host).then(|| self.host_view()),
         })
     }
 
-    pub fn public_view(&self) -> PublicView {
+    pub fn public_view(&self, role: Role) -> PublicView {
         PublicView {
             game_code: self.game_code.to_string(),
             closed: self.session.is_closed(),
             config: self.config_view(),
-            game: self.game_view(),
+            game: self.game_view(role),
             auto_draw: self.auto_draw.view(),
             players: self
                 .session
@@ -52,8 +54,11 @@ impl SessionService {
             } else {
                 Vec::new()
             },
-            probabilities: self.probabilities.clone(),
+            probabilities: (role == Role::Display)
+                .then(|| self.probabilities.clone())
+                .flatten(),
             stats: self.stats_view(),
+            gala: self.gala_view(),
         }
     }
 
@@ -68,7 +73,11 @@ impl SessionService {
         }
     }
 
-    pub(crate) fn game_view(&self) -> GameView {
+    pub(crate) fn game_view(&self, role: Role) -> GameView {
+        let view_claim = match role {
+            Role::Host => judged_claim_view,
+            Role::Display | Role::Player(_) => claim_view,
+        };
         GameView {
             number: self.session.game_number().value(),
             phase: phase(self.session.game_phase()),
@@ -83,7 +92,7 @@ impl SessionService {
                 .collect(),
             line_open: self.session.is_figure_open(DomainFigure::Line),
             bingo_open: self.session.is_figure_open(DomainFigure::Bingo),
-            claims: self.session.claims().iter().map(claim_view).collect(),
+            claims: self.session.claims().iter().map(view_claim).collect(),
             settlement: self.session.settlement().map(settlement_view),
             winning_cards: self.winning_cards(),
         }
@@ -147,6 +156,41 @@ impl SessionService {
             .collect()
     }
 
+    pub(crate) fn gala_view(&self) -> Option<GalaView> {
+        let gala = self.session.gala()?;
+        Some(GalaView {
+            awards: gala
+                .awards
+                .iter()
+                .map(|award| self.award_view(award))
+                .collect(),
+            podium: gala
+                .podium
+                .iter()
+                .map(|place| PodiumPlaceView {
+                    player: place.player.value(),
+                    won_cents: cents(place.won),
+                })
+                .collect(),
+        })
+    }
+
+    fn award_view(&self, award: &Award) -> AwardView {
+        AwardView {
+            kind: award_kind(award.kind),
+            winners: award.winners.iter().map(|player| player.value()).collect(),
+            figure: match award.figure {
+                AwardFigure::Count(count) => AwardFigureView::Count { count },
+                AwardFigure::Amount(amount) => AwardFigureView::Amount {
+                    cents: cents(amount),
+                },
+                AwardFigure::Balls(balls) => AwardFigureView::Balls { balls },
+                AwardFigure::TimesTenths(tenths) => AwardFigureView::Times { tenths },
+            },
+            card: award.card.and_then(|card| self.card_view(card)),
+        }
+    }
+
     pub(crate) fn card_view(&self, card: CardId) -> Option<CardView> {
         Some(CardView {
             id: card.value(),
@@ -197,6 +241,9 @@ impl SessionService {
 
     pub(crate) fn stats_view(&self) -> StatsView {
         let totals = self.session.totals();
+        let ranking = self.session.player_ranking_by_amount();
+        let highlights = self.session.game_highlights();
+        let leaders = self.session.figure_leaders();
         StatsView {
             games_played: totals.games_played,
             total_pools_cents: cents(totals.total_pools),
@@ -208,12 +255,19 @@ impl SessionService {
                 .iter()
                 .map(card_stats_view)
                 .collect(),
-            player_ranking: self
-                .session
-                .player_ranking_by_amount()
+            player_ranking: ranking
                 .iter()
-                .map(|stats| self.player_stats_view(stats))
+                .map(|stats| self.player_stats_view(stats, &ranking))
                 .collect(),
+            biggest_pool_cents: cents(highlights.biggest_pool),
+            average_pool_cents: cents(highlights.average_pool),
+            fastest_game: highlights.fastest.map(game_balls_view),
+            slowest_game: highlights.slowest.map(game_balls_view),
+            average_line_balls_tenths: highlights.average_line_balls_tenths,
+            average_bingo_balls_tenths: highlights.average_bingo_balls_tenths,
+            number_draws: self.session.number_frequencies().to_vec(),
+            line_leader: leaders.line.map(figure_leader_view),
+            bingo_leader: leaders.bingo.map(figure_leader_view),
         }
     }
 
@@ -245,8 +299,9 @@ impl SessionService {
         }
     }
 
-    fn player_stats_view(&self, stats: &PlayerStats) -> PlayerStatsView {
+    fn player_stats_view(&self, stats: &PlayerStats, everyone: &[PlayerStats]) -> PlayerStatsView {
         let known = self.session.player(stats.player);
+        let highlights = self.session.player_highlights(stats, everyone);
         PlayerStatsView {
             player: stats.player.value(),
             nickname: known
@@ -260,7 +315,27 @@ impl SessionService {
             bingos_won: stats.bingos_won,
             total_won_cents: cents(stats.total_won),
             net_balance_cents: i32::try_from(stats.net_balance().cents()).unwrap_or(i32::MIN),
+            position: highlights.position,
+            biggest_prize_cents: highlights.biggest_prize.map(cents),
+            best_card: highlights.best_card.map(|(card, won)| BestCardView {
+                card: card.value(),
+                won_cents: cents(won),
+            }),
         }
+    }
+}
+
+fn game_balls_view(game: GameBalls) -> GameBallsView {
+    GameBallsView {
+        game: game.game.value(),
+        balls: game.balls,
+    }
+}
+
+fn figure_leader_view(leader: FigureLeader) -> FigureLeaderView {
+    FigureLeaderView {
+        player: leader.player.value(),
+        count: leader.count,
     }
 }
 
@@ -332,6 +407,14 @@ pub(crate) fn domain_figure(figure: Figure) -> DomainFigure {
     }
 }
 
+/// The claim as host controllers see it, with its verdict from the start.
+pub(crate) fn judged_claim_view(claim: &Claim) -> ClaimView {
+    ClaimView {
+        correct: Some(claim.correct),
+        ..claim_view(claim)
+    }
+}
+
 pub(crate) fn claim_view(claim: &Claim) -> ClaimView {
     ClaimView {
         id: claim.id.value(),
@@ -339,7 +422,7 @@ pub(crate) fn claim_view(claim: &Claim) -> ClaimView {
         player: claim.player.value(),
         figure: figure(claim.figure),
         position: claim.position.value(),
-        correct: claim.correct,
+        correct: (claim.status != DomainClaimStatus::Pending).then_some(claim.correct),
         status: match claim.status {
             DomainClaimStatus::Pending => ClaimStatus::Pending,
             DomainClaimStatus::Rejected => ClaimStatus::Rejected,
@@ -395,5 +478,32 @@ fn card_stats_view(stats: &CardStats) -> CardStatsView {
         lines_won: stats.lines_won,
         bingos_won: stats.bingos_won,
         total_won_cents: cents(stats.total_won),
+    }
+}
+
+fn award_kind(kind: DomainAwardKind) -> AwardKind {
+    match kind {
+        DomainAwardKind::PencilSharpener => AwardKind::PencilSharpener,
+        DomainAwardKind::CardRoyalty => AwardKind::CardRoyalty,
+        DomainAwardKind::Patron => AwardKind::Patron,
+        DomainAwardKind::Charity => AwardKind::Charity,
+        DomainAwardKind::Octopus => AwardKind::Octopus,
+        DomainAwardKind::Sniper => AwardKind::Sniper,
+        DomainAwardKind::LoyalJinx => AwardKind::LoyalJinx,
+        DomainAwardKind::Speedy => AwardKind::Speedy,
+        DomainAwardKind::Patience => AwardKind::Patience,
+        DomainAwardKind::OfficialJinx => AwardKind::OfficialJinx,
+        DomainAwardKind::HotStreak => AwardKind::HotStreak,
+        DomainAwardKind::SharingIsCaring => AwardKind::SharingIsCaring,
+        DomainAwardKind::Gambler => AwardKind::Gambler,
+        DomainAwardKind::Scrooge => AwardKind::Scrooge,
+        DomainAwardKind::PotHunter => AwardKind::PotHunter,
+        DomainAwardKind::CursedCard => AwardKind::CursedCard,
+        DomainAwardKind::Pinocchio => AwardKind::Pinocchio,
+        DomainAwardKind::Myopic => AwardKind::Myopic,
+        DomainAwardKind::Siesta => AwardKind::Siesta,
+        DomainAwardKind::Indecisive => AwardKind::Indecisive,
+        DomainAwardKind::CoffeeBreak => AwardKind::CoffeeBreak,
+        DomainAwardKind::NervousFinger => AwardKind::NervousFinger,
     }
 }

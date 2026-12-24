@@ -1,12 +1,10 @@
 import { render, screen } from '@testing-library/svelte';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import BallEntrance from '../../src/ui/components/BallEntrance.svelte';
 import Button from '../../src/ui/components/Button.svelte';
 import CardGrid from '../../src/ui/components/CardGrid.svelte';
 import Drum from '../../src/ui/components/Drum.svelte';
 import HudCounter from '../../src/ui/components/HudCounter.svelte';
-import MoneyIcon from '../../src/ui/components/MoneyIcon.svelte';
 import NeonFrame from '../../src/ui/components/NeonFrame.svelte';
 import Panel from '../../src/ui/components/Panel.svelte';
 import PayoutPanel from '../../src/ui/components/PayoutPanel.svelte';
@@ -98,13 +96,6 @@ describe('pixel icons', () => {
     const told = render(PixelIcon, { name: 'coin', tone: 'violet' });
     expect(told.container.querySelector('svg')).toHaveClass('tone-violet');
   });
-
-  it('draws money as a coin or a bag', () => {
-    const coin = render(MoneyIcon, {});
-    expect(coin.container.querySelector('svg')).toHaveAttribute('data-icon', 'coin');
-    const bag = render(MoneyIcon, { kind: 'bag' });
-    expect(bag.container.querySelector('svg')).toHaveAttribute('data-icon', 'bag');
-  });
 });
 
 describe('pixel digits for amounts', () => {
@@ -172,11 +163,6 @@ describe('own pieces on each screen', () => {
 });
 
 describe('same look in every build', () => {
-  it('never reads art from outside the site', () => {
-    const config = readFileSync('vite.config.ts', 'utf8');
-    expect(config).not.toMatch(/lottery-keno|\$kit|kit-pieces|VITE_ASSET_KIT/);
-  });
-
   it('uses no image elements for its pieces', () => {
     const { container } = render(HudCounter, { label: 'Balls', value: '12/90', icon: 'ball' });
     render(PayoutPanel, { title: 'Prizes', sign: 'Prizes', sections: [{ rows: [{ label: 'Pool', amount: '5,00 €', icon: 'coin' }] }] });

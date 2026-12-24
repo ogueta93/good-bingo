@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanNickname, isValidNickname, MAX_NICKNAME_LENGTH, nicknameOf } from '../../src/domain/nickname';
 import { playerView } from '../support/player-view';
+import { playerStats, sessionStats } from '../support/stats';
 
 describe('nicknames', () => {
   it('accepts 1 to 20 characters after trimming', () => {
@@ -17,27 +18,10 @@ describe('nicknames', () => {
   it('names current players, players who left, and unknown players', () => {
     const view = playerView({
       public: {
-        stats: {
+        stats: sessionStats({
           gamesPlayed: 1,
-          totalPoolsCents: 0,
-          totalPrizesCents: 0,
-          hostShareCents: 0,
-          cardRanking: [],
-          playerRanking: [
-            {
-              player: 9,
-              nickname: 'Leo',
-              left: true,
-              gamesPlayed: 1,
-              cardsPlayed: 1,
-              totalSpentCents: 100,
-              linesWon: 0,
-              bingosWon: 0,
-              totalWonCents: 0,
-              netBalanceCents: -100,
-            },
-          ],
-        },
+          playerRanking: [playerStats({ player: 9, nickname: 'Leo', left: true })],
+        }),
       },
     });
     expect(nicknameOf(view, 3)).toBe('Ana');

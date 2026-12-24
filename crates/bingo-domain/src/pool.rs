@@ -8,6 +8,7 @@ use crate::series::Series;
 use crate::values::{CardId, PlayerId, SeriesId};
 
 pub const MAX_CARDS_PER_PLAYER: usize = 24;
+pub const MAX_SERIES: u32 = 100;
 const MAX_UNIQUE_SERIES_ATTEMPTS: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +40,9 @@ impl CardPool {
         count: u32,
         random: &mut R,
     ) -> Result<Vec<CardId>, SessionError> {
+        if count == 0 || count > MAX_SERIES.saturating_sub(self.next_series) {
+            return Err(SessionError::InvalidSeriesCount);
+        }
         let mut added = Vec::new();
         for _ in 0..count {
             let series = self.generate_unique_series(random)?;

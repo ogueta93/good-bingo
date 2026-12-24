@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { m } from '../../src/paraglide/messages';
 import { access, FakeFullscreen, startingView } from '../support/fakes';
-import { renderApp } from '../support/app';
-import { FakeSpeaker, MemoryVoicePreference } from '../support/fakes';
+import { currentAddress, renderApp } from '../support/app';
+import { FakeAudioPlayer, MemoryVoicePreference } from '../support/fakes';
 
 const PLAY = { name: 'role', role: 'player', gameCode: 'ABC123' } as const;
 const DIEGO = access({ gameCode: 'ABC123', role: 'player', token: 'diego-token', player: 1 });
@@ -63,7 +63,7 @@ describe('role screens', () => {
 
   it('send a device without access to the join form for that game', async () => {
     const app = renderApp({ name: 'role', role: 'display', gameCode: 'ABC123' }, [DIEGO]);
-    await waitFor(() => expect(window.location.hash).toBe('#/join/ABC123?as=display'));
+    await waitFor(() => expect(currentAddress()).toBe('/join/ABC123?as=display'));
     expect(screen.getByLabelText(m.field_game_code())).toHaveValue('ABC123');
     expect(app.connections).toEqual([]);
   });
@@ -74,7 +74,7 @@ describe('role screens', () => {
       app.transport.latest.open();
       app.transport.latest.receive({ type: 'rejected', requestId: null, code: 'token_revoked', message: '' });
     });
-    await waitFor(() => expect(window.location.hash).toBe('#/?notice=lostAccess'));
+    await waitFor(() => expect(currentAddress()).toBe('/?notice=lostAccess'));
     expect(await screen.findByText(m.notice_lost_access())).toBeInTheDocument();
     expect(app.accesses.all()).toEqual([OTHER]);
   });
@@ -98,7 +98,7 @@ describe('role screens', () => {
     await user.click(screen.getByRole('button', { name: m.cancel_button() }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(app.accesses.all()).toEqual([HOST, OTHER]);
-    expect(window.location.hash).toBe('#/host/ABC123?tab=game');
+    expect(currentAddress()).toBe('/host/ABC123?tab=game');
   });
 
   it('forget only this access when leaving is confirmed with the keyboard', async () => {
@@ -108,7 +108,7 @@ describe('role screens', () => {
     await user.keyboard('{Enter}');
     screen.getByRole('button', { name: m.leave_device_confirm() }).focus();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(window.location.hash).toBe('#/'));
+    await waitFor(() => expect(currentAddress()).toBe('/'));
     expect(app.accesses.all()).toEqual([OTHER]);
     expect(app.transport.latest.closed).toBe(true);
   });
@@ -125,7 +125,10 @@ describe('role screens', () => {
 
   it('close the connection when going back to the entry screen', async () => {
     const app = await connectedApp();
-    window.location.hash = '#/';
+    act(() => {
+      window.history.replaceState(null, '', '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
     await waitFor(() => expect(screen.getByRole('button', { name: m.join_button() })).toBeInTheDocument());
     expect(app.transport.latest.closed).toBe(true);
     expect(app.accesses.all()).toEqual([DIEGO, OTHER]);
@@ -144,7 +147,7 @@ describe('fullscreen button', () => {
       { name: 'role', role: role.role, gameCode: 'ABC123' },
       [role.stored],
       undefined,
-      new FakeSpeaker(),
+      new FakeAudioPlayer(),
       new MemoryVoicePreference(),
       { fullscreen },
     );
@@ -189,5 +192,26 @@ describe('fullscreen button', () => {
     expect(screen.getByRole('button', { name: m.fullscreen_enter_button({}, { locale: 'es' }) })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: m.leave_title({}, { locale: 'es' }) })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: m.resting_title({}, { locale: 'es' }) })).toBeInTheDocument();
+  });
+});
+
+describe('sound', () => {
+  const SILENT_ROLES = [
+    { role: 'player', stored: DIEGO, view: 'diego' },
+    { role: 'host', stored: HOST, view: 'host' },
+  ] as const;
+
+  it.each(SILENT_ROLES)('stays off on the $role screen', async (role) => {
+    const audio = new FakeAudioPlayer();
+    const app = renderApp({ name: 'role', role: role.role, gameCode: 'ABC123' }, [role.stored], undefined, audio, new MemoryVoicePreference(true));
+    await act(() => {
+      app.transport.latest.open();
+      app.transport.latest.receive({ type: 'snapshot', view: startingView(role.view) });
+    });
+
+    expect(screen.queryByRole('button', { name: m.voice_label() })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.music_button() })).not.toBeInTheDocument();
+    expect(audio.sounds).toEqual([]);
+    expect(audio.loops).toEqual([]);
   });
 });

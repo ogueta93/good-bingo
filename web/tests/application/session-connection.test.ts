@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FIRST_RETRY_MS,
   MAX_RETRY_MS,
+  MAX_SILENCE_MS,
   REPLY_TIMEOUT_MS,
   SessionConnection,
 } from '../../src/application/session-connection';
@@ -17,6 +18,7 @@ import {
 } from '../support/fakes';
 
 const PROTOCOL_VERSION = 7;
+const ONLY_THE_SILENCE_WATCH = 1;
 
 function setup() {
   const transport = new FakeTransport();
@@ -64,7 +66,7 @@ describe('SessionConnection', () => {
     const { transport, connection } = connected();
     expect(connection.status.current.kind).toBe('connected');
     expect(connection.state.current?.view).toEqual(startingView('diego'));
-    transport.latest.receive({ type: 'event', event: { type: 'sessionClosed' } });
+    transport.latest.receive({ type: 'event', event: { type: 'sessionClosed', gala: null } });
     expect(connection.state.current?.view.public.closed).toBe(true);
   });
 
@@ -81,7 +83,7 @@ describe('SessionConnection', () => {
 
     await expect(accepted).resolves.toBeUndefined();
     await expect(rejected.catch(failureOf)).resolves.toEqual({ kind: 'server', code: 'forbidden' });
-    expect(timer.pending).toBe(0);
+    expect(timer.pending).toBe(ONLY_THE_SILENCE_WATCH);
   });
 
   it('fails a command that gets no reply in time', async () => {
@@ -89,6 +91,49 @@ describe('SessionConnection', () => {
     const command = connection.send({ type: 'drawBall' });
     timer.advance(REPLY_TIMEOUT_MS);
     await expect(command.catch(failureOf)).resolves.toEqual({ kind: 'connection' });
+  });
+
+  it('reconnects when a command gets no reply', async () => {
+    const { transport, connection, timer } = connected();
+    const command = connection.send({ type: 'drawBall' });
+    timer.advance(REPLY_TIMEOUT_MS);
+    await expect(command).rejects.toBeDefined();
+    expect(connection.status.current.kind).toBe('reconnecting');
+    timer.advance(FIRST_RETRY_MS);
+    expect(transport.sockets).toHaveLength(2);
+    authenticate(transport);
+    expect(connection.status.current.kind).toBe('connected');
+  });
+
+  it('reconnects when the server goes silent', () => {
+    const { transport, connection, timer } = connected();
+    timer.advance(MAX_SILENCE_MS - 1);
+    expect(connection.status.current.kind).toBe('connected');
+    timer.advance(1);
+    expect(connection.status.current.kind).toBe('reconnecting');
+    timer.advance(FIRST_RETRY_MS);
+    authenticate(transport);
+    expect(connection.status.current.kind).toBe('connected');
+  });
+
+  it('stays connected while heartbeats arrive', () => {
+    const { transport, connection, timer } = connected();
+    const before = connection.state.current;
+    for (let beat = 0; beat < 10; beat++) {
+      timer.advance(25_000);
+      transport.latest.receive({ type: 'heartbeat' });
+    }
+    expect(connection.status.current.kind).toBe('connected');
+    expect(connection.state.current).toBe(before);
+    expect(transport.sockets).toHaveLength(1);
+  });
+
+  it('stops watching once disposed', () => {
+    const { transport, connection, timer } = connected();
+    connection.dispose();
+    timer.advance(MAX_SILENCE_MS * 2);
+    expect(timer.pending).toBe(0);
+    expect(transport.sockets).toHaveLength(1);
   });
 
   it('fails commands at once while not connected', async () => {
@@ -154,7 +199,7 @@ describe('SessionConnection', () => {
     const opened = transport.sockets.length;
     signals.recover();
     expect(transport.sockets.length).toBe(opened + 1);
-    expect(timer.pending).toBe(0);
+    expect(timer.pending).toBe(ONLY_THE_SILENCE_WATCH);
     signals.recover();
     expect(transport.sockets.length).toBe(opened + 1);
     expect(connection.status.current.kind).toBe('reconnecting');
@@ -240,9 +285,9 @@ describe('SessionConnection', () => {
     const old = transport.latest;
     transport.latest.drop();
     timer.advance(FIRST_RETRY_MS);
-    old.receive({ type: 'event', event: { type: 'sessionClosed' } });
+    old.receive({ type: 'event', event: { type: 'sessionClosed', gala: null } });
     old.drop();
     expect(connection.state.current?.view.public.closed).toBe(false);
-    expect(timer.pending).toBe(0);
+    expect(timer.pending).toBe(ONLY_THE_SILENCE_WATCH);
   });
 });

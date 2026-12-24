@@ -6,15 +6,21 @@ import { svelteTesting } from '@testing-library/svelte/vite';
 import { playwright } from '@vitest/browser-playwright';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { contentSecurityPolicy } from './build/content-security-policy.ts';
+import { notFoundPage } from './build/not-found-page.ts';
 import { ocrAssets } from './build/ocr-assets.ts';
+import { requireSecureServer } from './build/secure-server.ts';
 
 const webFolder = fileURLToPath(new URL('.', import.meta.url));
 const defaultServerUrl = 'http://localhost:8080';
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode, isPreview }) => {
   const env = loadEnv(mode, webFolder, 'VITE_');
+  const serverUrl = env.VITE_SERVER_URL || defaultServerUrl;
+  if (command === 'build' && !isPreview) {
+    requireSecureServer(serverUrl, env.VITE_ALLOW_INSECURE_HTTP === 'true');
+  }
   return {
-    base: './',
+    base: env.VITE_BASE_PATH || '/',
     plugins: [
       svelte(),
       svelteTesting(),
@@ -23,8 +29,9 @@ export default defineConfig(({ mode }) => {
         outdir: './src/paraglide',
         strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
       }),
-      contentSecurityPolicy(env.VITE_SERVER_URL || defaultServerUrl),
+      contentSecurityPolicy(serverUrl),
       ocrAssets(),
+      notFoundPage(),
     ],
     build: {
       assetsInlineLimit: 0,

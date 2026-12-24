@@ -2,9 +2,10 @@
 import type { AutoDrawView } from "./AutoDrawView";
 import type { CardView } from "./CardView";
 import type { ConfigView } from "./ConfigView";
+import type { GalaView } from "./GalaView";
 import type { GameView } from "./GameView";
 import type { PlayerSummary } from "./PlayerSummary";
 import type { ProbabilitiesView } from "./ProbabilitiesView";
 import type { StatsView } from "./StatsView";
 
-export type PublicView = { gameCode: string, closed: boolean, config: ConfigView, game: GameView, autoDraw: AutoDrawView, players: Array<PlayerSummary>, availableCards: Array<CardView>, probabilities: ProbabilitiesView | null, stats: StatsView, };
+export type PublicView = { gameCode: string, closed: boolean, config: ConfigView, game: GameView, autoDraw: AutoDrawView, players: Array<PlayerSummary>, availableCards: Array<CardView>, probabilities: ProbabilitiesView | null, stats: StatsView, gala: GalaView | null, };

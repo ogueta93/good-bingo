@@ -1,7 +1,7 @@
 mod support;
 
 use bingo_application::{AppError, Role};
-use bingo_protocol::{Command, ErrorCode, Event, Figure, GamePhase, PROTOCOL_VERSION};
+use bingo_protocol::{Command, ErrorCode, Event, Figure, GamePhase};
 use support::*;
 
 struct Game {
@@ -25,11 +25,6 @@ fn game_in_play() -> Game {
         diego_id,
         display,
     }
-}
-
-#[test]
-fn the_protocol_version_reflects_the_aborted_game() {
-    assert_eq!(PROTOCOL_VERSION, 8);
 }
 
 #[test]
@@ -60,7 +55,10 @@ fn every_role_hears_of_the_aborted_game_and_gets_a_fresh_view() {
 
     assert!(applied.resync);
     for role in [Role::Host, Role::Player(game.diego_id), Role::Display] {
-        assert_eq!(seen_by(&applied, role), vec![Event::GameAborted { game: 1 }]);
+        assert_eq!(
+            seen_by(&applied, role),
+            vec![Event::GameAborted { game: 1 }]
+        );
     }
 }
 

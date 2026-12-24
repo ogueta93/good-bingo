@@ -60,7 +60,6 @@
 
 <form class="form" onsubmit={submit} novalidate>
   <div class="fields">
-    <div class="wide"><CurrencyField bind:value={currency} /></div>
     <MoneyField
       id="{id}-price"
       label={m.field_price()}
@@ -79,7 +78,8 @@
       hint={m.series_hint({ perSeries: CARDS_PER_SERIES, cards: (isValidSeriesCount(series) ? series : 0) * CARDS_PER_SERIES })}
     />
     <PrizeSplitFields {id} bind:linePercentage bind:hostPercentage />
-    <div class="wide"><CheckField id="{id}-rounding" label={m.field_rounding()} hint={m.rounding_hint()} bind:checked={rounding} /></div>
+    <CurrencyField bind:value={currency} />
+    <CheckField id="{id}-rounding" label={m.field_rounding()} hint={m.rounding_hint()} bind:checked={rounding} />
   </div>
   <ErrorMessage failure={submission.failure} />
   <Button type="submit" icon="ticket" busy={submission.busy}>{m.create_button()}</Button>
@@ -98,7 +98,15 @@
     gap: var(--space-3);
   }
 
-  .wide {
+  .fields :global(.check-field) {
+    display: contents;
+  }
+
+  .fields :global(.choice) {
+    align-self: end;
+  }
+
+  .fields :global(.check-field > .hint) {
     grid-column: 1 / -1;
   }
 </style>

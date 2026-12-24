@@ -4,7 +4,7 @@ import { PixelRaster, type PixelLayer } from './pixel-raster';
 
 export const ICON_SIZE = 12;
 
-export type IconName = 'coin' | 'bag' | 'ticket' | 'winner' | 'ball' | 'board' | 'scratch' | 'mark' | 'star' | 'rest' | 'exit' | 'person' | 'back' | 'next' | 'filter' | 'sort' | 'check' | 'cross' | 'minus' | 'plus' | 'pause' | 'speaker' | 'muted' | 'settings' | 'line' | 'camera' | 'fullscreen' | 'fullscreenExit' | 'viewCarousel' | 'viewList' | 'viewCompact';
+export type IconName = 'coin' | 'bag' | 'ticket' | 'winner' | 'ball' | 'board' | 'scratch' | 'mark' | 'star' | 'rest' | 'exit' | 'person' | 'back' | 'next' | 'filter' | 'sort' | 'check' | 'cross' | 'minus' | 'plus' | 'pause' | 'speaker' | 'muted' | 'music' | 'settings' | 'line' | 'camera' | 'fullscreen' | 'fullscreenExit' | 'viewCarousel' | 'viewList' | 'viewCompact';
 
 type Paint = (x: number, y: number) => string;
 type Mask = (x: number, y: number) => boolean;
@@ -189,6 +189,9 @@ const DRAW: Record<Exclude<IconName, DetailedIconName>, (raster: PixelRaster) =>
     raster.pattern(0, 0, SPEAKER, SPEAKER_KEYS);
     raster.pattern(8, 4, ['w..w', '.ww.', '.ww.', 'w..w'], { w: 'w' });
   },
+  music(raster) {
+    raster.pattern(0, 0, MUSIC, SPEAKER_KEYS);
+  },
   pause(raster) {
     shape(raster, (x, y) => box(2, 1, 4, 10)(x, y) || box(7, 1, 9, 10)(x, y), (x, y) => lit('t', x, y));
   },
@@ -222,6 +225,7 @@ export const ICON_TONES: Record<IconName, NeonTone> = {
   pause: 'cyan',
   speaker: 'green',
   muted: 'steel',
+  music: 'pink',
   settings: 'cyan',
   camera: 'cyan',
   fullscreen: 'cyan',
@@ -244,6 +248,21 @@ const SPEAKER = [
   '....oto',
   '.....oo',
   '.......',
+];
+
+const MUSIC = [
+  '...ooooooooo',
+  '...olllllllo',
+  '...ottttttto',
+  '...otoooooto',
+  '...oto...oto',
+  '...oto...oto',
+  '...oto...oto',
+  '.oooto.oooto',
+  'olltto' + 'olltto',
+  'ottffo' + 'ottffo',
+  '.oooo.' + '.oooo.',
+  '............',
 ];
 
 const SPEAKER_KEYS = { o: 'o', t: 't', l: 'l', f: 'f' };

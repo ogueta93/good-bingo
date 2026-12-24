@@ -1,3 +1,4 @@
+import type { Mix } from '../domain/sounds';
 import type { ClientMessage } from '../lib/protocol/ClientMessage';
 import type { CreateSessionRequest } from '../lib/protocol/CreateSessionRequest';
 import type { CreateSessionResponse } from '../lib/protocol/CreateSessionResponse';
@@ -46,11 +47,32 @@ export interface Timer {
   cancel(handle: TimerHandle): void;
 }
 
-export interface Speaker {
+export interface AudioPlayer {
   readonly available: boolean;
   needsActivation(): boolean;
-  speak(text: string, lang: string): Promise<void>;
-  cancel(): void;
+  preload(urls: readonly string[]): void;
+  play(url: string, volume?: number): PlayingSound;
+  /** Repeats one track, replacing the one looping before. */
+  loop(url: string, volume: number): void;
+  loopVolume(volume: number): void;
+  stopLoop(fadeMs: number): void;
+  stopAll(): void;
+}
+
+export interface PlayingSound {
+  /** Resolves when the sound ends, fails or is stopped. */
+  readonly finished: Promise<void>;
+  fadeTo(volume: number, fadeMs: number): void;
+  stop(): void;
+}
+
+export interface SoundCatalog {
+  url(clip: string): string | undefined;
+}
+
+export interface MixPreference {
+  load(): Mix;
+  save(mix: Mix): void;
 }
 
 export interface VoicePreference {

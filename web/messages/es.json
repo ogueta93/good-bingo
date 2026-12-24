@@ -2,6 +2,8 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app_title": "Good Bingo",
   "app_tagline": "Bingo de 90 bolas para jugar en casa",
+  "created_by": "Creado por",
+  "source_code": "Código fuente",
   "language_label": "Idioma",
   "language_es": "Español",
   "language_en": "English",
@@ -36,7 +38,7 @@
   "field_price": "Precio del cartón",
   "field_line_percentage": "Premio de línea (%)",
   "field_series": "Series de cartones",
-  "series_hint": "Cada serie tiene {perSeries} cartones: {cards} en total.",
+  "series_hint": "{cards} cartones, {perSeries} por serie.",
   "invalid_amount": "Escribe un importe mayor que cero, por ejemplo 1,50.",
   "notice_lost_access": "Este acceso ya no es válido. Vuelve a unirte a la partida.",
   "notice_outdated": "Hay una versión nueva de la web. Recarga la página para seguir.",
@@ -143,13 +145,9 @@
   "host_tab_access": "Acceso",
   "game_title": "Partida nº {number}",
   "session_closed": "Sesión cerrada",
-  "cards_in_play": "Cartones en juego: {count}",
-  "prize_pool": "Bote: {amount}",
-  "balls_drawn": "{count} de {total} bolas",
   "hud_balls": "Bolas",
   "hud_cards": "Cartones",
   "hud_pool": "Bote",
-  "hud_players": "Jugadores",
   "drum_empty_notice": "El bombo está vacío. Pausa para resolver el bingo.",
   "draw_ball_button": "Sacar bola",
   "pause_button": "Pausar",
@@ -158,12 +156,16 @@
   "game_finished_text": "La partida ha terminado.",
   "see_results_button": "Ver resultados",
   "next_game_button": "Siguiente partida",
-  "board_title": "Bolas sacadas",
   "close_session_title": "Cerrar la sesión",
-  "close_session_hint": "Termina la sesión para todos. Los resultados se pueden seguir viendo.",
+  "close_session_hint": "Termina la sesión para todos, sin gala. Los resultados se pueden seguir viendo.",
   "close_session_button": "Cerrar la sesión",
   "close_session_confirm_title": "¿Cerrar la sesión?",
   "close_session_confirm_text": "No se podrá jugar más en esta sesión. Esto no se puede deshacer.",
+  "close_with_gala_hint": "Termina la sesión con la entrega de premios en la tele.",
+  "close_with_gala_button": "Gala de premios",
+  "close_with_gala_confirm_title": "¿Empezar la gala de premios?",
+  "close_with_gala_confirm_text": "La gala empezará en la tele y la sesión quedará cerrada. No se podrá jugar más. Esto no se puede deshacer.",
+  "close_with_gala_confirm_button": "Empezar",
   "settings_title": "Ajustes de la próxima partida",
   "save_settings_button": "Guardar ajustes",
   "settings_saved": "Ajustes guardados.",
@@ -400,21 +402,6 @@
   "filter_series": "Serie",
   "series_all": "Todas",
   "filter_clear": "Quitar filtros",
-  "cards_matching": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "1 cartón",
-        "countPlural=other": "{count} cartones"
-      }
-    }
-  ],
   "favourites_count": [
     {
       "declarations": [
@@ -488,7 +475,6 @@
   "others_won_line": "Línea para {winners}",
   "others_won_bingo": "Bingo para {winners}",
   "winner_entry": "{nickname} (cartón nº {card})",
-  "my_balance_title": "Tu saldo",
   "balance_net": "Neto",
   "your_prize": "{label} (tú)",
   "me_title": "Tu nombre",
@@ -564,17 +550,9 @@
   "display_prize_single": "Premio: {amount}",
   "display_prize_each": "{amount} cada uno",
   "display_prize_per_card": "{amount} por cartón",
-  "voice_on_button": "Activar la voz",
-  "voice_off_button": "Silenciar la voz",
-  "voice_activate_button": "Toca aquí para activar la voz",
-  "voice_unavailable": "La voz no está disponible en este dispositivo.",
-  "voice_ready": "Voz activada.",
-  "voice_label": "Voz",
-  "call_ball": "{number}. {digits}",
-  "call_claim_line": "{nickname} canta línea",
-  "call_claim_bingo": "{nickname} canta bingo",
-  "call_won_line": "La línea es para {names}",
-  "call_won_bingo": "El bingo es para {names}",
+  "voice_on_button": "Activar el sonido",
+  "voice_off_button": "Silenciar el sonido",
+  "voice_label": "Sonido",
   "error_claim_not_correct": "Ese canto no es correcto y no puede ganar.",
   "error_line_still_open": "Primero hay que cantar línea: el bingo se canta después.",
   "claim_offer_line": "¡Línea! Ver cartón {card}",
@@ -585,8 +563,6 @@
   "discard_claim_button": "Descartar canto",
   "display_rejected_line": "La línea de {names} no es correcta",
   "display_rejected_bingo": "El bingo de {names} no es correcto",
-  "call_rejected_line": "La línea de {nickname} no es correcta. Seguimos jugando",
-  "call_rejected_bingo": "El bingo de {nickname} no es correcto. Seguimos jugando",
   "display_claims_line_many": "¡{names} cantan línea!",
   "display_claims_bingo_many": "¡{names} cantan bingo!",
   "display_rejected_label": "Cantos no correctos",
@@ -601,7 +577,6 @@
   "display_paused": "Partida en pausa",
   "display_recent_balls": "Últimas bolas",
   "display_more_players": "y {count} más",
-  "card_taken": "Tuyo",
   "release_short": "Quitar",
   "filters_button": "Filtros",
   "filters_done": [
@@ -669,7 +644,7 @@
   "claim_offer_many_bingo": "¡Bingo! Ver cartón {card} · {index}/{count}",
   "paused_plain_notice": "Partida en pausa.",
   "field_host_percentage": "Game Master (%)",
-  "bingo_share_hint": "El bingo se lleva el resto: {percent}",
+  "bingo_share_hint": "Para el bingo: {percent}",
   "split_too_high": "La línea y el Game Master suman más del 100 %.",
   "claim_marks_legend": "Marcas del jugador al cantar · en amarillo, bolas salidas · en rojo, marcas de números que no han salido",
   "auto_draw_off": "Apagado",
@@ -772,7 +747,7 @@
   "hud_card_price": "Por cartón",
   "hud_line_claimed": "Cobrada",
   "field_rounding": "Redondeo",
-  "rounding_hint": "El premio de cada jugador se redondea hacia abajo a múltiplos de 5 céntimos para pagarlo fácilmente. Lo que sobre va al bote extra de la siguiente partida.",
+  "rounding_hint": "Los premios se redondean hacia abajo a múltiplos de 5 céntimos. Lo que sobra va al bote extra de la siguiente partida.",
   "field_extra_pot": "Bote extra de esta partida",
   "extra_pot_hint": "Se suma al bote cuando empieza la partida.",
   "save_extra_pot_button": "Guardar bote extra",
@@ -795,6 +770,7 @@
   "scanner_retake_button": "Otra foto",
   "scanner_preparing": "Preparando el lector…",
   "scanner_reading": "Leyendo los números…",
+  "scanner_photo_unreadable": "No se puede abrir esta foto. Prueba con otra, en JPG o PNG.",
   "scanner_failed": "No se ha podido leer el cartón.",
   "scanner_retry_button": "Reintentar",
   "scanner_type_button": "Escribirlo a mano",
@@ -830,5 +806,412 @@
   "fullscreen_leave_button": "Salir de pantalla completa",
   "display_too_small_title": "Pantalla demasiado pequeña para el modo TV",
   "display_too_small_text": "El modo TV necesita una pantalla horizontal de al menos {width} × {height}. Gira el dispositivo, agranda la ventana o pasa a pantalla completa.",
-  "display_leave_button": "Salir del modo TV"
+  "display_leave_button": "Salir del modo TV",
+  "music_button": "Música y volumen",
+  "sound_panel_music": "Música",
+  "sound_panel_playing": "Sonando: {title}",
+  "sound_panel_up_next": "Sonará: {title}",
+  "sound_panel_silent": "La música suena cuando no se están sacando bolas.",
+  "previous_track_button": "Canción anterior",
+  "next_track_button": "Canción siguiente",
+  "sound_panel_volume": "Volumen",
+  "volume_voice": "Voz",
+  "volume_effects": "Efectos",
+  "volume_music": "Música",
+  "sound_panel_close": "Cerrar",
+  "stats_title": "Estadísticas de la sesión",
+  "stats_you_title": "Tú",
+  "stats_session_title": "La sesión",
+  "stats_others_title": "Otros jugadores",
+  "stats_games_title": "Partidas",
+  "stats_ranking_title": "Clasificación",
+  "stats_cards_title": "Cartones más premiados",
+  "stats_numbers_title": "Números",
+  "stats_lines": "Líneas",
+  "stats_bingos": "Bingos",
+  "stats_biggest_prize": "Mayor premio",
+  "stats_best_card": "Mejor cartón",
+  "stats_position": "Puesto en la clasificación",
+  "stats_position_value": "{position}º",
+  "stats_total_prizes": "Repartido en premios",
+  "stats_most_drawn": "El número que más sale",
+  "stats_least_drawn": "El número que menos sale",
+  "stats_most_drawn_list": "Los que más salen",
+  "stats_least_drawn_list": "Los que menos salen",
+  "stats_draws": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 vez",
+        "countPlural=other": "{count} veces"
+      }
+    }
+  ],
+  "stats_top_winners": "Los que más ganan",
+  "stats_podium": "Podio",
+  "stats_line_leader": "Más líneas",
+  "stats_bingo_leader": "Más bingos",
+  "stats_card": "Cartón {card}",
+  "stats_fastest_game": "Partida más rápida",
+  "stats_slowest_game": "Partida más lenta",
+  "stats_game_balls": "Partida {game} · {balls} bolas",
+  "stats_biggest_pool": "Bote más grande",
+  "stats_average_pool": "Bote medio",
+  "stats_average_line_balls": "Bolas para línea (media)",
+  "stats_average_bingo_balls": "Bolas para bingo (media)",
+  "stats_figures": "Líneas {lines} · Bingos {bingos}",
+  "stats_cards_played": "Cartones {cards}",
+  "stats_lines_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 línea",
+        "countPlural=other": "{count} líneas"
+      }
+    }
+  ],
+  "stats_bingos_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 bingo",
+        "countPlural=other": "{count} bingos"
+      }
+    }
+  ],
+  "award_pencil_sharpener_title": "El Afilalápices",
+  "award_pencil_sharpener_text": "Al que más punta le ha sacado al lápiz: el rey de las líneas.",
+  "award_pencil_sharpener_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 línea",
+        "countPlural=other": "{count} líneas"
+      }
+    }
+  ],
+  "award_card_royalty_title": "Rey o Reina del Cartón",
+  "award_card_royalty_text": "Cantó bingo más veces que nadie. ¡Larga vida a su majestad!",
+  "award_card_royalty_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 bingo",
+        "countPlural=other": "{count} bingos"
+      }
+    }
+  ],
+  "award_patron_title": "El Mecenas",
+  "award_patron_text": "Gracias a su generosidad esta noche hubo premios. Nadie gastó más.",
+  "award_patron_figure": "{amount} invertidos",
+  "award_charity_title": "ONG del Bingo",
+  "award_charity_text": "Su balance está tan en rojo que ya es una ONG. ¡Gracias por financiarnos a todos!",
+  "award_charity_figure": "{amount} donados al bote",
+  "award_octopus_title": "El Pulpo",
+  "award_octopus_text": "Más cartones a la vez que brazos para marcarlos.",
+  "award_octopus_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 cartón a la vez",
+        "countPlural=other": "{count} cartones a la vez"
+      }
+    }
+  ],
+  "award_sniper_title": "El Francotirador",
+  "award_sniper_text": "Poco gasto, mucho premio: cada euro suyo rindió como ninguno.",
+  "award_sniper_figure": "×{times} lo invertido",
+  "award_loyal_jinx_title": "Fiel pero Gafe",
+  "award_loyal_jinx_text": "Jugó todas las partidas… y no ganó ni una. Fidelidad absoluta, suerte nula.",
+  "award_loyal_jinx_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida, 0 premios",
+        "countPlural=other": "{count} partidas, 0 premios"
+      }
+    }
+  ],
+  "award_speedy_title": "Speedy González",
+  "award_speedy_text": "Cantó el bingo más rápido de la noche. ¿Tenía el bombo trucado?",
+  "award_speedy_figure": "Bingo en {balls} bolas",
+  "award_patience_title": "Paciencia de Santo",
+  "award_patience_text": "Esperó, esperó y esperó… hasta cantar el bingo más lento de la noche.",
+  "award_patience_figure": "Bingo en {balls} bolas",
+  "award_official_jinx_title": "El Gafe Oficial",
+  "award_official_jinx_text": "La racha más larga sin oler un premio. Que alguien le preste un trébol.",
+  "award_official_jinx_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida seguida sin premio",
+        "countPlural=other": "{count} partidas seguidas sin premio"
+      }
+    }
+  ],
+  "award_hot_streak_title": "Racha de Fuego",
+  "award_hot_streak_text": "Encadenó premios como si nada. Sospechoso, muy sospechoso.",
+  "award_hot_streak_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida seguida con premio",
+        "countPlural=other": "{count} partidas seguidas con premio"
+      }
+    }
+  ],
+  "award_sharing_is_caring_title": "Compartir es Vivir",
+  "award_sharing_is_caring_text": "Siempre gana… pero a medias. Nadie ha tenido que repartir más premios.",
+  "award_sharing_is_caring_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 premio compartido",
+        "countPlural=other": "{count} premios compartidos"
+      }
+    }
+  ],
+  "award_gambler_title": "El Ludópata",
+  "award_gambler_text": "Más cartones que nadie en toda la noche. ¿Alguien ha avisado a su familia?",
+  "award_gambler_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 cartón en la noche",
+        "countPlural=other": "{count} cartones en la noche"
+      }
+    }
+  ],
+  "award_scrooge_title": "El Rácano",
+  "award_scrooge_text": "Un cartón y gracias. Ni uno más en toda la noche.",
+  "award_scrooge_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida con un solo cartón",
+        "countPlural=other": "{count} partidas con un solo cartón"
+      }
+    }
+  ],
+  "award_pot_hunter_title": "Cazador de Botes",
+  "award_pot_hunter_text": "Se llevó el premio más gordo de la noche. Que invite a la próxima ronda.",
+  "award_pot_hunter_figure": "Premio de {amount}",
+  "award_cursed_card_title": "El Cartón Maldito",
+  "award_cursed_card_text": "El cartón más gafe de la noche: jugó y jugó sin premio. Y alguien insistió en elegirlo.",
+  "award_cursed_card_figure": [
+    {
+      "declarations": [
+        "input count",
+        "input card",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Cartón {card}: 1 partida sin premio",
+        "countPlural=other": "Cartón {card}: {count} partidas sin premio"
+      }
+    }
+  ],
+  "award_pinocchio_title": "Pinocho",
+  "award_pinocchio_text": "Cantó lo que no tenía. Más cantos en falso que nadie.",
+  "award_pinocchio_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 canto en falso",
+        "countPlural=other": "{count} cantos en falso"
+      }
+    }
+  ],
+  "award_myopic_title": "El Miope del Año",
+  "award_myopic_text": "Marcaba números que no habían salido. Que alguien le gradúe la vista.",
+  "award_myopic_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 número mal marcado",
+        "countPlural=other": "{count} números mal marcados"
+      }
+    }
+  ],
+  "award_siesta_title": "La Siesta",
+  "award_siesta_text": "Tenía premio y ni se enteraba: cantó varias bolas tarde más veces que nadie.",
+  "award_siesta_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 canto tardío",
+        "countPlural=other": "{count} cantos tardíos"
+      }
+    }
+  ],
+  "award_indecisive_title": "El Indeciso",
+  "award_indecisive_text": "Coge cartón, suelta cartón… Nadie devolvió más cartones antes de decidirse.",
+  "award_indecisive_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 cartón devuelto",
+        "countPlural=other": "{count} cartones devueltos"
+      }
+    }
+  ],
+  "award_coffee_break_title": "El del Cafelito",
+  "award_coffee_break_text": "Más partidas descansando que nadie. ¿Otro cafelito?",
+  "award_coffee_break_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 partida descansando",
+        "countPlural=other": "{count} partidas descansando"
+      }
+    }
+  ],
+  "award_nervous_finger_title": "Dedo Nervioso",
+  "award_nervous_finger_text": "Marca, desmarca, marca, desmarca… El dedo más nervioso de la sala.",
+  "award_nervous_finger_figure": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "1 número desmarcado",
+        "countPlural=other": "{count} números desmarcados"
+      }
+    }
+  ],
+  "session_closed_notice": "La sesión ha terminado. ¡Gracias por jugar!",
+  "session_closed_gala_notice": "La sesión ha terminado. ¡Mira la TV: empieza la gala de premios!",
+  "gala_title": "Gran Gala de Premios",
+  "gala_subtitle": "Siempre hay premios para todos",
+  "gala_and_the_winner": "Y el premio es para…",
+  "gala_podium_title": "El podio de la noche",
+  "gala_place_1": "1.º",
+  "gala_place_2": "2.º",
+  "gala_place_3": "3.º",
+  "gala_no_podium": "Esta noche nadie se llevó dinero… ¡la casa siempre gana!",
+  "gala_thanks": "¡Gracias por jugar!",
+  "gala_more_winners": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "y 1 más",
+        "countPlural=other": "y {count} más"
+      }
+    }
+  ]
 }

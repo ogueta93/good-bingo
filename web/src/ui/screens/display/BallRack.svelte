@@ -3,6 +3,7 @@
   import { fly } from 'svelte/transition';
   import { m } from '../../../paraglide/messages';
   import Ball from '../../components/Ball.svelte';
+  import { prefersReducedMotion } from '../../reduced-motion';
 
   interface Props {
     balls: readonly number[];
@@ -12,8 +13,7 @@
   let { balls, slots }: Props = $props();
 
   const MOVE_MS = 350;
-  const motion =
-    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : MOVE_MS;
+  const motion = prefersReducedMotion() ? 0 : MOVE_MS;
 </script>
 
 <section class="rack" aria-label={m.display_recent_balls()} style:--slots={slots}>
@@ -60,10 +60,10 @@
     display: grid;
     place-items: center;
     aspect-ratio: 1;
-    container-type: inline-size;
   }
 
   li :global(.ball.l) {
-    --size: 100cqi;
+    width: 100%;
+    height: 100%;
   }
 </style>

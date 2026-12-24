@@ -244,7 +244,7 @@ The congratulations for the winners of a figure are not part of that list: nothi
 
 A message about several players SHALL name all of them in a single sentence that grows with each name, and the announcement SHALL fit the screen.
 
-A claim, rejection or pause announcement SHALL appear in the centre and, after a couple of seconds, glide smoothly up to the height of the top bar while shrinking, never rising so high that a message of several lines is cut at the top of the screen, and the dimming behind it SHALL clear, so the board stays visible while the message remains. With reduced motion it SHALL appear there directly. The congratulations SHALL stay in the centre until they go away: six seconds for the line and eight seconds for the bingo. They SHALL then fade out smoothly instead of vanishing at once.
+A claim, rejection or pause announcement SHALL appear in the centre and, after a couple of seconds, glide smoothly up to the height of the top bar while shrinking, never rising so high that a message of several lines is cut at the top of the screen, and the dimming behind it SHALL clear, so the board stays visible while the message remains. With reduced motion it SHALL appear there directly. The congratulations SHALL stay in the centre until they go away: four and a half seconds for the line and eight seconds for the bingo, as long as their winning sounds. They SHALL then fade out smoothly instead of vanishing at once.
 
 Winning is the high point of the game, so the congratulations SHALL be a spectacle in the app's neon pixel style: a flash, slowly turning light rays, a rain of spinning pixel coins, a burst of stars, a giant "LINE!" or "BINGO!" that flickers on inside a frame of chasing bulbs, and then the winners, their prize and their winning cards appearing one after another. The congratulations SHALL use the whole screen with a see-through frame over a dark backdrop, so the effects stay visible behind the winners and the cards, and the "LINE!" or "BINGO!" sign SHALL be translucent too so the effects show through it while the draw behind is dimmed. With reduced motion it SHALL be shown still, without the rays, the coins and the stars.
 
@@ -256,11 +256,11 @@ When a figure is won, only the congratulations SHALL be shown, without mentionin
 
 #### Scenario: Line won with manual drawing
 - **WHEN** the host awards the line to Ana and keeps drawing by hand
-- **THEN** the display celebrates Ana's line with the light rays, the coin rain and the giant "LINE!", her prize and her card, for six seconds even if the next ball is drawn meanwhile
+- **THEN** the display celebrates Ana's line with the light rays, the coin rain and the giant "LINE!", her prize and her card, for four and a half seconds even if the next ball is drawn meanwhile
 
 #### Scenario: Bingo claimed during the line congratulations
-- **WHEN** Leo claims bingo three seconds into the congratulations for Ana's line
-- **THEN** "Leo claims bingo!" appears at the top bar while Ana's congratulations go on until their six seconds are over
+- **WHEN** Leo claims bingo two seconds into the congratulations for Ana's line
+- **THEN** "Leo claims bingo!" appears at the top bar while Ana's congratulations go on until their four and a half seconds are over
 
 #### Scenario: Bingo won during the line congratulations
 - **WHEN** the host awards Leo the bingo while Ana's line is still being celebrated
@@ -348,3 +348,25 @@ TV mode SHALL need a landscape screen of at least 1024×600 CSS pixels. On a sma
 #### Scenario: Leaving TV mode from the notice
 - **WHEN** the user presses the leave button of the notice
 - **THEN** the usual leave confirmation opens
+
+### Requirement: Statistics alternate with the player list
+While card selection is open and at least one game of the session has finished, the box that lists the players SHALL alternate every 10 seconds with a session statistics box, starting with the player list. Before the first game finishes, the player list SHALL stay without alternating. With reduced motion, the boxes SHALL switch without animation.
+
+#### Scenario: Second game card selection
+- **WHEN** the first game has finished and the host opens the next game
+- **THEN** the display shows the player list, after 10 seconds the statistics box, and after 10 more seconds the player list again
+
+#### Scenario: First game
+- **WHEN** card selection is open for the first game of the session
+- **THEN** the display shows only the player list
+
+### Requirement: Session statistics on the display
+The statistics box SHALL show the games played and the total paid in prizes; a podium of up to 3 players who won the most money with their amounts, leaving out players who won nothing; the fastest and the slowest game with their numbers and the balls needed for the bingo; the player with the most lines and the player with the most bingos; and the 5 most and 5 least drawn numbers as balls with how many times. It SHALL never show the host's share.
+
+#### Scenario: Statistics after two games
+- **WHEN** two games have finished and the statistics box is shown
+- **THEN** it shows 2 games, the total paid in prizes, the podium, the fastest and slowest games, the line and bingo leaders, and the 5 most and 5 least drawn numbers
+
+#### Scenario: Only one winner so far
+- **WHEN** only Carmen has won money in the session
+- **THEN** the podium shows only Carmen

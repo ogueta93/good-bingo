@@ -88,6 +88,21 @@ describe('session state', () => {
     expect(next.view.public.game.extraPotCents).toBe(0);
   });
 
+  it('closes the session with its gala and tells the players', () => {
+    const gala = { awards: [], podium: [{ player: 1, wonCents: 300 }] };
+    const state = applyEvent(stateWith({ phase: 'finished' }), { type: 'sessionClosed', gala });
+
+    expect(state.view.public).toMatchObject({ closed: true, gala });
+    expect(state.notice).toEqual({ kind: 'sessionClosed', gala: true });
+  });
+
+  it('closes the session without a gala', () => {
+    const state = applyEvent(stateWith(), { type: 'sessionClosed', gala: null });
+
+    expect(state.view.public).toMatchObject({ closed: true, gala: null });
+    expect(state.notice).toEqual({ kind: 'sessionClosed', gala: false });
+  });
+
   it('announces expelled players without changing the view', () => {
     const before = stateWith();
     const state = applyEvent(before, { type: 'playerExpelled', nickname: 'Ana' });

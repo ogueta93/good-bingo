@@ -115,7 +115,11 @@ When a game finishes, the host controller SHALL show its settlement: the prize p
 - **THEN** each player shows what they spent, what they won and their net balance
 
 ### Requirement: Next game and closing
-After a game finishes, the host SHALL be able to open the next game. While no game is drawing or paused, the host SHALL be able to close the session after confirming it. Closing SHALL warn that it cannot be undone. Once the session is closed, the host controller SHALL show it as closed and offer no game controls.
+After a game finishes, the host SHALL be able to open the next game. While no game is drawing or paused, the host SHALL be offered two ways to end the session, each after confirming it:
+- **Close session**: closes the session for good, with no awards gala;
+- **Awards gala**: closes the session and starts the awards gala on the TV. It SHALL be offered only when at least one game has finished, and SHALL stand out as the festive choice.
+
+Both confirmations SHALL warn that closing cannot be undone, and the gala one SHALL say that the gala will start on the TV. Once the session is closed, the host controller SHALL show it as closed and offer no game controls.
 
 #### Scenario: Next game
 - **WHEN** the host opens the next game after game 1 finishes
@@ -123,7 +127,15 @@ After a game finishes, the host SHALL be able to open the next game. While no ga
 
 #### Scenario: Closing confirmed
 - **WHEN** the host confirms closing the session
-- **THEN** every device shows the session as closed and the host controller offers no game controls
+- **THEN** every device shows the session as closed, no gala plays and the host controller offers no game controls
+
+#### Scenario: Closing with the gala
+- **WHEN** the host confirms closing with the awards gala after two finished games
+- **THEN** the session is closed and the TV starts the awards gala
+
+#### Scenario: No gala before a finished game
+- **WHEN** the host is in card selection of the first game
+- **THEN** only the plain close is offered
 
 #### Scenario: Closing cancelled
 - **WHEN** the host cancels the closing confirmation
@@ -234,3 +246,28 @@ On short landscape screens, the host's game box SHALL show the drum or board vie
 #### Scenario: Card selection on a phone held sideways
 - **WHEN** the host marks payments on an 844×390 phone in landscape
 - **THEN** the start drawing bar scrolls with the page and does not cover the payments list
+
+### Requirement: Game highlights for the host
+The host results SHALL show, besides the session totals, the biggest pool and the average pool per game, the fastest and the slowest game with their ball counts, and the average balls needed for the line and for the bingo.
+
+#### Scenario: Game highlights
+- **WHEN** the host opens the results after three games needing 48, 61 and 50 balls for the bingo
+- **THEN** the results show game 1 as the fastest with 48 balls, game 2 as the slowest with 61 balls and the average balls for the bingo
+
+### Requirement: Rankings for the host
+The host results SHALL show the player ranking by amount won with each player's games, cards, spending, winnings, net balance, lines and bingos, including players who left; the 5 cards with the most prizes with their lines, bingos and amount won; and the 5 most and the 5 least drawn numbers with how many times.
+
+#### Scenario: Player ranking
+- **WHEN** the host opens the results after three games
+- **THEN** the players are listed by amount won, each with games, cards, spent, won, net balance, lines and bingos
+
+#### Scenario: Cards and numbers
+- **WHEN** the host opens the results after some games
+- **THEN** the results list the 5 cards with the most prizes and the 5 most and 5 least drawn numbers with their counts
+
+### Requirement: Settings open with current values
+The settings dialog SHALL show the session's current values every time it opens, including changes made from another host controller, and SHALL NOT keep edits the host did not save.
+
+#### Scenario: Two host controllers
+- **WHEN** one host controller changes the price to 2.00 and another then opens the settings
+- **THEN** the second one shows 2.00

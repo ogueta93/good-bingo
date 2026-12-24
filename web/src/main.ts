@@ -4,8 +4,10 @@ import { SessionConnection } from './application/session-connection';
 import { SessionEntry } from './application/session-entry';
 import { HostCommands } from './application/host-commands';
 import { PlayerCommands } from './application/player-commands';
-import { BallCaller } from './application/ball-caller';
+import { DisplaySound } from './application/display-sound';
+import { BrowserAudioPlayer } from './adapters/browser-audio-player';
 import { BrowserCamera } from './adapters/browser-camera';
+import { BundledSoundCatalog } from './adapters/bundled-sound-catalog';
 import { BrowserNetworkSignals } from './adapters/browser-network-signals';
 import { BrowserTimer } from './adapters/browser-timer';
 import { BrowserWebSocketTransport } from './adapters/browser-websocket';
@@ -14,9 +16,9 @@ import { GridLocator } from './adapters/grid-locator';
 import { BrowserFullscreen } from './adapters/browser-fullscreen';
 import { FetchSessionApi } from './adapters/fetch-session-api';
 import { LocalStorageAccessStore } from './adapters/local-storage-access-store';
+import { LocalStorageMixPreference } from './adapters/local-storage-mix-preference';
 import { LocalStorageVoicePreference } from './adapters/local-storage-voice-preference';
 import { TesseractCardRecognizer } from './adapters/tesseract-card-recognizer';
-import { WebSpeechSpeaker } from './adapters/web-speech-speaker';
 import { getLocale } from './paraglide/runtime';
 import App from './ui/App.svelte';
 import { servicesContext } from './ui/services';
@@ -31,9 +33,12 @@ const accesses = new LocalStorageAccessStore(window.localStorage);
 const entry = new SessionEntry(new FetchSessionApi(endpoints.http), accesses, timer);
 const transport = new BrowserWebSocketTransport(endpoints.socket);
 const signals = new BrowserNetworkSignals(window, document);
-const ballCaller = new BallCaller(
-  new WebSpeechSpeaker(window.speechSynthesis, navigator),
+const displaySound = new DisplaySound(
+  new BrowserAudioPlayer(typeof Audio === 'undefined' ? undefined : () => new Audio(), navigator),
+  new BundledSoundCatalog(),
   new LocalStorageVoicePreference(window.localStorage),
+  new LocalStorageMixPreference(window.localStorage),
+  timer,
 );
 
 document.documentElement.lang = getLocale();
@@ -41,10 +46,10 @@ document.documentElement.lang = getLocale();
 const target = document.getElementById('app') as HTMLElement;
 const context = servicesContext({
   entry,
-  ballCaller,
+  displaySound,
   fullscreen: new BrowserFullscreen(document),
   camera: new BrowserCamera(window.isSecureContext, navigator.mediaDevices),
-  recognizer: new TesseractCardRecognizer(new URL('ocr/', document.baseURI).href),
+  recognizer: new TesseractCardRecognizer(new URL(`${import.meta.env.BASE_URL}ocr/`, window.location.origin).href),
   locator: new GridLocator(),
   connect: (access) =>
     new SessionConnection(access, {

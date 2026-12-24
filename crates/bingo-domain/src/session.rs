@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use crate::awards::{Award, Gala};
 use crate::card::{Card, CardLayout, CardOrigin};
 use crate::claims::{Claim, ClaimId, Figure};
 use crate::drum::{DrawnBall, Drum};
@@ -13,7 +14,10 @@ use crate::prizes::{PrizeDistribution, Settlement};
 use crate::probability::{WinProbabilities, WinProbabilityEstimator};
 use crate::progress::Progress;
 use crate::random::RandomSource;
-use crate::stats::{CardStats, GameRecord, PlayerStats, SessionLedger, SessionTotals};
+use crate::stats::{
+    CardStats, FigureLeaders, GameHighlights, GameRecord, NUMBERS, PlayerHighlights, PlayerStats,
+    SessionLedger, SessionTotals,
+};
 use crate::values::{BallNumber, CardId, Currency, GameNumber, Money, Percentage, PlayerId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +102,7 @@ pub struct Session {
     paid: BTreeSet<PlayerId>,
     extra_pot: Money,
     closed: bool,
+    gala: Option<Gala>,
 }
 
 impl Session {
@@ -106,9 +111,6 @@ impl Session {
         series: u32,
         random: &mut R,
     ) -> Result<CommandOutcome<Session>, SessionError> {
-        if series == 0 {
-            return Err(SessionError::InvalidSeriesCount);
-        }
         let mut pool = CardPool::default();
         let cards = pool.add_series(series, random)?;
         let session = Self {
@@ -120,6 +122,7 @@ impl Session {
             paid: BTreeSet::new(),
             extra_pot: Money::ZERO,
             closed: false,
+            gala: None,
         };
         Ok(CommandOutcome::new(
             session,
@@ -238,9 +241,6 @@ impl Session {
         random: &mut R,
     ) -> Result<CommandOutcome<Vec<CardId>>, SessionError> {
         self.ensure_selection_open()?;
-        if count == 0 {
-            return Err(SessionError::InvalidSeriesCount);
-        }
         let cards = self.pool.add_series(count, random)?;
         Ok(CommandOutcome::new(
             cards.clone(),
@@ -287,6 +287,17 @@ impl Session {
             player,
             card,
         }))
+    }
+
+    /// A release the player made themselves, which counts towards the session awards.
+    pub fn release_own(
+        &mut self,
+        player: PlayerId,
+        card: CardId,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        let outcome = self.release(player, card)?;
+        self.game.note_release(player);
+        Ok(outcome)
     }
 
     pub fn register_physical(
@@ -347,7 +358,15 @@ impl Session {
             return Err(SessionError::NoPlayersPaid);
         }
         let played = self.played_cards()?;
-        let pool = self.game.start(self.config, played, self.extra_pot)?;
+        let resting = self
+            .players
+            .all_present()
+            .filter(|player| player.is_resting())
+            .map(|player| player.id)
+            .collect();
+        let pool = self
+            .game
+            .start(self.config, played, self.extra_pot, resting)?;
         self.extra_pot = Money::ZERO;
         Ok(CommandOutcome::new(
             pool,
@@ -440,12 +459,6 @@ impl Session {
                 .iter()
                 .map(|number| SessionEvent::NumberUnmarked { card, number }),
         );
-        events.extend(
-            correction
-                .marked
-                .iter()
-                .map(|number| SessionEvent::NumberMarked { card, number }),
-        );
         Ok(CommandOutcome::new(claim, events))
     }
 
@@ -515,6 +528,27 @@ impl Session {
         Ok(CommandOutcome::event(SessionEvent::SessionClosed))
     }
 
+    pub fn close_with_gala<R: RandomSource + ?Sized>(
+        &mut self,
+        random: &mut R,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        if self.ledger.records().is_empty() {
+            self.ensure_open()?;
+            return Err(SessionError::InvalidSessionState);
+        }
+        let outcome = self.close()?;
+        self.gala = self.ledger.gala(random);
+        Ok(outcome)
+    }
+
+    pub fn gala(&self) -> Option<&Gala> {
+        self.gala.as_ref()
+    }
+
+    pub fn awards(&self) -> Vec<Award> {
+        self.ledger.awards()
+    }
+
     pub fn is_closed(&self) -> bool {
         self.closed
     }
@@ -529,6 +563,10 @@ impl Session {
 
     pub fn players(&self) -> impl Iterator<Item = &Player> {
         self.players.all_present()
+    }
+
+    pub fn has_ever_had_players(&self) -> bool {
+        !self.players.is_empty()
     }
 
     pub fn player(&self, player: PlayerId) -> Option<&Player> {
@@ -657,6 +695,26 @@ impl Session {
 
     pub fn player_ranking_by_amount(&self) -> Vec<PlayerStats> {
         self.ledger.player_ranking_by_amount()
+    }
+
+    pub fn game_highlights(&self) -> GameHighlights {
+        self.ledger.game_highlights()
+    }
+
+    pub fn number_frequencies(&self) -> [u32; NUMBERS] {
+        self.ledger.number_frequencies()
+    }
+
+    pub fn player_highlights(
+        &self,
+        player: &PlayerStats,
+        everyone: &[PlayerStats],
+    ) -> PlayerHighlights {
+        self.ledger.player_highlights(player, everyone)
+    }
+
+    pub fn figure_leaders(&self) -> FigureLeaders {
+        self.ledger.figure_leaders()
     }
 
     fn submit_claim(

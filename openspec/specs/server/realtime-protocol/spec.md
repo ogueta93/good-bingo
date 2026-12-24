@@ -57,7 +57,7 @@ A player's view SHALL additionally contain that player's cards with their number
 - **THEN** Diego's view includes his cards and marks and not Alejandro's
 
 ### Requirement: Host private view
-A host controller's view SHALL additionally contain the host code, every card held by each player with its numbers and origin, the suggested winners for each figure with pending claims, and the pending link codes of each player.
+A host controller's view SHALL additionally contain the host code, every card held by each player with its numbers and origin, the suggested winners for each figure with pending claims, the verdict of each waiting claim, and the pending link codes of each player.
 
 #### Scenario: Host sees suggested winners
 - **WHEN** the game is paused with pending line claims
@@ -114,11 +114,11 @@ After every accepted command, every connected device of the session SHALL receiv
 - **THEN** Diego's devices and host controllers receive the mark and Alejandro's devices do not
 
 ### Requirement: Probability updates
-After every ball drawn and every resolved figure, the server SHALL recompute win probabilities and send them to every connected device. Probability computation SHALL NOT delay the delivery of the ball itself.
+After every ball drawn and every resolved figure, the server SHALL recompute win probabilities and send them to every connected display, the only role that shows them. Probability computation SHALL NOT delay the delivery of the ball itself.
 
 #### Scenario: New probabilities after a ball
 - **WHEN** a ball is drawn
-- **THEN** devices first receive the ball and then the updated probabilities
+- **THEN** displays first receive the ball and then the updated probabilities
 
 ### Requirement: Several devices per player
 A player MAY be connected from several devices with the same token, and all of them SHALL receive the same updates.
@@ -153,18 +153,14 @@ A player SHALL be able to reserve, quick pick and release cards, mark and unmark
 - **THEN** the command is rejected with a forbidden error
 
 ### Requirement: Player linking is broadcast
-When a device joins as a player with a link code, every connected device of the session SHALL be told that the player is now linked, and host controllers SHALL stop seeing that link code as pending. The protocol version SHALL increase so outdated sites are asked to reload.
+When a device joins as a player with a link code, every connected device of the session SHALL be told that the player is now linked, and host controllers SHALL stop seeing that link code as pending.
 
 #### Scenario: Paper player links a phone while the host watches
 - **WHEN** Carmen's phone joins with the link code the host generated for her
 - **THEN** every device sees Carmen as linked and the host controllers no longer list her link code
 
-#### Scenario: Site built for the previous protocol
-- **WHEN** a site built for the previous protocol version connects
-- **THEN** it is rejected with the unsupported version error and asked to reload
-
 ### Requirement: Winning cards are public
-The public view of the current game SHALL include the winning cards: every card of a winning claim and every card a correction made a winner. Each SHALL have its number, its series if any, and its layout, and SHALL be listed once even if it won line and bingo. Other players' cards SHALL stay private until they win. The protocol version SHALL increase so outdated sites are asked to reload.
+The public view of the current game SHALL include the winning cards: every card of a winning claim and every card a correction made a winner. Each SHALL have its number, its series if any, and its layout, and SHALL be listed once even if it won line and bingo. Other players' cards SHALL stay private until they win.
 
 #### Scenario: Line winner in the view
 - **WHEN** a display connects after the line was won by card 12
@@ -179,7 +175,7 @@ The public view of the current game SHALL include the winning cards: every card 
 - **THEN** it has the layouts of the winning cards only, never of other players' cards
 
 #### Scenario: Outdated site
-- **WHEN** a site built for the previous protocol version connects
+- **WHEN** a site built for an older protocol version connects
 - **THEN** it is rejected as unsupported and asked to reload
 
 ### Requirement: Winning cards follow resolutions
@@ -198,19 +194,16 @@ When a figure is resolved and when the host corrects the winners, every device S
 - **THEN** the winning cards of the public view are empty
 
 ### Requirement: Claim verdicts are public
-Every claim in the public view and in the claim submitted event SHALL carry its verdict, correct or incorrect, so every role can show it. Rejecting a claim SHALL be broadcast to every device as a claim rejected event with the rejected claim. The protocol version SHALL increase so outdated sites are asked to reload.
+A claim SHALL carry its verdict, correct or incorrect, for every role once it no longer waits. While it waits, only host controllers SHALL receive its verdict; displays and players SHALL receive the claim without it, so nobody learns it from the browser before the host resolves it. Rejecting a claim SHALL be broadcast to every device as a claim rejected event with the rejected claim.
 
 #### Scenario: Wrong claim reaches the host
 - **WHEN** Ana claims line with a row that is not fully drawn
-- **THEN** every device receives Ana's claim as waiting with an incorrect verdict
+- **THEN** host controllers receive Ana's claim as waiting with an incorrect verdict
+- **AND** displays and players receive it as waiting, without a verdict
 
 #### Scenario: Host discards the claim
 - **WHEN** the host rejects Ana's claim
 - **THEN** every device receives a claim rejected event and sees the claim as rejected
-
-#### Scenario: Site built for the previous protocol
-- **WHEN** a site built for protocol version 4 connects
-- **THEN** it is rejected with the unsupported version error and asked to reload
 
 ### Requirement: Claim rule errors
 A bingo claim while the line is open SHALL be answered with the line still open error code. Resolving a figure with an incorrect claim selected SHALL be answered with the claim not correct error code. Marking a number that has not been drawn SHALL be accepted.
@@ -288,7 +281,7 @@ The configuration view SHALL carry the rounding option, settable when creating t
 - **THEN** every connected device receives an extra-pot-changed event with 150 cents
 
 ### Requirement: Aborted game in the protocol
-The host SHALL be able to send an abort game command. When accepted, the server SHALL broadcast a game aborted event with the game number to every device and then send every device a fresh view of the session, with automatic drawing turned off. The protocol version SHALL increase so outdated sites are asked to reload.
+The host SHALL be able to send an abort game command. When accepted, the server SHALL broadcast a game aborted event with the game number to every device and then send every device a fresh view of the session, with automatic drawing turned off.
 
 #### Scenario: Host aborts
 - **WHEN** the host sends the abort game command during game 2
@@ -297,3 +290,14 @@ The host SHALL be able to send an abort game command. When accepted, the server 
 #### Scenario: Player tries to abort
 - **WHEN** a player device sends the abort game command
 - **THEN** the command is rejected as forbidden
+
+### Requirement: Heartbeat
+The server SHALL send every authenticated connection a heartbeat at least every 25 seconds. It SHALL close a connection from which nothing, not even the automatic answer to its pings, arrives for 60 seconds, or that does not accept a message for 10 seconds, and treat the device as disconnected.
+
+#### Scenario: Phone without battery
+- **WHEN** a player's phone runs out of battery without closing its connection
+- **THEN** within about a minute every device sees the player as disconnected
+
+#### Scenario: Quiet display
+- **WHEN** a display stays open for an hour without anything happening in the session
+- **THEN** its connection stays open

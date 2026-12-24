@@ -4,7 +4,9 @@ pub mod config;
 mod directory;
 mod http;
 pub mod journal;
+mod pending;
 mod rate_limit;
+pub mod record_cipher;
 mod state;
 mod ws;
 
@@ -14,13 +16,23 @@ use std::sync::Arc;
 use axum::Router;
 use axum::http::{HeaderValue, Method, header};
 use axum::routing::{get, post};
-use bingo_application::{JOURNAL_VERSION, SessionService};
+use axum::serve::ListenerExt;
+use bingo_application::{AppError, GameCode, JOURNAL_VERSION, SessionService};
+use thiserror::Error;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 use crate::config::Config;
 use crate::journal::{JournalError, SqliteJournal};
 use crate::state::AppState;
+
+#[derive(Debug, Error)]
+enum RestoreError {
+    #[error(transparent)]
+    Journal(#[from] JournalError),
+    #[error(transparent)]
+    Session(#[from] AppError),
+}
 
 pub struct Server {
     listener: tokio::net::TcpListener,
@@ -29,7 +41,11 @@ pub struct Server {
 
 impl Server {
     pub async fn bind(config: Config) -> Result<Self, Box<dyn std::error::Error>> {
-        let journal = SqliteJournal::open(&config.database_path).await?;
+        let journal =
+            SqliteJournal::open(&config.database_path, config.storage_cipher.clone()).await?;
+        if config.storage_cipher.is_none() {
+            tracing::warn!("STORAGE_KEY is not set: sessions are stored without encryption");
+        }
         let listener = tokio::net::TcpListener::bind(config.bind_address).await?;
         let state = Arc::new(AppState::new(config, journal));
         restore(&state).await?;
@@ -45,8 +61,14 @@ impl Server {
         shutdown: impl Future<Output = ()> + Send + 'static,
     ) -> std::io::Result<()> {
         tracing::info!(bind_address = %self.local_addr()?, "server listening");
+        // Without this, an event sent right after a reply waits about 40 ms for its acknowledgement.
+        let listener = self.listener.tap_io(|stream| {
+            if let Err(error) = stream.set_nodelay(true) {
+                tracing::debug!(%error, "could not disable the send delay");
+            }
+        });
         axum::serve(
-            self.listener,
+            listener,
             router(self.state).into_make_service_with_connect_info::<SocketAddr>(),
         )
         .with_graceful_shutdown(shutdown)
@@ -83,29 +105,27 @@ fn cors(origins: &[String]) -> CorsLayer {
 }
 
 async fn restore(state: &AppState) -> Result<(), JournalError> {
-    let stored = state.journal.load_all().await?;
-    let mut directory = state.directory.lock().await;
-    for (code, records) in stored {
-        if records
-            .first()
-            .is_some_and(|first| first.version < JOURNAL_VERSION)
-        {
-            state.journal.delete(&code).await?;
-            tracing::warn!(game = %code.as_str(), "discarded a session stored with an older journal version");
-            continue;
-        }
-        match SessionService::replay(&records) {
-            Ok(service) => {
-                let tokens: Vec<_> = service.device_tokens().cloned().collect();
-                let handle = actor::spawn(service, state.actor_context());
-                directory.insert(code, tokens, handle);
-            }
-            Err(error) => {
-                tracing::error!(game = %code.as_str(), %error, "could not restore a session");
-            }
+    for raw in state.journal.codes().await? {
+        if let Err(error) = restore_session(state, &raw).await {
+            tracing::error!(game = %raw, %error, "skipped a stored session that could not be restored");
         }
     }
-    tracing::info!(sessions = directory.registry.len(), "sessions restored");
+    let sessions = state.directory.lock().await.registry.len();
+    tracing::info!(sessions, "sessions restored");
+    Ok(())
+}
+
+async fn restore_session(state: &AppState, raw: &str) -> Result<(), RestoreError> {
+    let code = GameCode::parse(raw)?;
+    if state.journal.version(&code).await? < JOURNAL_VERSION {
+        state.journal.delete(&code).await?;
+        tracing::warn!(game = %code, "discarded a session stored with an older journal version");
+        return Ok(());
+    }
+    let service = SessionService::replay(&state.journal.load(&code).await?)?;
+    let tokens: Vec<_> = service.device_tokens().cloned().collect();
+    let handle = actor::spawn(service, state.actor_context());
+    state.directory.lock().await.insert(code, tokens, handle);
     Ok(())
 }
 

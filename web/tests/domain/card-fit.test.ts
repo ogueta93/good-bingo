@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { balancedColumns, bestCardWidth, bestGroupedCardWidth } from '../../src/domain/card-fit';
+import { balancedColumns, bestGroupedCardWidth } from '../../src/domain/card-fit';
 
 const NO_FRAME = () => ({ width: 0, height: 0 });
 
 describe('card fit', () => {
-  it('fills the room with the best grid of single cards', () => {
-    expect(bestCardWidth(1, { width: 400, height: 1000, gap: 0 }, 0.5, 1000)).toBe(400);
-    expect(bestCardWidth(4, { width: 400, height: 100, gap: 0 }, 0.5, 1000)).toBe(100);
-    expect(bestCardWidth(2, { width: 1000, height: 1000, gap: 0 }, 0.5, 300)).toBe(300);
-  });
-
   it('balances the cards over the rows', () => {
     expect(balancedColumns(5, { width: 400, height: 1000, gap: 0 }, 100)).toBe(3);
     expect(balancedColumns(4, { width: 400, height: 1000, gap: 0 }, 100)).toBe(4);

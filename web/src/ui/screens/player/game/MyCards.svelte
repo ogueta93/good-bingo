@@ -13,6 +13,7 @@
   import SegmentedControl from '../../../components/SegmentedControl.svelte';
   import { cardOrder, cardView } from '../../../game-views.svelte';
   import Button from '../../../components/Button.svelte';
+  import { prefersReducedMotion } from '../../../reduced-motion';
 
   interface Props {
     items: readonly T[];
@@ -29,8 +30,7 @@
   const REORDER_MS = 250;
   const id = $props.id();
   const view = $derived(items.length > 1 ? cardView.current : 'carousel');
-  const reorderMs =
-    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : REORDER_MS;
+  const reorderMs = prefersReducedMotion() ? 0 : REORDER_MS;
   const carouselFocus = $derived(focus && { key: focus.card });
 
   $effect(() => {

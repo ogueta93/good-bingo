@@ -127,6 +127,10 @@ impl Roster {
         self.players.get(&id)
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.players.is_empty()
+    }
+
     pub fn all_present(&self) -> impl Iterator<Item = &Player> {
         self.players.values().filter(|player| player.is_present())
     }

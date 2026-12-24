@@ -57,7 +57,7 @@ The entry screen SHALL let a device join as display with the game code, or as ho
 - **THEN** it stays on the form and sees the invalid code message
 
 ### Requirement: Join links
-A link to the site that carries a game code SHALL open the player join form with that code filled in. A link that also carries a link code SHALL join as the linked player directly. A link that carries a game code and a host code SHALL join as host controller directly. If such a link fails, the matching join form SHALL open with the codes filled in and the server's error shown.
+A link to the site that carries a game code SHALL open the player join form with that code filled in. A link that also carries a link code SHALL join as the linked player directly. A link that carries a game code and a host code SHALL join as host controller directly. If such a link fails, the matching join form SHALL open with the codes filled in and the server's error shown. Link codes and host codes SHALL travel only in the part of the link after `#`, which browsers do not send to the web server. Links in the former format, with `/#/`, SHALL keep working.
 
 #### Scenario: Shared game link
 - **WHEN** a person opens a link with the game code ABC234
@@ -74,6 +74,14 @@ A link to the site that carries a game code SHALL open the player join form with
 #### Scenario: Outdated host code in the link
 - **WHEN** a person opens a link whose host code was regenerated
 - **THEN** the host join form opens with the game code filled in and shows the invalid code message
+
+#### Scenario: Secret codes stay in the browser
+- **WHEN** a person opens a link that carries a link code
+- **THEN** the request to the web server does not include that code
+
+#### Scenario: Link in the former format
+- **WHEN** a person opens `/#/join/ABC234`
+- **THEN** the player join form shows ABC234 and the address becomes `/join/ABC234`
 
 ### Requirement: Code entry
 Game, host and link codes SHALL be accepted regardless of letter case and surrounding spaces.
@@ -141,14 +149,14 @@ The create form SHALL let the host choose the session's currency among euro, dol
 - **THEN** every device shows the game's amounts in dollars
 
 ### Requirement: Entry screen fits the screen
-The entry screen SHALL show the title, the stored sessions to continue, the mode chooser and the form of the chosen mode without scrolling on phones, tablets, computers and TVs, in portrait and landscape. To make room it SHALL shrink or hide the drum, keep the language selector in a corner of the title row, show the modes in one row (two by two in landscape), and offer the stored sessions as a single control: one button for one session, or a list to pick from and a continue button for several.
+The entry screen SHALL show the title, the stored sessions to continue, the mode chooser and the form of the chosen mode without scrolling on phones from 360 by 640, tablets, computers and TVs, in portrait and landscape. To make room it SHALL shrink or hide the drum, keep the language selector in a corner of the title row, show the modes in one row (two by two in landscape), and offer the stored sessions as a single control: one button for one session, or a list to pick from and a continue button for several.
 
 #### Scenario: Small phone
 - **WHEN** a 360 by 640 phone with several stored sessions opens the entry screen and chooses to create a session
 - **THEN** the title, the stored sessions, the modes and the whole creation form are visible without scrolling
 
 #### Scenario: Phone in landscape
-- **WHEN** a phone in landscape opens the entry screen
+- **WHEN** a 640 by 360 phone in landscape opens the entry screen in any mode
 - **THEN** the title, the stored sessions and the modes sit beside the form, and nothing needs scrolling
 
 #### Scenario: Several stored sessions
@@ -161,3 +169,10 @@ The session creation form SHALL offer the rounding option, checked by default, w
 #### Scenario: Default rounding
 - **WHEN** a host creates a session without touching the option
 - **THEN** the session rounds prizes
+
+### Requirement: Author and source code
+The entry screen SHALL show, discreetly and without causing any scrolling, who created the app, linked to their GitHub profile, and a link to its source code. Both SHALL open in a new tab.
+
+#### Scenario: Looking for the source code
+- **WHEN** a person opens the entry screen and follows the source code link
+- **THEN** the project's repository opens in a new tab and the entry screen stays as it was

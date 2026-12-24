@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CardRecognizer } from '../../src/application/ports';
 import type { CellReading } from '../../src/domain/card-reading';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
@@ -9,8 +9,9 @@ import type { SessionView } from '../../src/lib/protocol/SessionView';
 import { m } from '../../src/paraglide/messages';
 import { formatMoney } from '../../src/ui/i18n/format';
 import PrizeCounters from '../../src/ui/screens/shared/PrizeCounters.svelte';
-import { renderApp } from '../support/app';
+import { currentAddress, renderApp } from '../support/app';
 import { access } from '../support/fakes';
+import { numberDraws, playerStats, sessionStats } from '../support/stats';
 import { CARMEN, DIEGO, PAPER_ROWS, held, hostView, layoutOf } from '../support/host-view';
 
 const HOST = access({ gameCode: 'ABC123', role: 'host', token: 'host-token', player: null });
@@ -116,7 +117,7 @@ describe('host screen', () => {
     const user = userEvent.setup();
     await hostApp(hostView());
     await user.click(tab(m.host_tab_players()));
-    expect(window.location.hash).toBe('#/host/ABC123?tab=players');
+    expect(currentAddress()).toBe('/host/ABC123?tab=players');
     expect(screen.getByRole('heading', { name: m.players_title({ count: 2 }) })).toBeInTheDocument();
   });
 
@@ -293,11 +294,37 @@ describe('host settings feedback', () => {
   });
 });
 
+describe('reopening the settings', () => {
+  const price = () => screen.getByLabelText<HTMLInputElement>(m.field_price());
+
+  it('forgets what was not saved', async () => {
+    const user = userEvent.setup();
+    await hostApp(hostView());
+    await user.click(button(m.settings_button()));
+    const saved = price().value;
+    await user.clear(price());
+    await user.type(price(), '9.99');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: m.close_button() }));
+    await user.click(button(m.settings_button()));
+    expect(price()).toHaveValue(saved);
+  });
+
+  it('shows what another host changed meanwhile', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView());
+    const config = { ...hostView().public.config, priceCents: 777, linePercentage: 35 };
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'configurationChanged', config } }));
+    await user.click(button(m.settings_button()));
+    await user.click(button(m.save_settings_button()));
+    expect(lastCommand(app).command).toMatchObject({ type: 'changeConfiguration', priceCents: 777, linePercentage: 35 });
+  });
+});
+
 describe('secret join links', () => {
   it('join as host controller with the host code and leave no trace of it', async () => {
     const app = renderApp({ name: 'join', gameCode: 'ABC123', role: 'host', linkCode: null, hostCode: 'HOSTCODE' });
     const length = window.history.length;
-    await waitFor(() => expect(window.location.hash).toBe('#/host/ABC123'));
+    await waitFor(() => expect(currentAddress()).toBe('/host/ABC123'));
     expect(app.api.joined).toEqual([
       { code: 'ABC123', role: 'host', nickname: null, hostCode: 'HOSTCODE', linkCode: null },
     ]);
@@ -510,6 +537,49 @@ describe('aborting the game', () => {
   });
 });
 
+describe('closing the session', () => {
+  const AFTER_A_GAME = hostView({ game: { phase: 'finished' }, public: { stats: sessionStats({ gamesPlayed: 1 }) } });
+
+  it('offers only the plain close before a game has finished', async () => {
+    await hostApp(hostView());
+    expect(button(m.close_session_button())).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.close_with_gala_button() })).not.toBeInTheDocument();
+  });
+
+  it('starts the gala only after confirming it', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(AFTER_A_GAME);
+
+    await user.click(button(m.close_with_gala_button()));
+    const dialog = screen.getByRole('dialog', { name: m.close_with_gala_confirm_title() });
+    expect(within(dialog).getByText(m.close_with_gala_confirm_text())).toBeInTheDocument();
+    expect(sentCommands(app)).toEqual([]);
+
+    await user.click(within(dialog).getByRole('button', { name: m.close_with_gala_confirm_button() }));
+    expect(lastCommand(app).command).toEqual({ type: 'closeSessionWithGala' });
+  });
+
+  it('closes without the gala from the plain close', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(AFTER_A_GAME);
+
+    await user.click(button(m.close_session_button()));
+    const dialog = screen.getByRole('dialog', { name: m.close_session_confirm_title() });
+    await user.click(within(dialog).getByRole('button', { name: m.close_session_button() }));
+    expect(lastCommand(app).command).toEqual({ type: 'closeSession' });
+  });
+
+  it('sends nothing when the host cancels the gala', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(AFTER_A_GAME);
+
+    await user.click(button(m.close_with_gala_button()));
+    const dialog = screen.getByRole('dialog', { name: m.close_with_gala_confirm_title() });
+    await user.click(within(dialog).getByRole('button', { name: m.cancel_button() }));
+    expect(sentCommands(app)).toEqual([]);
+  });
+});
+
 describe('unclaimed complete cards', () => {
   const PAID = [{ ...DIEGO, paid: true }, { ...CARMEN, paid: true }];
   const FIRST_PAPER_ROW = [3, 25, 41, 60, 88];
@@ -626,6 +696,21 @@ describe('scanning a paper card', () => {
     expect(lastCommand(app).command).toEqual({ type: 'registerPhysicalCard', player: 2, layout: layoutOf(PAPER_ROWS) });
   });
 
+  it('says when a photo cannot be opened and lets the host choose another', async () => {
+    const { user } = await openScanner({ read: async () => readingsOf(withoutFortySeven()) });
+    const scanner = screen.getByRole('dialog', { name: m.scanner_title({ nickname: 'Carmen' }) });
+    vi.mocked(createImageBitmap).mockRejectedValueOnce(new Error('unsupported'));
+    await user.upload(
+      scanner.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(['card'], 'card.jpg', { type: 'image/jpeg' }),
+    );
+    expect(await within(scanner).findByText(m.scanner_photo_unreadable())).toBeInTheDocument();
+    expect(within(scanner).getByRole('button', { name: m.scanner_photo_button() })).toBeInTheDocument();
+
+    await scanPhoto(user);
+    expect(await screen.findByText(m.paper_scan_to_check({ count: 2 }))).toBeInTheDocument();
+  });
+
   it('lets the host type the card when reading fails', async () => {
     const { user } = await openScanner({ read: () => Promise.reject(new Error('unreadable')) });
 
@@ -634,5 +719,79 @@ describe('scanning a paper card', () => {
     expect(await screen.findByText(m.scanner_failed())).toBeInTheDocument();
     await user.click(button(m.scanner_type_button()));
     expect(cell(0)).toHaveValue('');
+  });
+});
+
+describe('special number scenes on the host screen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('never shows a scene', async () => {
+    const app = await hostApp(hostView({ game: { phase: 'drawing', drawn: [42] } }));
+    await act(() => app.transport.latest.receive({ type: 'snapshot', view: hostView({ game: { phase: 'drawing', drawn: [42, 22] } }) }));
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(document.querySelector('.special-scene')).toBeNull();
+  });
+});
+
+describe('host session statistics', () => {
+  const money = (cents: number) => formatMoney(cents, 'es').replace(/\s/g, ' ');
+  const stats = sessionStats({
+    gamesPlayed: 3,
+    totalPoolsCents: 3600,
+    totalPrizesCents: 3240,
+    hostShareCents: 360,
+    biggestPoolCents: 1400,
+    averagePoolCents: 1200,
+    fastestGame: { game: 1, balls: 48 },
+    slowestGame: { game: 2, balls: 61 },
+    averageLineBallsTenths: 195,
+    averageBingoBallsTenths: 523,
+    playerRanking: [
+      playerStats({ player: 2, nickname: 'Carmen', gamesPlayed: 3, cardsPlayed: 6, totalSpentCents: 600, totalWonCents: 2400, netBalanceCents: 1800, linesWon: 1, bingosWon: 2 }),
+      playerStats({ player: 1, nickname: 'Diego', left: true, gamesPlayed: 3, cardsPlayed: 3, totalSpentCents: 300, netBalanceCents: -300, position: 2 }),
+    ],
+    cardRanking: [
+      { card: 61, gamesPlayed: 3, linesWon: 1, bingosWon: 2, totalWonCents: 2400 },
+      { card: 11, gamesPlayed: 3, linesWon: 0, bingosWon: 0, totalWonCents: 0 },
+    ],
+    numberDraws: numberDraws({ 7: 3, 3: 2 }),
+  });
+
+  it('says there are no results before the first game', async () => {
+    await hostApp(hostView(), 'results');
+    expect(screen.getByText(m.no_results())).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: m.stats_ranking_title() })).toBeNull();
+  });
+
+  it('shows the game highlights', async () => {
+    await hostApp(hostView({ public: { stats } }), 'results');
+    expect(screen.getByText(m.stats_biggest_pool()).nextElementSibling).toHaveTextContent(money(1400));
+    expect(screen.getByText(m.stats_average_pool()).nextElementSibling).toHaveTextContent(money(1200));
+    expect(screen.getByText(m.stats_fastest_game()).nextElementSibling).toHaveTextContent(m.stats_game_balls({ game: 1, balls: 48 }));
+    expect(screen.getByText(m.stats_slowest_game()).nextElementSibling).toHaveTextContent(m.stats_game_balls({ game: 2, balls: 61 }));
+    expect(screen.getByText(m.stats_average_line_balls()).nextElementSibling).toHaveTextContent('19,5');
+    expect(screen.getByText(m.stats_average_bingo_balls()).nextElementSibling).toHaveTextContent('52,3');
+  });
+
+  it('ranks the players with their figures, and players who left', async () => {
+    await hostApp(hostView({ public: { stats } }), 'results');
+    const rows = within(screen.getByRole('list', { name: m.stats_ranking_title() })).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Carmen');
+    expect(rows[0]).toHaveTextContent(m.stats_cards_played({ cards: 6 }));
+    expect(rows[0]).toHaveTextContent(m.stats_figures({ lines: 1, bingos: 2 }));
+    expect(rows[1]).toHaveTextContent(m.player_left());
+  });
+
+  it('lists the awarded cards and the most and least drawn numbers', async () => {
+    await hostApp(hostView({ public: { stats } }), 'results');
+    const cards = within(screen.getByRole('list', { name: m.stats_cards_title() })).getAllByRole('listitem');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toHaveTextContent(m.stats_card({ card: 61 }));
+    const most = within(screen.getByText(m.stats_most_drawn_list()).closest('figure')!).getAllByRole('listitem');
+    expect(most).toHaveLength(5);
+    expect(most[0]).toHaveTextContent(m.stats_draws({ count: 3 }));
+    const least = within(screen.getByText(m.stats_least_drawn_list()).closest('figure')!).getAllByRole('listitem');
+    expect(least[0]).toHaveTextContent(m.stats_draws({ count: 0 }));
   });
 });

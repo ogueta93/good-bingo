@@ -182,7 +182,7 @@ impl RandomSource for Counter {
 #[tokio::test]
 async fn sessions_from_an_older_journal_version_are_discarded() {
     let dir = TempDir::new();
-    let journal = SqliteJournal::open(&dir.database()).await.unwrap();
+    let journal = SqliteJournal::open(&dir.database(), None).await.unwrap();
     let mut random = Counter(3);
     let code = GameCode::random(&mut random);
     let (_, mut record) = SessionService::create(
@@ -212,8 +212,8 @@ async fn sessions_from_an_older_journal_version_are_discarded() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     server.stop().await;
 
-    let journal = SqliteJournal::open(&dir.database()).await.unwrap();
-    assert!(journal.load_all().await.unwrap().is_empty());
+    let journal = SqliteJournal::open(&dir.database(), None).await.unwrap();
+    assert!(journal.codes().await.unwrap().is_empty());
 }
 
 #[tokio::test]

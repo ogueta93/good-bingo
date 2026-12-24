@@ -94,6 +94,7 @@ pub enum Command {
     OpenNextGame,
     AbortGame,
     CloseSession,
+    CloseSessionWithGala,
     RegenerateHostCode,
     ReserveCard {
         card: u32,

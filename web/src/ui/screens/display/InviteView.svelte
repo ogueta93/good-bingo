@@ -11,6 +11,11 @@
   import { locale } from '../../i18n/locale.svelte';
   import { siteLink } from '../../router/routes';
   import { fitRows } from '../../components/fit-rows';
+  import { hasResults } from '../../../domain/session-stats';
+  import { alternation } from './alternation.svelte';
+  import SessionStatsBoard from './SessionStatsBoard.svelte';
+
+  const STATS_EVERY_MS = 10_000;
 
   interface Props {
     view: SessionView;
@@ -27,6 +32,8 @@
   let capacity = $state(Number.POSITIVE_INFINITY);
   const overflowing = $derived(players.length > capacity);
   const shown = $derived(overflowing ? players.slice(0, Math.max(0, capacity - 1)) : players);
+
+  const rotation = alternation(() => hasResults(view.public.stats), STATS_EVERY_MS);
 </script>
 
 <div class="invite">
@@ -49,8 +56,12 @@
     </div>
   </Panel>
 
-  <Panel title={m.display_players_title({ count: players.length })}>
-    {#if players.length === 0}
+  <Panel title={rotation.second ? m.stats_title() : m.display_players_title({ count: players.length })}>
+    {#key rotation.second}
+    <div class="face">
+    {#if rotation.second}
+      <SessionStatsBoard stats={view.public.stats} />
+    {:else if players.length === 0}
       <p class="hint">{m.display_no_players()}</p>
     {:else}
       <div class="fit" use:fitRows={(fitting) => (capacity = fitting)}>
@@ -79,6 +90,8 @@
       </ul>
       </div>
     {/if}
+    </div>
+    {/key}
   </Panel>
 </div>
 
@@ -117,6 +130,26 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
+  }
+
+  .face {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    animation: face-in 600ms ease-out both;
+  }
+
+  @keyframes face-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .face {
+      animation: none;
+    }
   }
 
   .fit {

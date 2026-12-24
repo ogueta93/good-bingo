@@ -44,7 +44,7 @@ After obtaining a device token, the web application SHALL open a real-time conne
 - **THEN** the connection ends without retrying and the device is asked to reload the site
 
 ### Requirement: Command requests
-Each command SHALL be sent with a request id unique within the connection, and its result SHALL be the server's accepted or rejected reply for that id. A command whose reply does not arrive within 10 seconds, or whose connection closes first, SHALL fail with a connection error.
+Each command SHALL be sent with a request id unique within the connection, and its result SHALL be the server's accepted or rejected reply for that id. A command whose reply does not arrive within 10 seconds, or whose connection closes first, SHALL fail with a connection error. A missing reply SHALL also be treated as a lost connection.
 
 #### Scenario: Accepted command
 - **WHEN** a player sends a quick pick and the server accepts it
@@ -82,3 +82,10 @@ The web application SHALL expose whether the device is connecting, connected, re
 #### Scenario: Reconnecting
 - **WHEN** the connection is lost and the device is waiting to retry
 - **THEN** the connection status is reconnecting
+
+### Requirement: Dead connection detection
+When a connected device receives nothing from the server for 60 seconds, not even a heartbeat, the web application SHALL consider the connection lost, show it as reconnecting and reconnect.
+
+#### Scenario: Network dies silently
+- **WHEN** the TV's network drops without closing the connection
+- **THEN** within about a minute the TV shows that it is reconnecting, and recovers the current game when the network is back

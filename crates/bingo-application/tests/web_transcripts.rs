@@ -91,7 +91,11 @@ impl Recorder {
             return;
         };
         if self.table.service.accept_probabilities(result.clone()) {
-            for device in &mut self.devices {
+            for device in self
+                .devices
+                .iter_mut()
+                .filter(|device| device.role == Role::Display)
+            {
                 device.messages.push(ServerMessage::Probabilities {
                     game: result.game,
                     after_ball: result.after_ball,
@@ -390,7 +394,7 @@ fn record_session() -> Vec<Transcript> {
         .connect(&diego_token, recorder.table.now)
         .unwrap();
     recorder.deliver(&diego_back, false);
-    recorder.host(Command::CloseSession);
+    recorder.host(Command::CloseSessionWithGala);
 
     recorder.transcripts()
 }

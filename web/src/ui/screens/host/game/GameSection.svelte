@@ -34,6 +34,7 @@
     { label: m.hud_bingo_prize(), value: money(figurePrizeCents(view, 'bingo')), icon: 'winner', tone: 'gold' },
   ]);
   let confirmingClose = $state(false);
+  let confirmingGala = $state(false);
   let confirmingAbort = $state(false);
   let configuring = $state(false);
   const anyPaid = $derived(paidPlayers(view).length > 0);
@@ -154,9 +155,21 @@
 
 {#if context.can('closeSession')}
   <Panel title={m.close_session_title()} tone="red">
+    {#if context.can('closeSessionWithGala')}
+      <p class="hint">{m.close_with_gala_hint()}</p>
+      <Button variant="claim" icon="winner" onclick={() => (confirmingGala = true)}>{m.close_with_gala_button()}</Button>
+    {/if}
     <p class="hint">{m.close_session_hint()}</p>
     <Button variant="danger" onclick={() => (confirmingClose = true)}>{m.close_session_button()}</Button>
   </Panel>
+  <ConfirmDialog
+    bind:open={confirmingGala}
+    title={m.close_with_gala_confirm_title()}
+    text={m.close_with_gala_confirm_text()}
+    confirmLabel={m.close_with_gala_confirm_button()}
+    confirmVariant="claim"
+    onconfirm={() => context.commands.closeSessionWithGala()}
+  />
   <ConfirmDialog
     bind:open={confirmingClose}
     title={m.close_session_confirm_title()}

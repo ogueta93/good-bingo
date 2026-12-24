@@ -31,6 +31,25 @@ fn invalid_configurations_are_rejected() {
 }
 
 #[test]
+fn the_pool_holds_at_most_a_hundred_series() {
+    let mut random = SeededRandom::new(2);
+    assert!(matches!(
+        Session::create(config(100), u32::MAX, &mut random),
+        Err(SessionError::InvalidSeriesCount)
+    ));
+
+    let mut session = new_session(96, &mut random);
+    let cards = session.available_cards().len();
+    assert_eq!(
+        session.add_series(5, &mut random),
+        Err(SessionError::InvalidSeriesCount)
+    );
+    assert_eq!(session.available_cards().len(), cards);
+    session.add_series(4, &mut random).unwrap();
+    assert_eq!(session.available_cards().len(), 600);
+}
+
+#[test]
 fn configuration_change_applies_to_the_upcoming_game_only() {
     let mut random = SeededRandom::new(3);
     let mut session = new_session(1, &mut random);
@@ -208,4 +227,9 @@ fn closing_during_a_game_is_rejected() {
     session.quick_pick(player, 1, &mut random).unwrap();
     start_drawing(&mut session);
     assert_eq!(session.close(), Err(SessionError::InvalidSessionState));
+    assert_eq!(
+        session.close_with_gala(&mut random),
+        Err(SessionError::InvalidSessionState)
+    );
+    assert!(!session.is_closed());
 }

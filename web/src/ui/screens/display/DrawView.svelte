@@ -9,7 +9,12 @@
   import { locale } from '../../i18n/locale.svelte';
   import DrawStage from '../shared/DrawStage.svelte';
   import { revealedBalls } from '../shared/revealed-balls.svelte';
+  import { services } from '../../services';
   import BallRack from './BallRack.svelte';
+  import { drawSounds } from './draw-sounds.svelte';
+  import { sceneSounds } from './scene-sounds.svelte';
+  import SpecialNumberScene from './SpecialNumberScene.svelte';
+  import { specialScene } from './special-scene.svelte';
   import LiveStandings from '../shared/LiveStandings.svelte';
   import PrizeCounters from '../shared/PrizeCounters.svelte';
 
@@ -24,12 +29,16 @@
   const game = $derived(view.public.game);
   const autoDraw = $derived(view.public.autoDraw);
   const revealed = revealedBalls(() => game.drawn);
+  drawSounds(() => game.drawn.length, services().displaySound);
+  const scene = specialScene(() => game.drawn, () => locale.current);
+  sceneSounds(() => scene.current, services().displaySound);
   const recent = $derived(game.drawn.slice(0, -1).slice(-RACK_SLOTS).reverse());
 </script>
 
 <div class="draw">
   <div class="board">
     <NumberBoard drawn={revealed.current} />
+    <SpecialNumberScene playing={scene.current} />
   </div>
   <div class="stage">
     <BallRack balls={recent} slots={RACK_SLOTS} />
@@ -61,6 +70,7 @@
   }
 
   .board {
+    position: relative;
     grid-area: board;
     min-width: 0;
   }

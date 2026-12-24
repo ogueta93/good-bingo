@@ -101,7 +101,7 @@ While the game is drawing, a player SHALL be able to claim the line while it is 
 - the draw position of the last ball drawn when it was made;
 - its verdict.
 
-Every accepted claim SHALL wait for the host, whatever its verdict.
+A claim for a card that already has a waiting claim for the same figure SHALL be rejected with a card under review error, whoever makes it, so a card is never paid twice. Every accepted claim SHALL wait for the host, whatever its verdict.
 
 #### Scenario: Claim records the current ball
 - **WHEN** a player claims line after the 9th ball has been drawn
@@ -122,6 +122,14 @@ Every accepted claim SHALL wait for the host, whatever its verdict.
 #### Scenario: Claims do not stop the draw
 - **WHEN** a claim is waiting and the host has not paused the game
 - **THEN** the host can keep drawing balls
+
+#### Scenario: Host and player claim the same card
+- **WHEN** Ana's line claim for card 12 waits and the host claims line for card 12
+- **THEN** the second claim is rejected with a card under review error and only Ana's claim waits
+
+#### Scenario: Claiming again after a rejection
+- **WHEN** the host rejects Ana's line claim for card 12 and she claims line for it again
+- **THEN** the new claim is accepted and waits for the host
 
 ### Requirement: Claim validity
 The system SHALL give every claim a verdict when it is made:
@@ -207,7 +215,7 @@ Bingo SHALL be claimable only once the line has been resolved. While the line is
 - **THEN** the bingo claim is recorded and waits for the host
 
 ### Requirement: Rejecting a claim
-While the game is drawing or paused, the host SHALL be able to reject any waiting claim. A rejected claim SHALL no longer wait, SHALL NOT be selectable as a winner and SHALL NOT change the figure, the prizes or the game phase. When a claim is rejected, the marks of its card, if it is not held on paper, SHALL be corrected so that exactly the drawn numbers on the card are marked, and each corrected number SHALL be told to the holder as marked or unmarked. The player SHALL be able to claim again for the same card and figure later.
+While the game is drawing or paused, the host SHALL be able to reject any waiting claim. A rejected claim SHALL no longer wait, SHALL NOT be selectable as a winner and SHALL NOT change the figure, the prizes or the game phase. When a claim is rejected, the marks of its card, if it is not held on paper, SHALL be corrected by unmarking every marked number that has not been drawn; drawn numbers the player left unmarked SHALL stay unmarked, so the correction never marks for the player. Each unmarked number SHALL be told to the holder. The player SHALL be able to claim again for the same card and figure later.
 
 #### Scenario: Host rejects a wrong line
 - **WHEN** the host rejects Ana's incorrect line claim
@@ -223,7 +231,7 @@ While the game is drawing or paused, the host SHALL be able to reject any waitin
 
 #### Scenario: Marks corrected after a rejection
 - **WHEN** Ana marked 7, 14, 33 and 51 on card 12, of which only 14 has been drawn, and 52 has also been drawn on that card without being marked, and the host rejects her line claim
-- **THEN** card 12 has exactly 14 and 52 marked, and Ana's devices are told that 7, 33 and 51 were unmarked and 52 was marked
+- **THEN** card 12 has only 14 marked, 52 stays unmarked, and Ana's devices are told that 7, 33 and 51 were unmarked
 
 ### Requirement: No ball while claims wait
 While any claim is waiting for the host's review, no ball SHALL be drawn: a draw request SHALL be rejected with a claims pending error, with manual or automatic drawing, until every waiting claim has been resolved or discarded.

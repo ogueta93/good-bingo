@@ -275,7 +275,7 @@ describe('CardGrid', () => {
 
 describe('QrCode', () => {
   it('draws exactly the matrix of the encoded text', () => {
-    const value = 'https://example.org/#/join/ABC123?as=player';
+    const value = 'https://example.org/join/ABC123?as=player';
     const { container } = render(QrCode, { value, label: 'Join ABC123' });
     const expected = encode(value, { ecc: 'M', border: 2 });
     const svg = screen.getByRole('img', { name: 'Join ABC123' });

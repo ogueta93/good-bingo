@@ -14,17 +14,28 @@ use tokio::time::{Instant, MissedTickBehavior};
 use crate::adapters::{SystemClock, SystemRandom};
 use crate::directory::Directory;
 use crate::journal::SqliteJournal;
+use crate::rate_limit::Budget;
 
 const MAILBOX_CAPACITY: usize = 256;
 const OUTBOX_CAPACITY: usize = 512;
 const EXPIRY_CHECK_INTERVAL: Duration = Duration::from_secs(5 * 60);
+const MAX_CONNECTIONS_PER_DEVICE: usize = 10;
+const COMMAND_BURST: u32 = 100;
+const COMMANDS_PER_SECOND: u32 = 5;
 const PROBABILITY_SIMULATIONS: u32 = 2_000;
+
+/// How long a session must have been left alone to give its place to a new one on a full server.
+const ABANDONED: ExpiryPolicy = ExpiryPolicy {
+    inactive_millis: 60 * 60 * 1_000,
+    unused_millis: 5 * 60 * 1_000,
+    closed_retention_millis: 60 * 60 * 1_000,
+};
 
 pub type ConnectionId = u64;
 
 #[derive(Debug)]
 pub enum Outgoing {
-    Message(ServerMessage),
+    Message(Box<ServerMessage>),
     Close,
 }
 
@@ -57,6 +68,9 @@ enum ActorMessage {
         connection: ConnectionId,
     },
     Probabilities(ProbabilityResult),
+    DeleteIfAbandoned {
+        reply: oneshot::Sender<bool>,
+    },
 }
 
 #[derive(Clone)]
@@ -104,6 +118,14 @@ impl SessionHandle {
             .await;
     }
 
+    pub async fn delete_if_abandoned(&self) -> bool {
+        let (reply, response) = oneshot::channel();
+        self.send(ActorMessage::DeleteIfAbandoned { reply })
+            .await
+            .is_ok()
+            && response.await.unwrap_or(false)
+    }
+
     async fn send(&self, message: ActorMessage) -> Result<(), AppError> {
         self.mailbox
             .send(message)
@@ -141,6 +163,8 @@ struct SessionActor {
     clock: SystemClock,
     estimator: Arc<WinProbabilityEstimator>,
     mailbox: mpsc::Sender<ActorMessage>,
+    budgets: HashMap<TokenHash, Budget>,
+    stopped: bool,
 }
 
 pub fn spawn(service: SessionService, context: ActorContext) -> SessionHandle {
@@ -156,6 +180,8 @@ pub fn spawn(service: SessionService, context: ActorContext) -> SessionHandle {
         clock: SystemClock,
         estimator: Arc::new(WinProbabilityEstimator::new(PROBABILITY_SIMULATIONS)),
         mailbox: mailbox.clone(),
+        budgets: HashMap::new(),
+        stopped: false,
     };
     tokio::spawn(actor.run(inbox));
     SessionHandle { mailbox }
@@ -165,7 +191,7 @@ impl SessionActor {
     async fn run(mut self, mut inbox: mpsc::Receiver<ActorMessage>) {
         let mut expiry_check = tokio::time::interval(EXPIRY_CHECK_INTERVAL);
         expiry_check.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        loop {
+        while !self.stopped {
             let auto_draw_deadline = self.auto_draw_deadline();
             tokio::select! {
                 message = inbox.recv() => match message {
@@ -176,9 +202,7 @@ impl SessionActor {
                     self.auto_draw().await;
                 }
                 _ = expiry_check.tick() => {
-                    if self.expire_if_due().await {
-                        break;
-                    }
+                    self.delete_if_expired(self.context.expiry).await;
                 }
             }
         }
@@ -203,6 +227,12 @@ impl SessionActor {
             } => self.command(connection, request_id, command).await,
             ActorMessage::Disconnect { connection } => self.disconnect(connection),
             ActorMessage::Probabilities(result) => self.probabilities(result),
+            ActorMessage::DeleteIfAbandoned { reply } => {
+                if !self.service.has_connections() {
+                    self.delete_if_expired(ABANDONED).await;
+                }
+                let _ = reply.send(self.stopped);
+            }
         }
     }
 
@@ -231,6 +261,7 @@ impl SessionActor {
         let role = self.service.role(&token)?;
         let view = self.service.view_for(&token)?;
         let notices = self.service.connect(&token, self.clock.now())?;
+        self.make_room_for(&token);
         let id = self.next_connection;
         self.next_connection += 1;
         self.connections.insert(
@@ -245,6 +276,28 @@ impl SessionActor {
         Ok(Connected { id, view })
     }
 
+    fn make_room_for(&mut self, token: &TokenHash) {
+        let open = || {
+            self.connections
+                .iter()
+                .filter(|(_, connection)| connection.token == *token)
+                .map(|(id, _)| *id)
+        };
+        if open().count() < MAX_CONNECTIONS_PER_DEVICE {
+            return;
+        }
+        if let Some(oldest) = open().min() {
+            self.drop_connection(oldest);
+        }
+    }
+
+    fn drop_connection(&mut self, id: ConnectionId) {
+        if let Some(connection) = self.connections.get(&id) {
+            let _ = connection.outbox.try_send(Outgoing::Close);
+        }
+        self.disconnect(id);
+    }
+
     fn disconnect(&mut self, connection: ConnectionId) {
         if let Some(connection) = self.connections.remove(&connection) {
             let notices = self.service.disconnect(&connection.token, self.clock.now());
@@ -256,6 +309,23 @@ impl SessionActor {
         let Some(token) = self.connections.get(&connection).map(|c| c.token.clone()) else {
             return;
         };
+        let now = Instant::now().into_std();
+        let within_budget = self
+            .budgets
+            .entry(token.clone())
+            .or_insert_with(|| Budget::new(COMMAND_BURST, COMMANDS_PER_SECOND, now))
+            .spend(now);
+        if !within_budget {
+            self.send_to(
+                connection,
+                ServerMessage::Rejected {
+                    request_id: Some(request_id),
+                    code: ErrorCode::RateLimited,
+                    message: "too many commands, slow down".into(),
+                },
+            );
+            return;
+        }
         let result = self.service.execute(
             &token,
             command,
@@ -362,6 +432,7 @@ impl SessionActor {
                 tracing::error!(game = %self.code.as_str(), %error, "session rebuild failed");
                 self.close_all();
                 self.context.directory.remove(&self.code).await;
+                self.stopped = true;
             }
         }
     }
@@ -396,8 +467,13 @@ impl SessionActor {
         }
     }
 
-    fn broadcast_all(&mut self, message: ServerMessage) {
-        let ids: Vec<ConnectionId> = self.connections.keys().copied().collect();
+    fn send_to_displays(&mut self, message: ServerMessage) {
+        let ids: Vec<ConnectionId> = self
+            .connections
+            .iter()
+            .filter(|(_, connection)| connection.role == Role::Display)
+            .map(|(id, _)| *id)
+            .collect();
         for id in ids {
             self.send_to(id, message.clone());
         }
@@ -430,12 +506,11 @@ impl SessionActor {
         };
         if connection
             .outbox
-            .try_send(Outgoing::Message(message))
+            .try_send(Outgoing::Message(Box::new(message)))
             .is_err()
         {
             tracing::warn!(game = %self.code.as_str(), "dropping a connection that cannot keep up");
-            let _ = connection.outbox.try_send(Outgoing::Close);
-            self.disconnect(id);
+            self.drop_connection(id);
         }
     }
 
@@ -452,6 +527,7 @@ impl SessionActor {
                 self.service.disconnect(&connection.token, self.clock.now());
             }
         }
+        self.budgets.retain(|token, _| !revoked.contains(token));
         self.context.directory.revoke_tokens(revoked).await;
     }
 
@@ -478,7 +554,7 @@ impl SessionActor {
         let (game, after_ball, probabilities) =
             (result.game, result.after_ball, result.view.clone());
         if self.service.accept_probabilities(result) {
-            self.broadcast_all(ServerMessage::Probabilities {
+            self.send_to_displays(ServerMessage::Probabilities {
                 game,
                 after_ball,
                 probabilities,
@@ -492,21 +568,18 @@ impl SessionActor {
         Some(Instant::now() + Duration::from_millis(wait))
     }
 
-    async fn expire_if_due(&mut self) -> bool {
-        if !self
-            .service
-            .is_expired(self.clock.now(), self.context.expiry)
-        {
-            return false;
+    async fn delete_if_expired(&mut self, policy: ExpiryPolicy) {
+        if !self.service.is_expired(self.clock.now(), policy) {
+            return;
         }
         if let Err(error) = self.context.journal.delete(&self.code).await {
             tracing::error!(game = %self.code.as_str(), %error, "could not delete expired session");
-            return false;
+            return;
         }
         self.close_all();
         self.context.directory.remove(&self.code).await;
         tracing::info!(game = %self.code.as_str(), "expired session deleted");
-        true
+        self.stopped = true;
     }
 }
 

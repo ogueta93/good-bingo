@@ -23,13 +23,18 @@ rustc-ice-*.txt
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-# Licensed third-party assets (redistribution not allowed)
-lottery-keno-kit-32-pro/
-lottery-keno-kit-32-pro.zip
+# Deployment secrets
+.env
+
+# Local server database
+data/
 
 # Web
 web/node_modules/
 web/dist/
 web/project.inlang/cache/
-web/.kit-pieces/
 web/.vitest/
+
+# Sound generation cache (models and source audio)
+tools/sound/.cache/
+__pycache__/

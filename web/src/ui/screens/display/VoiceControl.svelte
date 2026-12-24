@@ -1,19 +1,16 @@
 <script lang="ts">
   import { m } from '../../../paraglide/messages';
   import Button from '../../components/Button.svelte';
-  import { locale } from '../../i18n/locale.svelte';
   import { reactive } from '../../reactive.svelte';
   import { services } from '../../services';
-  import { speechLang } from './voice-phrases';
 
-  const caller = services().ballCaller;
-  const state = reactive(caller.state);
+  const sound = services().displaySound;
+  const state = reactive(sound.state);
   const on = $derived(state.current === 'on');
-  const confirmation = () => ({ text: m.voice_ready(), lang: speechLang(locale.current) });
 
   function toggle() {
-    if (on) caller.turnOff();
-    else caller.turnOn(confirmation());
+    if (on) sound.turnOff();
+    else sound.turnOn();
   }
 </script>
 

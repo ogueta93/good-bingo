@@ -11,6 +11,7 @@
   import { services } from '../../services';
   import CreateSessionForm from './CreateSessionForm.svelte';
   import JoinForm from './JoinForm.svelte';
+  import ProjectCredits from './ProjectCredits.svelte';
   import StoredAccessList from './StoredAccessList.svelte';
 
   type Mode = 'play' | 'create' | 'display' | 'host';
@@ -80,6 +81,8 @@
       {/if}
     </Panel>
   </div>
+
+  <div class="credits"><ProjectCredits /></div>
 </main>
 
 <style>
@@ -89,12 +92,15 @@
       'brand'
       'side'
       'form';
+    --credits-gap: clamp(0.25rem, (100dvh - 40rem) * 0.15, 0.75rem);
+    --credits-room: calc(var(--credits-gap) + 0.9rem);
+    position: relative;
     align-content: center;
     gap: var(--space-3);
     width: min(40rem, 100%);
     min-height: 100dvh;
     margin: 0 auto;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-4) var(--credits-room);
   }
 
   .brand {
@@ -127,6 +133,11 @@
 
   .form {
     grid-area: form;
+  }
+
+  .credits {
+    position: absolute;
+    inset: auto 0 var(--credits-gap);
   }
 
   .form :global(.panel > .content) {
@@ -164,7 +175,7 @@
     font-size: var(--text-s);
   }
 
-  @media (orientation: landscape) and (min-width: 40rem) {
+  @media (orientation: landscape) and (min-width: 35rem) {
     .entry {
       grid-template-areas:
         'brand form'
@@ -207,6 +218,12 @@
     }
   }
 
+  @media (min-width: 40rem) {
+    .entry {
+      --credits-gap: clamp(0.25rem, (100dvh - 40rem) * 0.2, 2rem);
+    }
+  }
+
   @media (max-height: 44rem) {
     .tagline {
       display: none;
@@ -223,18 +240,86 @@
     }
   }
 
+  @media (orientation: portrait) and (max-width: 40rem) and (max-height: 56rem), (orientation: landscape) and (max-height: 40rem) {
+    .entry,
+    .side {
+      gap: var(--space-2);
+    }
+
+    .form :global(form),
+    .form :global(.fields) {
+      gap: var(--space-2) var(--space-3);
+    }
+
+    .form :global(label),
+    .form :global(.hint) {
+      line-height: 1.2;
+    }
+
+    .form :global(.field label) {
+      font-size: var(--text-s);
+    }
+
+    .form :global(.hint) {
+      font-size: 0.75rem;
+    }
+
+    .form :global(.currency .label) {
+      display: none;
+    }
+
+    .form :global(.currency .segmented) {
+      flex: 1;
+      gap: var(--space-1);
+    }
+
+    .form :global(.currency .option) {
+      flex: 1;
+      min-width: 0;
+      padding-block: 0;
+    }
+  }
+
   @media (orientation: landscape) and (max-height: 32rem) {
     .entry {
-      gap: var(--space-2);
-      padding-block: var(--space-2);
+      --touch-target: 2.25rem;
+      grid-template-columns: minmax(10.5rem, 14rem) minmax(0, 38rem);
+      column-gap: var(--space-4);
+      padding-block: var(--space-2) var(--credits-room);
     }
 
-    .form :global(form) {
-      gap: var(--space-2);
+    .form :global(.panel > .content) {
+      padding: var(--space-2) var(--space-3);
     }
 
-    .drum :global(.drum.small) {
-      --drum-px: 1px;
+    .form :global(form),
+    .form :global(.fields) {
+      row-gap: var(--space-1);
+    }
+
+    .form :global(.field) {
+      gap: 0.125rem;
+    }
+
+    .form :global(.field input) {
+      padding-block: var(--space-1);
+    }
+
+    .form :global(.button) {
+      min-height: var(--touch-target);
+      padding-block: var(--space-1);
+    }
+
+    h1 {
+      font-size: var(--text-l);
+    }
+
+    .side :global(.continue.many) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .drum {
+      display: none;
     }
   }
 </style>

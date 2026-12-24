@@ -252,25 +252,125 @@ async fn a_storage_failure_rejects_the_command_and_keeps_memory_in_sync() {
     server.stop().await;
 }
 
+async fn execute(database: &std::path::Path, sql: &str) {
+    let pool = sqlx::SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql.to_owned()))
+        .execute(&pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn unreadable_sessions_do_not_stop_the_others() {
+    let dir = TempDir::new();
+    let journal = SqliteJournal::open(&dir.database(), None).await.unwrap();
+    for code in ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD"] {
+        store_session(&journal, code, 1, None).await;
+    }
+    store_session(&journal, "EEEEEE", 3, Some(1)).await;
+    execute(
+        &dir.database(),
+        r#"UPDATE journal SET record = '{"version":10,"broken":true}' WHERE game_code = 'AAAAAA';
+        UPDATE journal SET record = '{"version":3,"command":"gone"}' WHERE game_code = 'BBBBBB';
+        UPDATE journal SET record = 'garbage' WHERE game_code = 'CCCCCC';
+        UPDATE journal SET sequence = 2 WHERE game_code = 'EEEEEE' AND sequence = 1;"#,
+    )
+    .await;
+
+    let server = TestServer::start(&dir.database()).await;
+    for (code, status) in [
+        ("AAAAAA", StatusCode::NOT_FOUND),
+        ("BBBBBB", StatusCode::NOT_FOUND),
+        ("CCCCCC", StatusCode::NOT_FOUND),
+        ("DDDDDD", StatusCode::OK),
+        ("EEEEEE", StatusCode::NOT_FOUND),
+    ] {
+        let (actual, _) = server
+            .join(json!({ "code": code, "role": "display" }))
+            .await;
+        assert_eq!(actual, status, "{code}");
+    }
+    let mut stored = journal.codes().await.unwrap();
+    stored.sort();
+    assert_eq!(stored, vec!["AAAAAA", "CCCCCC", "DDDDDD", "EEEEEE"]);
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn a_session_that_cannot_be_recovered_stops_drawing() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    let diego = server
+        .join_ok(json!({ "code": session.game_code, "role": "player", "nickname": "Diego" }))
+        .await;
+    let (mut host, _) = server.device(&session.token).await;
+    host.command(Command::QuickPick {
+        player: diego.player,
+        count: 1,
+    })
+    .await;
+    host.command(Command::SetPaid {
+        player: diego.player.unwrap(),
+        paid: true,
+    })
+    .await;
+    host.command(Command::StartDrawing).await;
+    host.command(Command::SetAutoDraw {
+        interval_seconds: Some(3),
+    })
+    .await;
+    let code = GameCode::parse(&session.game_code).unwrap();
+    let journal = SqliteJournal::open(&dir.database(), None).await.unwrap();
+    let stored = journal.load(&code).await.unwrap();
+
+    execute(
+        &dir.database(),
+        "UPDATE journal SET sequence = sequence + 100;
+        CREATE TRIGGER sabotage BEFORE INSERT ON journal BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+    )
+    .await;
+    host.socket
+        .send_json(&bingo_protocol::ClientMessage::Command {
+            request_id: 99,
+            command: Command::DrawBall,
+        })
+        .await;
+    assert!(host.socket.is_closed().await);
+
+    execute(
+        &dir.database(),
+        "DROP TRIGGER sabotage; UPDATE journal SET sequence = sequence - 100;",
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(8)).await;
+    assert_eq!(journal.load(&code).await.unwrap(), stored);
+    let (status, _) = server
+        .join(json!({ "code": session.game_code, "role": "display" }))
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    server.stop().await;
+
+    let server = TestServer::start(&dir.database()).await;
+    server.device(&session.token).await;
+    server.stop().await;
+}
+
 #[tokio::test]
 async fn expired_sessions_are_deleted_and_recent_ones_kept() {
     let dir = TempDir::new();
-    let journal = SqliteJournal::open(&dir.database()).await.unwrap();
+    let journal = SqliteJournal::open(&dir.database(), None).await.unwrap();
     store_session(&journal, "AAAAAA", 7, None).await;
     store_session(&journal, "BBBBBB", 30, Some(25)).await;
-    store_session(&journal, "CCCCCC", 2, None).await;
+    store_session(&journal, "CCCCCC", 1, None).await;
     store_session(&journal, "DDDDDD", 30, Some(1)).await;
 
     let server = TestServer::start(&dir.database()).await;
     let mut remaining = Vec::new();
     for _ in 0..50 {
-        remaining = journal
-            .load_all()
-            .await
-            .unwrap()
-            .into_iter()
-            .map(|(code, _)| code.as_str().to_owned())
-            .collect::<Vec<_>>();
+        remaining = journal.codes().await.unwrap();
         if remaining.len() == 2 {
             break;
         }
@@ -294,5 +394,105 @@ async fn expired_sessions_are_deleted_and_recent_ones_kept() {
         .await;
     assert_eq!(closed, StatusCode::BAD_REQUEST);
     assert_eq!(body["code"], "session_closed");
+    server.stop().await;
+}
+
+const STORAGE_KEY: &str = "a storage key that is long enough";
+
+fn stored_bytes(database: &std::path::Path) -> Vec<u8> {
+    ["", "-wal"]
+        .into_iter()
+        .filter_map(|suffix| std::fs::read(format!("{}{suffix}", database.display())).ok())
+        .flatten()
+        .collect()
+}
+
+fn contains(bytes: &[u8], text: &str) -> bool {
+    bytes
+        .windows(text.len())
+        .any(|window| window == text.as_bytes())
+}
+
+#[tokio::test]
+async fn stored_sessions_reveal_nothing_without_the_key() {
+    let dir = TempDir::new();
+    let encrypted = || config(&dir.database(), &[("STORAGE_KEY", STORAGE_KEY)]);
+    let server = TestServer::start_with(encrypted()).await;
+    let session = server.create().await;
+    server
+        .join_ok(json!({ "code": session.game_code, "role": "player", "nickname": "Zutano" }))
+        .await;
+    let stored = stored_bytes(&dir.database());
+    assert!(contains(&stored, &session.game_code));
+    assert!(!contains(&stored, &session.host_code));
+    assert!(!contains(&stored, "Zutano"));
+    server.stop().await;
+
+    let without_key = TestServer::start(&dir.database()).await;
+    let (status, _) = without_key
+        .join(json!({ "code": session.game_code, "role": "display" }))
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    without_key.stop().await;
+
+    let server = TestServer::start_with(encrypted()).await;
+    let (_, view) = server.device(&session.token).await;
+    assert_eq!(view.host.unwrap().host_code, session.host_code);
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn turning_encryption_on_keeps_the_sessions() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    server.stop().await;
+
+    for _ in 0..2 {
+        let server =
+            TestServer::start_with(config(&dir.database(), &[("STORAGE_KEY", STORAGE_KEY)])).await;
+        let (mut host, _) = server.device(&session.token).await;
+        host.command(Command::AddSeries { count: 1 }).await;
+        server.stop().await;
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn only_the_owner_can_read_the_database_files() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = TempDir::new();
+    std::fs::write(dir.database(), []).unwrap();
+    std::fs::set_permissions(dir.database(), std::fs::Permissions::from_mode(0o644)).unwrap();
+    let server = TestServer::start(&dir.database()).await;
+    server.create().await;
+    for suffix in ["", "-wal", "-shm"] {
+        let file = format!("{}{suffix}", dir.database().display());
+        let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "{file}");
+    }
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn a_full_server_replaces_only_abandoned_sessions() {
+    let dir = TempDir::new();
+    let journal = SqliteJournal::open(&dir.database(), None).await.unwrap();
+    store_session(&journal, "AAAAAA", 1, None).await;
+    let limited = config(&dir.database(), &[("MAX_ACTIVE_SESSIONS", "1")]);
+    let server = TestServer::start_with(limited).await;
+
+    let session = server.create().await;
+    assert_eq!(journal.codes().await.unwrap(), vec![session.game_code]);
+
+    let (status, body) = server
+        .post(
+            "/api/sessions",
+            json!({ "priceCents": 100, "linePercentage": 30, "bingoPercentage": 70, "series": 1 }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["code"], "server_full");
     server.stop().await;
 }

@@ -88,6 +88,9 @@ impl ClaimBook {
         marks: NumberSet,
     ) -> Result<Claim, SessionError> {
         self.ensure_claimable(figure)?;
+        if self.pending(figure).any(|pending| pending.card == card) {
+            return Err(SessionError::CardUnderReview(card));
+        }
         let claim = Claim {
             id: ClaimId::new(self.claims.len() as u32 + 1),
             card,

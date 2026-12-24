@@ -38,7 +38,7 @@ fn error_of(result: Result<impl Sized, bingo_application::AppError>) -> ErrorCod
 }
 
 #[test]
-fn a_wrong_claim_reaches_every_device_as_incorrect() {
+fn only_the_host_learns_the_verdict_of_a_waiting_claim() {
     let mut game = game();
     let token = game.table.holder_token(game.card);
     let applied = game
@@ -52,16 +52,34 @@ fn a_wrong_claim_reaches_every_device_as_incorrect() {
         )
         .unwrap();
 
-    let submitted = seen_by(&applied, Role::Display)
-        .into_iter()
-        .find_map(|event| match event {
-            Event::ClaimSubmitted { claim } => Some(claim),
-            _ => None,
-        })
-        .unwrap();
-    assert!(!submitted.correct);
-    assert_eq!(submitted.status, ClaimStatus::Pending);
-    assert_eq!(submitted.player, game.diego.value());
+    let player = Role::Player(game.diego);
+    for (role, verdict) in [
+        (Role::Host, Some(false)),
+        (Role::Display, None),
+        (player, None),
+    ] {
+        let submitted: Vec<_> = seen_by(&applied, role)
+            .into_iter()
+            .filter_map(|event| match event {
+                Event::ClaimSubmitted { claim } => Some(claim),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(submitted.len(), 1, "{role:?}");
+        assert_eq!(submitted[0].correct, verdict, "{role:?}");
+        assert_eq!(submitted[0].status, ClaimStatus::Pending);
+        assert_eq!(submitted[0].player, game.diego.value());
+        assert_eq!(
+            game.table.service.public_view(role).game.claims,
+            submitted,
+            "{role:?}"
+        );
+    }
+
+    let claim = game.table.service.session().claims()[0].id.value();
+    game.table.host(Command::RejectClaim { claim });
+    let rejected = game.table.service.public_view(player);
+    assert_eq!(rejected.game.claims[0].correct, Some(false));
 }
 
 #[test]

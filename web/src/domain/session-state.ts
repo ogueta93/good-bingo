@@ -19,7 +19,8 @@ export type SessionNotice =
   | { readonly kind: 'gameStarted' }
   | { readonly kind: 'playerExpelled'; readonly nickname: string }
   | { readonly kind: 'extraPotChanged'; readonly amountCents: number }
-  | { readonly kind: 'gameAborted'; readonly game: number };
+  | { readonly kind: 'gameAborted'; readonly game: number }
+  | { readonly kind: 'sessionClosed'; readonly gala: boolean };
 
 export interface SessionState {
   readonly view: SessionView;
@@ -55,6 +56,7 @@ export function applyEvent(state: SessionState, event: Event): SessionState {
   const view = projectEvent(state.view, event);
   if (event.type === 'extraPotChanged') return { view, notice: { kind: 'extraPotChanged', amountCents: event.amountCents } };
   if (event.type === 'gameAborted') return { view, notice: { kind: 'gameAborted', game: event.game } };
+  if (event.type === 'sessionClosed') return { view, notice: { kind: 'sessionClosed', gala: event.gala !== null } };
   return event.type === 'drawingStarted' ? { view, notice: { kind: 'gameStarted' } } : { ...state, view };
 }
 
@@ -147,7 +149,7 @@ function projectEvent(view: SessionView, event: Exclude<Event, { type: 'changedB
         winningCards: [],
       });
     case 'sessionClosed':
-      return withPublic(view, { closed: true });
+      return withPublic(view, { closed: true, gala: event.gala });
     case 'autoDrawChanged':
       return withPublic(view, { autoDraw: event.autoDraw });
     case 'hostCodeChanged':

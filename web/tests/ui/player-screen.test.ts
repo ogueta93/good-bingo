@@ -1,16 +1,17 @@
 import { act, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
 import type { Command } from '../../src/lib/protocol/Command';
 import type { SessionView } from '../../src/lib/protocol/SessionView';
 import { m } from '../../src/paraglide/messages';
 import { formatMoney } from '../../src/ui/i18n/format';
 import { cardOrder, cardRanking, cardView, stageSize, stageView } from '../../src/ui/game-views.svelte';
-import { renderApp } from '../support/app';
+import { currentAddress, renderApp } from '../support/app';
 import { access } from '../support/fakes';
 import { CARMEN } from '../support/host-view';
 import { ANA, CARD_A_ROWS, CARD_B_ROWS, freeCard, ownCard, playerView } from '../support/player-view';
+import { numberDraws, playerStats, sessionStats } from '../support/stats';
 
 const PLAYER = access({ gameCode: 'ABC123', role: 'player', token: 'ana-token', player: ANA.id });
 const OTHER = access({ gameCode: 'ZZZ999', role: 'display', player: null });
@@ -213,6 +214,38 @@ describe('aborted game notice', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('session closed notice', () => {
+  const GALA = { awards: [], podium: [{ player: ANA.id, wonCents: 300 }] };
+
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  async function closeSession(gala: typeof GALA | null) {
+    const app = await playerApp(playerView({ game: { phase: 'finished' } }));
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'sessionClosed', gala } }));
+    return app;
+  }
+
+  it('invites the player to watch the gala on the TV and stays until closed', async () => {
+    await closeSession(GALA);
+    const notice = () => screen.queryByText(m.session_closed_gala_notice());
+    expect(notice()).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTime(20000));
+    expect(notice()).toBeInTheDocument();
+
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(within(notice()!.closest('[role="status"]')!).getByRole('button', { name: m.close_button() }));
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it('says the session has ended without mentioning a gala when there is none', async () => {
+    await closeSession(null);
+    expect(screen.getByText(m.session_closed_notice())).toBeInTheDocument();
+    expect(screen.queryByText(m.session_closed_gala_notice())).not.toBeInTheDocument();
   });
 });
 
@@ -512,27 +545,23 @@ describe('player results', () => {
         },
       },
       public: {
-        stats: {
+        stats: sessionStats({
           gamesPlayed: 1,
           totalPoolsCents: 1000,
           totalPrizesCents: 900,
           hostShareCents: 100,
-          cardRanking: [],
           playerRanking: [
-            {
+            playerStats({
               player: ANA.id,
               nickname: 'Ana',
-              left: false,
-              gamesPlayed: 1,
               cardsPlayed: 2,
               totalSpentCents: 200,
               linesWon: 1,
-              bingosWon: 0,
               totalWonCents: amountCents,
               netBalanceCents: amountCents - 200,
-            },
+            }),
           ],
-        },
+        }),
       },
     });
 
@@ -541,7 +570,7 @@ describe('player results', () => {
     const label = m.payout_label({ nickname: 'Ana', card: 21 });
     expect(screen.getByText(m.your_prize({ label }))).toBeInTheDocument();
     expect(screen.getByText(m.payout_label({ nickname: 'Carmen', card: 30 }))).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: m.my_balance_title() })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: m.stats_you_title() })).toBeInTheDocument();
     expect(screen.getByText(m.balance_won()).nextElementSibling?.textContent).toBe(money(200));
   });
 
@@ -606,7 +635,7 @@ describe('player account', () => {
     await user.click(button(m.leave_title()));
     const dialog = screen.getByRole('dialog', { name: m.leave_title() });
     await user.click(within(dialog).getByRole('button', { name: m.leave_device_button() }));
-    await waitFor(() => expect(window.location.hash).toBe('#/'));
+    await waitFor(() => expect(currentAddress()).toBe('/'));
     expect(app.accesses.all()).toEqual([OTHER]);
     expect(commandsOf(app)).toEqual([]);
   });
@@ -623,7 +652,7 @@ describe('player account', () => {
     await act(() =>
       app.transport.latest.receive({ type: 'rejected', requestId: null, code: 'token_revoked', message: '' }),
     );
-    await waitFor(() => expect(window.location.hash).toBe('#/'));
+    await waitFor(() => expect(currentAddress()).toBe('/'));
     expect(screen.queryByText(m.notice_lost_access())).not.toBeInTheDocument();
     expect(app.accesses.all()).toEqual([OTHER]);
   });
@@ -635,5 +664,83 @@ describe('player account', () => {
     const dialog = screen.getByRole('dialog', { name: m.leave_title() });
     expect(within(dialog).queryByRole('button', { name: m.leave_session_button() })).not.toBeInTheDocument();
     expect(within(dialog).getByText(m.leave_session_unavailable())).toBeInTheDocument();
+  });
+});
+
+describe('special number scenes on the player screen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('never shows a scene', async () => {
+    const app = await playerApp(playerView({ game: DRAWING }));
+    await update(app, playerView({ game: { ...DRAWING, drawn: [...DRAWING.drawn, 22] } }));
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(document.querySelector('.special-scene')).toBeNull();
+  });
+});
+
+describe('player session statistics', () => {
+  const shown = (text: string) => text.replace(/\s/g, ' ');
+  const valueOf = (label: string) => shown(screen.getByText(label).nextElementSibling?.textContent ?? '');
+
+  function withStats(anaWonCents: number) {
+    return playerView({
+      public: {
+        stats: sessionStats({
+          gamesPlayed: 2,
+          totalPrizesCents: 2700,
+          numberDraws: numberDraws({ 44: 2 }),
+          playerRanking: [
+            playerStats({ player: CARMEN.id, nickname: 'Carmen', totalWonCents: 1700, position: 1, bingosWon: 2 }),
+            playerStats({
+              player: ANA.id,
+              nickname: 'Ana',
+              totalWonCents: anaWonCents,
+              position: 2,
+              linesWon: 1,
+              bingosWon: 1,
+              biggestPrizeCents: anaWonCents - 200,
+              bestCard: { card: 12, wonCents: anaWonCents },
+            }),
+            playerStats({ player: 7, nickname: 'Luis', position: 3 }),
+          ],
+          lineLeader: { player: ANA.id, count: 1 },
+          bingoLeader: { player: CARMEN.id, count: 2 },
+        }),
+      },
+    });
+  }
+
+  it('shows the player their own highlights', async () => {
+    await playerApp(withStats(1000), 'results');
+    expect(valueOf(m.stats_lines())).toBe('1');
+    expect(valueOf(m.stats_bingos())).toBe('1');
+    expect(valueOf(m.stats_biggest_prize())).toBe(shown(money(800)));
+    expect(valueOf(m.stats_best_card())).toBe(shown(m.stats_card({ card: 12 }) + money(1000)));
+    expect(valueOf(m.stats_position())).toBe(m.stats_position_value({ position: 2 }));
+  });
+
+  it('leaves out what the player has not won', async () => {
+    await playerApp(playerView({ me: 7, public: { stats: withStats(1000).public.stats } }), 'results');
+    expect(valueOf(m.stats_position())).toBe(m.stats_position_value({ position: 3 }));
+    expect(screen.queryByText(m.stats_lines())).toBeNull();
+    expect(screen.queryByText(m.stats_biggest_prize())).toBeNull();
+    expect(screen.queryByText(m.stats_best_card())).toBeNull();
+  });
+
+  it('shows the session and the other relevant players', async () => {
+    await playerApp(withStats(1000), 'results');
+    expect(valueOf(m.stats_total_prizes())).toBe(shown(money(2700)));
+    expect(valueOf(m.stats_most_drawn())).toBe('44' + m.stats_draws({ count: 2 }));
+    const top = within(screen.getByRole('list', { name: m.stats_top_winners() })).getAllByRole('listitem');
+    expect(top.map((row) => row.querySelector('.name')?.textContent?.trim())).toEqual(['Carmen', 'Ana']);
+    expect(valueOf(m.stats_line_leader())).toBe('Ana' + m.stats_lines_count({ count: 1 }));
+    expect(valueOf(m.stats_bingo_leader())).toBe('Carmen' + m.stats_bingos_count({ count: 2 }));
+  });
+
+  it('follows corrections by the host', async () => {
+    const app = await playerApp(withStats(1000), 'results');
+    await update(app, withStats(600));
+    expect(valueOf(m.stats_biggest_prize())).toBe(shown(money(400)));
   });
 });
