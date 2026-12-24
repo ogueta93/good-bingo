@@ -747,7 +747,7 @@
   "hud_card_price": "Por cartón",
   "hud_line_claimed": "Cobrada",
   "field_rounding": "Redondeo",
-  "rounding_hint": "Los premios se redondean hacia abajo a múltiplos de 5 céntimos. Lo que sobra va al bote extra de la siguiente partida.",
+  "rounding_hint": "Premios redondeados hacia abajo a 5 céntimos. El resto va al siguiente bote extra.",
   "field_extra_pot": "Bote extra de esta partida",
   "extra_pot_hint": "Se suma al bote cuando empieza la partida.",
   "save_extra_pot_button": "Guardar bote extra",
