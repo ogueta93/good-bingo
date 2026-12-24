@@ -352,3 +352,10 @@ On every screen size, controls, labels and counters SHALL keep a readable size, 
 #### Scenario: Host top bar on a phone
 - **WHEN** the host opens the game on a 360×740 phone
 - **THEN** the game code, the connection state, the language, fullscreen and leave fit in one row
+
+### Requirement: Site icon
+The site SHALL have its own icon, the bingo drum in pixel art, for the browser tab, the bookmarks and the home screen of phones.
+
+#### Scenario: Browser tab
+- **WHEN** a person opens the site
+- **THEN** the tab shows the drum
