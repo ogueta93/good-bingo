@@ -57,7 +57,7 @@ A player's view SHALL additionally contain that player's cards with their number
 - **THEN** Diego's view includes his cards and marks and not Alejandro's
 
 ### Requirement: Host private view
-A host controller's view SHALL additionally contain the host code, every card held by each player with its numbers and origin, the suggested winners for each figure with pending claims, and the pending link codes of each player.
+A host controller's view SHALL additionally contain the host code, every card held by each player with its numbers and origin, the suggested winners for each figure with pending claims, the verdict of each waiting claim, and the pending link codes of each player.
 
 #### Scenario: Host sees suggested winners
 - **WHEN** the game is paused with pending line claims
@@ -114,11 +114,11 @@ After every accepted command, every connected device of the session SHALL receiv
 - **THEN** Diego's devices and host controllers receive the mark and Alejandro's devices do not
 
 ### Requirement: Probability updates
-After every ball drawn and every resolved figure, the server SHALL recompute win probabilities and send them to every connected device. Probability computation SHALL NOT delay the delivery of the ball itself.
+After every ball drawn and every resolved figure, the server SHALL recompute win probabilities and send them to every connected display, the only role that shows them. Probability computation SHALL NOT delay the delivery of the ball itself.
 
 #### Scenario: New probabilities after a ball
 - **WHEN** a ball is drawn
-- **THEN** devices first receive the ball and then the updated probabilities
+- **THEN** displays first receive the ball and then the updated probabilities
 
 ### Requirement: Several devices per player
 A player MAY be connected from several devices with the same token, and all of them SHALL receive the same updates.
@@ -198,11 +198,12 @@ When a figure is resolved and when the host corrects the winners, every device S
 - **THEN** the winning cards of the public view are empty
 
 ### Requirement: Claim verdicts are public
-Every claim in the public view and in the claim submitted event SHALL carry its verdict, correct or incorrect, so every role can show it. Rejecting a claim SHALL be broadcast to every device as a claim rejected event with the rejected claim. The protocol version SHALL increase so outdated sites are asked to reload.
+A claim SHALL carry its verdict, correct or incorrect, for every role once it no longer waits. While it waits, only host controllers SHALL receive its verdict; displays and players SHALL receive the claim without it, so nobody learns it from the browser before the host resolves it. Rejecting a claim SHALL be broadcast to every device as a claim rejected event with the rejected claim. The protocol version SHALL increase so outdated sites are asked to reload.
 
 #### Scenario: Wrong claim reaches the host
 - **WHEN** Ana claims line with a row that is not fully drawn
-- **THEN** every device receives Ana's claim as waiting with an incorrect verdict
+- **THEN** host controllers receive Ana's claim as waiting with an incorrect verdict
+- **AND** displays and players receive it as waiting, without a verdict
 
 #### Scenario: Host discards the claim
 - **WHEN** the host rejects Ana's claim
@@ -297,3 +298,14 @@ The host SHALL be able to send an abort game command. When accepted, the server 
 #### Scenario: Player tries to abort
 - **WHEN** a player device sends the abort game command
 - **THEN** the command is rejected as forbidden
+
+### Requirement: Heartbeat
+The server SHALL send every authenticated connection a heartbeat at least every 25 seconds. It SHALL close a connection from which nothing, not even the automatic answer to its pings, arrives for 60 seconds, or that does not accept a message for 10 seconds, and treat the device as disconnected.
+
+#### Scenario: Phone without battery
+- **WHEN** a player's phone runs out of battery without closing its connection
+- **THEN** within about a minute every device sees the player as disconnected
+
+#### Scenario: Quiet display
+- **WHEN** a display stays open for an hour without anything happening in the session
+- **THEN** its connection stays open

@@ -101,7 +101,7 @@ While the game is drawing, a player SHALL be able to claim the line while it is 
 - the draw position of the last ball drawn when it was made;
 - its verdict.
 
-Every accepted claim SHALL wait for the host, whatever its verdict.
+A claim for a card that already has a waiting claim for the same figure SHALL be rejected with a card under review error, whoever makes it, so a card is never paid twice. Every accepted claim SHALL wait for the host, whatever its verdict.
 
 #### Scenario: Claim records the current ball
 - **WHEN** a player claims line after the 9th ball has been drawn
@@ -122,6 +122,14 @@ Every accepted claim SHALL wait for the host, whatever its verdict.
 #### Scenario: Claims do not stop the draw
 - **WHEN** a claim is waiting and the host has not paused the game
 - **THEN** the host can keep drawing balls
+
+#### Scenario: Host and player claim the same card
+- **WHEN** Ana's line claim for card 12 waits and the host claims line for card 12
+- **THEN** the second claim is rejected with a card under review error and only Ana's claim waits
+
+#### Scenario: Claiming again after a rejection
+- **WHEN** the host rejects Ana's line claim for card 12 and she claims line for it again
+- **THEN** the new claim is accepted and waits for the host
 
 ### Requirement: Claim validity
 The system SHALL give every claim a verdict when it is made:
