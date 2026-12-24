@@ -3,10 +3,27 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { serverFailure } from '../../src/application/failure';
 import { m } from '../../src/paraglide/messages';
+import { AUTHOR, AUTHOR_URL, SOURCE_CODE_URL } from '../../src/ui/project-links';
 import { access } from '../support/fakes';
 import { currentAddress, renderApp } from '../support/app';
 
 const ENTRY = { name: 'entry', notice: null } as const;
+
+describe('project credits', () => {
+  it('link to the author and the source code in a new tab', () => {
+    renderApp({ name: 'entry', notice: null });
+    const credits = [
+      [AUTHOR, AUTHOR_URL],
+      [m.source_code(), SOURCE_CODE_URL],
+    ] as const;
+    for (const [name, url] of credits) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute('href', url);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+  });
+});
 
 describe('entry screen', () => {
   it('joins as a player using only the keyboard', async () => {

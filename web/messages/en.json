@@ -2,6 +2,8 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app_title": "Good Bingo",
   "app_tagline": "90-ball bingo to play at home",
+  "created_by": "Created by",
+  "source_code": "Source code",
   "language_label": "Language",
   "language_es": "Español",
   "language_en": "English",
