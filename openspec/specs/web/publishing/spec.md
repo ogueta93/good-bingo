@@ -2,20 +2,20 @@
 
 ## Purpose
 
-Defines how the web application is checked, built as a static site and published to GitHub Pages, so it can be served without the game server and pointed at any server deployment.
+Defines how the web application is checked and built as a static site that any web server can serve and that can be pointed at any server deployment.
 
 ## Requirements
 
 ### Requirement: Static build
-The web application SHALL build into static files for the base path given when building, the root by default, that work on GitHub Pages, including a project path, with no server-side routing. Screens SHALL have plain addresses under that path, such as `/host/ABC234`, without a `#`. Opening any screen address directly or reloading it SHALL show that screen.
+The web application SHALL build into static files for the base path given when building, the root by default, that any web server can serve, as long as it answers unknown addresses with the main page. Screens SHALL have plain addresses under that path, such as `/host/ABC234`, without a `#`. Opening any screen address directly or reloading it SHALL show that screen.
 
 #### Scenario: Reload on a role screen
-- **WHEN** a player reloads the player screen of the site published at `https://<user>.github.io/good-bingo/`
+- **WHEN** a player reloads the player screen of the site published at `https://example.com/good-bingo/`
 - **THEN** the player screen loads again instead of a not found page
 
 #### Scenario: Plain address
-- **WHEN** a host opens the game ABC234 on the site published at `https://<user>.github.io/good-bingo/`
-- **THEN** the address is `https://<user>.github.io/good-bingo/host/ABC234`
+- **WHEN** a host opens the game ABC234 on the site published at `https://example.com/good-bingo/`
+- **THEN** the address is `https://example.com/good-bingo/host/ABC234`
 
 ### Requirement: Publishing to GitHub Pages
 Every push to the main branch SHALL check the web application (type checks and protocol types up to date), build it with the configured server address and publish it to GitHub Pages. A failed check SHALL stop the publication.
@@ -46,7 +46,7 @@ The automated publication SHALL build the site from the repository alone, withou
 The site SHALL serve the card recognition engine and its data itself, from the site's own address, and the published site's content security policy SHALL allow that engine to run while still blocking scripts and connections to any other origin. The engine SHALL not be part of the first page load.
 
 #### Scenario: Reading a card on the published site
-- **WHEN** the host reads a card on the site published on GitHub Pages
+- **WHEN** the host reads a card on the published site
 - **THEN** the engine and its data are loaded from the site's own address and the reading works under the site's content security policy
 
 #### Scenario: Opening the site

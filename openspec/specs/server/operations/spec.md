@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the server is configured, protected against abuse, monitored and deployed, so that anyone can run it on their own machine or VPS and connect a frontend hosted elsewhere such as GitHub Pages.
+Defines how the server is configured, protected against abuse, monitored and deployed, so that anyone can run it on their own machine or VPS and serve the site from the same address or from another.
 
 ## Requirements
 
@@ -18,10 +18,10 @@ The server SHALL read its configuration from environment variables with document
 - **THEN** the server does not start and reports the invalid variable
 
 ### Requirement: Cross-origin access
-The server SHALL accept HTTP requests and WebSocket connections only from the configured frontend origins, so a frontend served from another domain, such as GitHub Pages, can use it. The server SHALL NOT start with an unencrypted `http://` origin that is not the same machine, unless insecure use is explicitly allowed for a private network.
+The server SHALL accept HTTP requests and WebSocket connections only from the configured frontend origins, so a frontend served from another domain can use it. The server SHALL NOT start with an unencrypted `http://` origin that is not the same machine, unless insecure use is explicitly allowed for a private network.
 
-#### Scenario: Frontend on GitHub Pages
-- **WHEN** the allowed origins include the GitHub Pages address and the frontend calls the server from there
+#### Scenario: Frontend on another domain
+- **WHEN** the allowed origins include the address of the site and the frontend calls the server from there
 - **THEN** the request is accepted
 
 #### Scenario: Unknown origin
