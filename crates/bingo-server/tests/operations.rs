@@ -422,3 +422,69 @@ async fn a_quiet_device_gets_heartbeats_and_stays_connected() {
     host.command(Command::AddSeries { count: 1 }).await;
     server.stop().await;
 }
+
+#[tokio::test]
+async fn a_flood_of_commands_is_cut_short_for_that_device_only() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    let diego = server
+        .join_ok(json!({ "code": session.game_code, "role": "player", "nickname": "Diego" }))
+        .await;
+    let (mut first, _) = server.device(&diego.token).await;
+    let (mut second, _) = server.device(&diego.token).await;
+    let (mut host, _) = server.device(&session.token).await;
+
+    let pick = Command::QuickPick {
+        player: None,
+        count: 0,
+    };
+    let mut limited = 0;
+    for _ in 0..150 {
+        if first.request(pick.clone()).await == Err(ErrorCode::RateLimited) {
+            limited += 1;
+        }
+    }
+    assert!((1..=50).contains(&limited), "{limited}");
+    let from_other_connection = async {
+        for _ in 0..20 {
+            if second.request(pick.clone()).await == Err(ErrorCode::RateLimited) {
+                return true;
+            }
+        }
+        false
+    };
+    assert!(from_other_connection.await);
+    host.command(Command::AddSeries { count: 1 }).await;
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn one_address_cannot_hold_many_unidentified_connections() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    let mut idle = Vec::new();
+    for _ in 0..50 {
+        idle.push(server.socket().await);
+    }
+    let refused = server.socket_from(Some(ORIGIN)).await.err().unwrap();
+    assert!(matches!(
+        refused,
+        tokio_tungstenite::tungstenite::Error::Http(ref response)
+            if response.status() == StatusCode::TOO_MANY_REQUESTS
+    ));
+
+    idle.pop().unwrap().hello(&session.token).await;
+    drop(idle);
+    let mut admitted = false;
+    for _ in 0..50 {
+        if server.socket_from(Some(ORIGIN)).await.is_ok() {
+            admitted = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(admitted);
+    server.stop().await;
+}

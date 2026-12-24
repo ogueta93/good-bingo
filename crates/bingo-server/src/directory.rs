@@ -28,6 +28,22 @@ impl Directory {
         self.state.lock().await
     }
 
+    /// When the server is full, deletes one session that nobody seems to use any more.
+    pub async fn make_room(&self) {
+        let candidates: Vec<SessionHandle> = {
+            let state = self.state.lock().await;
+            if state.registry.ensure_capacity().is_ok() {
+                return;
+            }
+            state.handles.values().cloned().collect()
+        };
+        for session in candidates {
+            if session.delete_if_abandoned().await {
+                return;
+            }
+        }
+    }
+
     pub async fn by_code(&self, code: &GameCode) -> Option<SessionHandle> {
         self.state.lock().await.handles.get(code).cloned()
     }

@@ -4,7 +4,9 @@ pub mod config;
 mod directory;
 mod http;
 pub mod journal;
+mod pending;
 mod rate_limit;
+pub mod record_cipher;
 mod state;
 mod ws;
 
@@ -39,7 +41,11 @@ pub struct Server {
 
 impl Server {
     pub async fn bind(config: Config) -> Result<Self, Box<dyn std::error::Error>> {
-        let journal = SqliteJournal::open(&config.database_path).await?;
+        let journal =
+            SqliteJournal::open(&config.database_path, config.storage_cipher.clone()).await?;
+        if config.storage_cipher.is_none() {
+            tracing::warn!("STORAGE_KEY is not set: sessions are stored without encryption");
+        }
         let listener = tokio::net::TcpListener::bind(config.bind_address).await?;
         let state = Arc::new(AppState::new(config, journal));
         restore(&state).await?;

@@ -27,6 +27,12 @@ rustc-ice-*.txt
 lottery-keno-kit-32-pro/
 lottery-keno-kit-32-pro.zip
 
+# Deployment secrets
+.env
+
+# Local server database
+data/
+
 # Web
 web/node_modules/
 web/dist/

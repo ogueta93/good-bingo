@@ -9,10 +9,13 @@ use crate::actor::ActorContext;
 use crate::config::Config;
 use crate::directory::Directory;
 use crate::journal::SqliteJournal;
+use crate::pending::PendingConnections;
 use crate::rate_limit::AddressLimiter;
 
 const MILLIS_PER_HOUR: u64 = 60 * 60 * 1_000;
 const UNUSED_SESSION_HOURS: u64 = 2;
+const MAX_PENDING_PER_ADDRESS: usize = 50;
+const MAX_PENDING_CONNECTIONS: usize = 1_000;
 const MAX_FAILED_JOINS: usize = 10;
 const FAILED_JOINS_WINDOW: Duration = Duration::from_secs(60);
 const CREATED_SESSIONS_WINDOW: Duration = Duration::from_secs(60 * 60);
@@ -23,6 +26,7 @@ pub struct AppState {
     pub directory: Arc<Directory>,
     pub failed_joins: Mutex<AddressLimiter>,
     pub created_sessions: Mutex<AddressLimiter>,
+    pub pending_connections: PendingConnections,
 }
 
 impl AppState {
@@ -34,6 +38,10 @@ impl AppState {
                 config.max_sessions_per_address_hour,
                 CREATED_SESSIONS_WINDOW,
             )),
+            pending_connections: PendingConnections::new(
+                MAX_PENDING_PER_ADDRESS,
+                MAX_PENDING_CONNECTIONS,
+            ),
             config,
             journal,
         }
