@@ -4,6 +4,8 @@ import type { ViewRole } from '../lib/protocol/ViewRole';
 import type { Scenario } from '../sandbox/scenarios';
 import { viewFor } from '../sandbox/world';
 
+const HEARTBEAT_MS = 25_000;
+
 export class SandboxTransport implements RealtimeTransport {
   constructor(
     private readonly scenario: Scenario,
@@ -22,12 +24,16 @@ export class SandboxTransport implements RealtimeTransport {
       }
     };
     later(0, () => handlers.onOpen());
+    const heartbeat = setInterval(() => handlers.onMessage({ type: 'heartbeat' }), HEARTBEAT_MS);
     return {
       send: (message: ClientMessage) => {
         if (message.type === 'hello') play();
         else if (message.type === 'command') later(50, () => handlers.onMessage({ type: 'accepted', requestId: message.requestId }));
       },
-      close: () => timers.forEach(clearTimeout),
+      close: () => {
+        clearInterval(heartbeat);
+        timers.forEach(clearTimeout);
+      },
     };
   }
 }

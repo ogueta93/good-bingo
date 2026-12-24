@@ -340,12 +340,13 @@ fn a_second_claim_at_the_same_ball_keeps_the_game_paused() {
     let mut table = drawing_table();
     auto(&mut table, Some(5)).unwrap();
     claim_line(&mut table);
+    let claimed = table.service.session().claims()[0].card;
     let other = table
         .service
         .session()
         .game_cards()
         .map(|played| played.id)
-        .last()
+        .find(|card| *card != claimed)
         .unwrap();
     table.host(Command::Claim {
         card: other.value(),

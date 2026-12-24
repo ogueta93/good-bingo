@@ -35,6 +35,7 @@ export interface ConnectionDependencies {
 }
 
 export const REPLY_TIMEOUT_MS = 10_000;
+export const MAX_SILENCE_MS = 60_000;
 export const FIRST_RETRY_MS = 1_000;
 export const MAX_RETRY_MS = 30_000;
 
@@ -54,6 +55,7 @@ export class SessionConnection {
   private authenticated = false;
   private failedAttempts = 0;
   private retry: TimerHandle | null = null;
+  private silence: TimerHandle | null = null;
   private nextRequestId = 1;
   private stopListening: (() => void) | null = null;
   private leaving = false;
@@ -83,9 +85,7 @@ export class SessionConnection {
     }
     const requestId = this.nextRequestId++;
     return new Promise<void>((resolve, reject) => {
-      const timeout = this.deps.timer.after(REPLY_TIMEOUT_MS, () =>
-        this.settle(requestId, connectionFailure()),
-      );
+      const timeout = this.deps.timer.after(REPLY_TIMEOUT_MS, () => this.abandonSocket());
       this.pending.set(requestId, { resolve, reject, timeout });
       socket.send({ type: 'command', requestId, command });
     });
@@ -145,14 +145,17 @@ export class SessionConnection {
       onClose: () => {
         if (this.socket === socket) {
           this.socket = null;
+          this.cancelSilence();
           this.connectionLost();
         }
       },
     });
     this.socket = socket;
+    this.expectMessage();
   }
 
   private receive(message: ServerMessage): void {
+    this.expectMessage();
     switch (message.type) {
       case 'snapshot':
         this.stateStore.set(fromSnapshot(message.view));
@@ -168,6 +171,8 @@ export class SessionConnection {
       case 'probabilities':
         this.updateState((state) => applyProbabilities(state, message));
         return;
+      case 'heartbeat':
+        return;
       case 'accepted':
         this.settle(message.requestId, null);
         return;
@@ -180,8 +185,7 @@ export class SessionConnection {
         } else if (message.code === 'unsupported_version') {
           this.end('outdated');
         } else {
-          this.closeSocket();
-          this.connectionLost();
+          this.abandonSocket();
         }
         return;
     }
@@ -240,7 +244,25 @@ export class SessionConnection {
     }
   }
 
+  private expectMessage(): void {
+    this.cancelSilence();
+    this.silence = this.deps.timer.after(MAX_SILENCE_MS, () => this.abandonSocket());
+  }
+
+  private cancelSilence(): void {
+    if (this.silence !== null) {
+      this.deps.timer.cancel(this.silence);
+      this.silence = null;
+    }
+  }
+
+  private abandonSocket(): void {
+    this.closeSocket();
+    this.connectionLost();
+  }
+
   private closeSocket(): void {
+    this.cancelSilence();
     const socket = this.socket;
     this.socket = null;
     socket?.close();

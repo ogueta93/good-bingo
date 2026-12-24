@@ -143,13 +143,9 @@
   "host_tab_access": "Access",
   "game_title": "Game {number}",
   "session_closed": "Session closed",
-  "cards_in_play": "Cards in play: {count}",
-  "prize_pool": "Prize pool: {amount}",
-  "balls_drawn": "{count} of {total} balls",
   "hud_balls": "Balls",
   "hud_cards": "Cards",
   "hud_pool": "Pool",
-  "hud_players": "Players",
   "drum_empty_notice": "The drum is empty. Pause to resolve the bingo.",
   "draw_ball_button": "Draw ball",
   "pause_button": "Pause",
@@ -158,7 +154,6 @@
   "game_finished_text": "The game has finished.",
   "see_results_button": "See results",
   "next_game_button": "Next game",
-  "board_title": "Drawn balls",
   "close_session_title": "Close the session",
   "close_session_hint": "Ends the session for everyone, without a gala. Results can still be viewed.",
   "close_session_button": "Close the session",
@@ -405,21 +400,6 @@
   "filter_series": "Series",
   "series_all": "All",
   "filter_clear": "Clear filters",
-  "cards_matching": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "1 card",
-        "countPlural=other": "{count} cards"
-      }
-    }
-  ],
   "favourites_count": [
     {
       "declarations": [
@@ -595,7 +575,6 @@
   "display_paused": "Game paused",
   "display_recent_balls": "Last balls",
   "display_more_players": "and {count} more",
-  "card_taken": "Yours",
   "release_short": "Remove",
   "filters_button": "Filters",
   "filters_done": [
@@ -789,6 +768,7 @@
   "scanner_retake_button": "Another picture",
   "scanner_preparing": "Preparing the reader…",
   "scanner_reading": "Reading the numbers…",
+  "scanner_photo_unreadable": "This photo cannot be opened. Try another one, in JPG or PNG.",
   "scanner_failed": "The card could not be read.",
   "scanner_retry_button": "Try again",
   "scanner_type_button": "Type it instead",
@@ -875,22 +855,6 @@
   "stats_podium": "Podium",
   "stats_line_leader": "Most lines",
   "stats_bingo_leader": "Most bingos",
-  "stats_lucky_card": "Lucky card",
-  "stats_prizes": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "1 prize",
-        "countPlural=other": "{count} prizes"
-      }
-    }
-  ],
   "stats_card": "Card {card}",
   "stats_fastest_game": "Fastest game",
   "stats_slowest_game": "Slowest game",

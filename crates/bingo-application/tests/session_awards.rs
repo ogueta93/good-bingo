@@ -209,6 +209,6 @@ fn a_replay_restores_the_same_gala() {
 }
 
 #[test]
-fn the_protocol_version_reflects_closing_with_the_gala() {
-    assert_eq!(PROTOCOL_VERSION, 11);
+fn the_protocol_version_reflects_private_verdicts_and_heartbeats() {
+    assert_eq!(PROTOCOL_VERSION, 12);
 }

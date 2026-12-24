@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::str::FromStr;
+use std::time::Duration;
 
 use thiserror::Error;
 
@@ -9,6 +10,24 @@ use thiserror::Error;
 pub struct ConfigError {
     pub variable: &'static str,
     pub message: String,
+}
+
+/// How the server notices connections that died without closing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Keepalive {
+    pub heartbeat: Duration,
+    pub max_silence: Duration,
+    pub send_timeout: Duration,
+}
+
+impl Default for Keepalive {
+    fn default() -> Self {
+        Self {
+            heartbeat: Duration::from_secs(25),
+            max_silence: Duration::from_secs(60),
+            send_timeout: Duration::from_secs(10),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,7 +39,9 @@ pub struct Config {
     pub closed_session_retention_hours: u64,
     pub max_active_sessions: usize,
     pub max_devices_per_session: usize,
+    pub max_sessions_per_address_hour: usize,
     pub trust_proxy_headers: bool,
+    pub keepalive: Keepalive,
 }
 
 impl Config {
@@ -43,7 +64,13 @@ impl Config {
             )?,
             max_active_sessions: positive(&lookup, "MAX_ACTIVE_SESSIONS", "100")?,
             max_devices_per_session: positive(&lookup, "MAX_DEVICES_PER_SESSION", "200")?,
+            max_sessions_per_address_hour: positive(
+                &lookup,
+                "MAX_SESSIONS_PER_ADDRESS_HOUR",
+                "20",
+            )?,
             trust_proxy_headers: parse(&lookup, "TRUST_PROXY_HEADERS", "false")?,
+            keepalive: Keepalive::default(),
         })
     }
 }

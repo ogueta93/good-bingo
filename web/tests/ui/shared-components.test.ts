@@ -100,6 +100,14 @@ describe('Carousel', () => {
     expect(screen.getByText(m.carousel_position({ index: 2, total: 3 }), { selector: 'p' })).toBeInTheDocument();
   });
 
+  it('leaves a swipe alone when the items did not change', async () => {
+    const view = renderCarousel(['A', 'B', 'C'], true);
+    const track = view.container.querySelector('.track')!;
+    track.scrollLeft = 41;
+    await view.rerender({ items: ['A', 'B', 'C'] });
+    expect(track.scrollLeft).toBe(41);
+  });
+
   it('has no buttons with a single slide', () => {
     renderCarousel(['A']);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

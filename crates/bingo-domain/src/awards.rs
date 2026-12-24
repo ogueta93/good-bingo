@@ -275,7 +275,7 @@ impl SessionLedger {
 
     fn pot_hunter(&self, stats: &[PlayerStats]) -> Option<Award> {
         let biggest = stats.iter().filter_map(|player| {
-            self.player_highlights(player.player)
+            self.player_highlights(player, stats)
                 .biggest_prize
                 .map(|prize| (player.player, prize.cents()))
         });

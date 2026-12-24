@@ -66,10 +66,6 @@ function roleOfPath(path: string | undefined): Role | undefined {
   return (Object.keys(ROLE_PATHS) as Role[]).find((role) => ROLE_PATHS[role] === path);
 }
 
-export function carriesSecret(route: Route): boolean {
-  return route.name === 'join' && (route.linkCode !== null || route.hostCode !== undefined);
-}
-
 export function siteLink(route: Route, location: Pick<Location, 'origin' | 'pathname'> = window.location): string {
   return `${location.origin}${location.pathname}${formatRoute(route)}`;
 }

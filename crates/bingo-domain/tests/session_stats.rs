@@ -272,7 +272,12 @@ fn session_statistics_follow_the_played_games() {
             .map(|record| record.draw_history.len())
             .sum::<usize>()
     );
-    assert_eq!(session.player_highlights(diego).position, 1);
-    assert_eq!(session.player_highlights(alejandro).position, 2);
+    let everyone = session.player_stats();
+    let position = |player| {
+        let stats = session.player_stats_of(player);
+        session.player_highlights(&stats, &everyone).position
+    };
+    assert_eq!(position(diego), 1);
+    assert_eq!(position(alejandro), 2);
     assert_eq!(session.figure_leaders().bingo.unwrap().player, diego);
 }

@@ -22,10 +22,10 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    fn rate_limited() -> Self {
+    fn rate_limited(message: &str) -> Self {
         Self {
             code: ErrorCode::RateLimited,
-            message: "too many failed join attempts, try again later".into(),
+            message: message.into(),
         }
     }
 }
@@ -66,8 +66,21 @@ fn status_of(code: ErrorCode) -> StatusCode {
 
 pub async fn create_session(
     State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Json(request): Json<CreateSessionRequest>,
 ) -> Result<Json<CreateSessionResponse>, ApiError> {
+    let address = client_address(&headers, peer, state.config.trust_proxy_headers);
+    if !state
+        .created_sessions
+        .lock()
+        .await
+        .try_acquire(address, Instant::now())
+    {
+        return Err(ApiError::rate_limited(
+            "too many sessions created, try again later",
+        ));
+    }
     let mut random = SystemRandom::new();
     let mut directory = state.directory.lock().await;
     directory.registry.ensure_capacity()?;
@@ -108,20 +121,22 @@ pub async fn join_session(
 ) -> Result<Json<JoinResponse>, ApiError> {
     let address = client_address(&headers, peer, state.config.trust_proxy_headers);
     if state
-        .limiter
+        .failed_joins
         .lock()
         .await
         .is_limited(address, Instant::now())
     {
-        return Err(ApiError::rate_limited());
+        return Err(ApiError::rate_limited(
+            "too many failed join attempts, try again later",
+        ));
     }
     let result = join(&state, request).await;
-    if result.is_err() {
+    if matches!(result, Err(AppError::InvalidCode)) {
         state
-            .limiter
+            .failed_joins
             .lock()
             .await
-            .record_failure(address, Instant::now());
+            .record(address, Instant::now());
     }
     result.map(Json).map_err(ApiError::from)
 }
@@ -152,13 +167,16 @@ pub async fn health(State(state): State<Arc<AppState>>) -> StatusCode {
     }
 }
 
+/// The last forwarded address is the one the trusted proxy added; the client can fake any before it.
 fn client_address(headers: &HeaderMap, peer: SocketAddr, trust_proxy: bool) -> IpAddr {
     let forwarded = || {
         headers
-            .get("x-forwarded-for")?
+            .get_all("x-forwarded-for")
+            .iter()
+            .next_back()?
             .to_str()
             .ok()?
-            .split(',')
+            .rsplit(',')
             .next()?
             .trim()
             .parse()

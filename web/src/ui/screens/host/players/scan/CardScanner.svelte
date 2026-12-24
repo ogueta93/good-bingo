@@ -21,7 +21,7 @@
 
   const { camera, recognizer, locator } = services();
   let liveCamera = $state(camera.available);
-  let step = $state<'camera' | 'adjust' | 'reading' | 'failed'>('camera');
+  let step = $state<'camera' | 'unreadable' | 'adjust' | 'reading' | 'failed'>('camera');
   let picture = $state.raw<ImageBitmap | null>(null);
   let corners = $state.raw<Quad | null>(null);
   let stage = $state<ReadingStage>('preparing');
@@ -70,9 +70,17 @@
     step = 'adjust';
   }
 
+  async function openPicture(load: () => Promise<ImageBitmap>, framed: boolean) {
+    try {
+      adjust(await load(), framed);
+    } catch {
+      step = 'unreadable';
+    }
+  }
+
   async function takePicture() {
     if (capture !== null) {
-      adjust(await capture(), true);
+      await openPicture(capture, true);
     }
   }
 
@@ -86,7 +94,7 @@
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
     if (file !== undefined) {
-      adjust(await createImageBitmap(file, { imageOrientation: 'from-image' }), false);
+      await openPicture(() => createImageBitmap(file, { imageOrientation: 'from-image' }), false);
     }
   }
 
@@ -130,6 +138,8 @@
         {:else if !liveCamera}
           <p class="notice">{m.scanner_camera_unavailable()}</p>
         {/if}
+      {:else if step === 'unreadable'}
+        <p class="failure" role="alert">{m.scanner_photo_unreadable()}</p>
       {:else if step === 'adjust' && picture !== null && corners !== null}
         <CornerAdjuster {picture} bind:corners />
       {:else if step === 'reading'}
@@ -150,6 +160,9 @@
       {#if liveCamera}
         <Button icon="camera" disabled={capture === null} onclick={takePicture}>{m.scanner_capture_button()}</Button>
       {/if}
+    {:else if step === 'unreadable'}
+      <Button variant="secondary" onclick={close}>{m.scanner_type_button()}</Button>
+      <Button icon="camera" onclick={choosePhoto}>{m.scanner_photo_button()}</Button>
     {:else if step === 'adjust'}
       <Button variant="secondary" icon="back" onclick={() => (step = 'camera')}>{m.scanner_retake_button()}</Button>
       <Button icon="check" onclick={read}>{m.scanner_read_button()}</Button>

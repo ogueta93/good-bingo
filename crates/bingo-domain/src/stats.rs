@@ -344,12 +344,14 @@ impl SessionLedger {
         draws
     }
 
-    pub fn player_highlights(&self, player: PlayerId) -> PlayerHighlights {
-        let won = self.player_stats_of(player).total_won;
-        let ahead = self
-            .player_stats()
+    pub fn player_highlights(
+        &self,
+        player: &PlayerStats,
+        everyone: &[PlayerStats],
+    ) -> PlayerHighlights {
+        let ahead = everyone
             .iter()
-            .filter(|stats| stats.total_won > won)
+            .filter(|stats| stats.total_won > player.total_won)
             .count();
         let mut prizes: BTreeMap<(GameNumber, Figure), Money> = BTreeMap::new();
         let mut cards: BTreeMap<CardId, Money> = BTreeMap::new();
@@ -357,7 +359,7 @@ impl SessionLedger {
             for payout in record
                 .payouts
                 .iter()
-                .filter(|payout| payout.player == player)
+                .filter(|payout| payout.player == player.player)
             {
                 *prizes
                     .entry((record.number, payout.figure))

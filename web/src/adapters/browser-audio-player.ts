@@ -10,6 +10,7 @@ export class BrowserAudioPlayer implements AudioPlayer {
   private readonly preloaded = new Map<string, HTMLAudioElement>();
   private readonly playing = new Map<HTMLAudioElement, () => void>();
   private music: HTMLAudioElement | null = null;
+  private fadingOut: HTMLAudioElement | null = null;
   private fading: ReturnType<typeof setInterval> | undefined;
 
   constructor(
@@ -48,11 +49,13 @@ export class BrowserAudioPlayer implements AudioPlayer {
         this.playing.delete(audio);
         audio.onended = null;
         audio.onerror = null;
+        audio.onpause = null;
         resolve();
       };
       this.playing.set(audio, done);
       audio.onended = done;
       audio.onerror = done;
+      audio.onpause = done;
       audio.play().catch(done);
     });
     return {
@@ -86,8 +89,9 @@ export class BrowserAudioPlayer implements AudioPlayer {
     const audio = this.music;
     if (!audio) return;
     this.music = null;
-    clearInterval(this.fading);
-    this.fading = fade(audio, 0, fadeMs, () => audio.pause());
+    this.silenceFadingTrack();
+    this.fadingOut = audio;
+    this.fading = fade(audio, 0, fadeMs, () => this.silenceFadingTrack());
   }
 
   stopAll(): void {
@@ -99,9 +103,15 @@ export class BrowserAudioPlayer implements AudioPlayer {
   }
 
   private stopMusic(): void {
-    clearInterval(this.fading);
+    this.silenceFadingTrack();
     this.music?.pause();
     this.music = null;
+  }
+
+  private silenceFadingTrack(): void {
+    clearInterval(this.fading);
+    this.fadingOut?.pause();
+    this.fadingOut = null;
   }
 
   private audio(url: string): HTMLAudioElement | null {

@@ -1,7 +1,8 @@
 import { flushSync } from 'svelte';
+import { prefersReducedMotion } from './reduced-motion';
 
 export function withViewTransition(change: () => void): void {
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = prefersReducedMotion();
   if (typeof document.startViewTransition !== 'function' || reducedMotion) {
     change();
     return;

@@ -14,6 +14,7 @@
   import GalaIntro from './GalaIntro.svelte';
   import GalaPodium from './GalaPodium.svelte';
   import GalaStage from './GalaStage.svelte';
+  import { prefersReducedMotion } from '../../../reduced-motion';
 
   interface Props {
     gala: GalaView;
@@ -24,7 +25,7 @@
   let { gala, nicknameOf, oncue }: Props = $props();
 
   const steps = $derived(galaSteps(gala));
-  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = prefersReducedMotion();
 
   let index = $state(0);
   let curtain = $state<{ id: number; kind: GalaTransition | 'fade' } | null>(null);

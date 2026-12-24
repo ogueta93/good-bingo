@@ -111,9 +111,6 @@ impl Session {
         series: u32,
         random: &mut R,
     ) -> Result<CommandOutcome<Session>, SessionError> {
-        if series == 0 {
-            return Err(SessionError::InvalidSeriesCount);
-        }
         let mut pool = CardPool::default();
         let cards = pool.add_series(series, random)?;
         let session = Self {
@@ -244,9 +241,6 @@ impl Session {
         random: &mut R,
     ) -> Result<CommandOutcome<Vec<CardId>>, SessionError> {
         self.ensure_selection_open()?;
-        if count == 0 {
-            return Err(SessionError::InvalidSeriesCount);
-        }
         let cards = self.pool.add_series(count, random)?;
         Ok(CommandOutcome::new(
             cards.clone(),
@@ -525,7 +519,6 @@ impl Session {
         ))
     }
 
-    /// Closes the session and draws its awards gala.
     pub fn close(&mut self) -> Result<CommandOutcome<()>, SessionError> {
         self.ensure_open()?;
         if self.game.is_in_play() {
@@ -570,6 +563,10 @@ impl Session {
 
     pub fn players(&self) -> impl Iterator<Item = &Player> {
         self.players.all_present()
+    }
+
+    pub fn has_ever_had_players(&self) -> bool {
+        !self.players.is_empty()
     }
 
     pub fn player(&self, player: PlayerId) -> Option<&Player> {
@@ -708,8 +705,12 @@ impl Session {
         self.ledger.number_frequencies()
     }
 
-    pub fn player_highlights(&self, player: PlayerId) -> PlayerHighlights {
-        self.ledger.player_highlights(player)
+    pub fn player_highlights(
+        &self,
+        player: &PlayerStats,
+        everyone: &[PlayerStats],
+    ) -> PlayerHighlights {
+        self.ledger.player_highlights(player, everyone)
     }
 
     pub fn figure_leaders(&self) -> FigureLeaders {

@@ -5,12 +5,13 @@ use bingo_protocol::{Event, HostChange};
 
 use crate::access::Role;
 use crate::service::SessionService;
-use crate::views::{card_style, claim_view, figure, settlement_view};
+use crate::views::{card_style, claim_view, figure, judged_claim_view, settlement_view};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Audience {
     All,
     Hosts,
+    Guests,
     Player(PlayerId),
 }
 
@@ -19,6 +20,7 @@ impl Audience {
         match (self, role) {
             (Audience::All, _) => true,
             (Audience::Hosts, Role::Host) => true,
+            (Audience::Guests, role) => role != Role::Host,
             (Audience::Player(expected), Role::Player(player)) => expected == player,
             _ => false,
         }
@@ -42,6 +44,13 @@ impl Notice {
     pub(crate) fn hosts(event: Event) -> Self {
         Self {
             audience: Audience::Hosts,
+            event,
+        }
+    }
+
+    pub(crate) fn guests(event: Event) -> Self {
+        Self {
+            audience: Audience::Guests,
             event,
         }
     }
@@ -168,9 +177,14 @@ impl SessionService {
                 },
             ),
             SessionEvent::ClaimSubmitted { claim } => {
-                let mut notices = vec![Notice::all(Event::ClaimSubmitted {
-                    claim: claim_view(claim),
-                })];
+                let mut notices = vec![
+                    Notice::hosts(Event::ClaimSubmitted {
+                        claim: judged_claim_view(claim),
+                    }),
+                    Notice::guests(Event::ClaimSubmitted {
+                        claim: claim_view(claim),
+                    }),
+                ];
                 notices.extend(self.suggestion_notice(claim.figure));
                 notices
             }

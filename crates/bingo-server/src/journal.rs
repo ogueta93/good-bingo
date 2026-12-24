@@ -2,6 +2,8 @@ use std::path::Path;
 use std::str::FromStr;
 
 use bingo_application::{GameCode, JournalRecord};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{Row, SqlitePool};
 use thiserror::Error;
@@ -16,6 +18,12 @@ pub enum JournalError {
     Corrupted(String),
     #[error("could not create the database directory: {0}")]
     Directory(#[from] std::io::Error),
+}
+
+/// The part of a record that every journal version can read.
+#[derive(Deserialize)]
+struct RecordVersion {
+    version: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -81,25 +89,38 @@ impl SqliteJournal {
     }
 
     pub async fn load(&self, code: &GameCode) -> Result<Vec<JournalRecord>, JournalError> {
-        let rows = sqlx::query("SELECT record FROM journal WHERE game_code = ? ORDER BY sequence")
-            .bind(code.as_str())
-            .fetch_all(&self.pool)
-            .await?;
-        rows.iter().map(|row| decode(row.get("record"))).collect()
+        let rows = sqlx::query(
+            "SELECT sequence, record FROM journal WHERE game_code = ? ORDER BY sequence",
+        )
+        .bind(code.as_str())
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .enumerate()
+            .map(|(expected, row)| {
+                if row.get::<i64, _>("sequence") != expected as i64 {
+                    return Err(JournalError::Corrupted(format!(
+                        "record {expected} is missing"
+                    )));
+                }
+                decode(row.get("record"))
+            })
+            .collect()
     }
 
-    pub async fn load_all(&self) -> Result<Vec<(GameCode, Vec<JournalRecord>)>, JournalError> {
-        let codes = sqlx::query("SELECT game_code FROM sessions ORDER BY created_at")
+    pub async fn version(&self, code: &GameCode) -> Result<u32, JournalError> {
+        let row = sqlx::query("SELECT record FROM journal WHERE game_code = ? AND sequence = 0")
+            .bind(code.as_str())
+            .fetch_one(&self.pool)
+            .await?;
+        decode::<RecordVersion>(row.get("record")).map(|record| record.version)
+    }
+
+    pub async fn codes(&self) -> Result<Vec<String>, JournalError> {
+        let rows = sqlx::query("SELECT game_code FROM sessions ORDER BY created_at")
             .fetch_all(&self.pool)
             .await?;
-        let mut sessions = Vec::with_capacity(codes.len());
-        for row in codes {
-            let raw: String = row.get("game_code");
-            let code = GameCode::parse(&raw).map_err(|_| JournalError::Corrupted(raw.clone()))?;
-            let records = self.load(&code).await?;
-            sessions.push((code, records));
-        }
-        Ok(sessions)
+        Ok(rows.iter().map(|row| row.get("game_code")).collect())
     }
 
     pub async fn delete(&self, code: &GameCode) -> Result<(), JournalError> {
@@ -126,6 +147,6 @@ fn encode(record: &JournalRecord) -> Result<String, JournalError> {
     serde_json::to_string(record).map_err(|error| JournalError::Corrupted(error.to_string()))
 }
 
-fn decode(raw: String) -> Result<JournalRecord, JournalError> {
+fn decode<T: DeserializeOwned>(raw: String) -> Result<T, JournalError> {
     serde_json::from_str(&raw).map_err(|error| JournalError::Corrupted(error.to_string()))
 }

@@ -12,6 +12,7 @@ use support::*;
 const HOUR: u64 = 60 * 60 * 1_000;
 const POLICY: ExpiryPolicy = ExpiryPolicy {
     inactive_millis: 6 * HOUR,
+    unused_millis: 2 * HOUR,
     closed_retention_millis: 24 * HOUR,
 };
 
@@ -587,6 +588,30 @@ fn an_inactive_session_without_devices_expires() {
             .service
             .is_expired(last_activity.plus_seconds(6 * 3600), POLICY)
     );
+}
+
+#[test]
+fn a_session_no_player_joined_expires_sooner() {
+    let mut table = Table::new();
+    let created = table.now;
+    let expired_after = |table: &Table, seconds| {
+        table
+            .service
+            .is_expired(created.plus_seconds(seconds), POLICY)
+    };
+    assert!(!expired_after(&table, 2 * 3600 - 1));
+    assert!(expired_after(&table, 2 * 3600));
+
+    let (token, diego) = table.player("Diego");
+    table
+        .run(
+            &token,
+            Command::RemovePlayer {
+                player: diego.value(),
+            },
+        )
+        .unwrap();
+    assert!(!expired_after(&table, 2 * 3600));
 }
 
 #[test]

@@ -183,6 +183,9 @@ async fn a_full_game_survives_a_restart() {
             .await;
     }
     second_host.command(Command::StartDrawing).await;
+    screen
+        .expect(|message| matches!(message, ServerMessage::Probabilities { .. }).then_some(()))
+        .await;
     let (_, view) = server.device(&session.token).await;
     let cards: Vec<Card> = view
         .host
@@ -201,20 +204,14 @@ async fn a_full_game_survives_a_restart() {
     let line_card = claim_figure(Figure::Line, &mut host, &mut players, &cards, &mut drawn).await;
     let bingo_card = claim_figure(Figure::Bingo, &mut host, &mut players, &cards, &mut drawn).await;
 
-    let mut probability_updates = 0;
     let settlement = screen
         .expect(|message| match message {
-            ServerMessage::Probabilities { .. } => {
-                probability_updates += 1;
-                None
-            }
             ServerMessage::Event {
                 event: Event::GameFinished { settlement, .. },
             } => Some(settlement),
             _ => None,
         })
         .await;
-    assert!(probability_updates > 0);
     assert_eq!(settlement.pool_cents, 650);
     let paid: u32 = settlement.payouts.iter().map(|p| p.amount_cents).sum();
     assert_eq!(

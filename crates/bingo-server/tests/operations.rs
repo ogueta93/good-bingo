@@ -1,6 +1,9 @@
 mod support;
 
-use bingo_protocol::{ErrorCode, PROTOCOL_VERSION, ServerMessage};
+use std::time::Duration;
+
+use bingo_protocol::{Command, ErrorCode, Event, PROTOCOL_VERSION, ServerMessage};
+use bingo_server::config::{Config, Keepalive};
 use reqwest::StatusCode;
 use serde_json::json;
 use support::*;
@@ -117,12 +120,12 @@ async fn too_many_failed_joins_are_rate_limited() {
 }
 
 #[tokio::test]
-async fn forwarded_addresses_are_used_only_when_trusted() {
+async fn only_the_address_added_by_the_trusted_proxy_counts() {
     let dir = TempDir::new();
     let server =
         TestServer::start_with(config(&dir.database(), &[("TRUST_PROXY_HEADERS", "true")])).await;
     let session = server.create().await;
-    let join_from = |address: &'static str, code: String| {
+    let join_from = |address: String, code: String| {
         let request = server
             .http
             .post(server.url("/api/sessions/join"))
@@ -130,15 +133,21 @@ async fn forwarded_addresses_are_used_only_when_trusted() {
             .json(&json!({ "code": code, "role": "display" }));
         async move { request.send().await.unwrap().status() }
     };
-    for _ in 0..10 {
-        join_from("203.0.113.1", "ZZZZZZ".into()).await;
+    for faked in ["", "198.51.100.1, ", "198.51.100.2, ", "nonsense, "] {
+        for _ in 0..3 {
+            join_from(format!("{faked}203.0.113.1"), "ZZZZZZ".into()).await;
+        }
     }
     assert_eq!(
-        join_from("203.0.113.1", session.game_code.clone()).await,
+        join_from(
+            "198.51.100.3, 203.0.113.1".into(),
+            session.game_code.clone()
+        )
+        .await,
         StatusCode::TOO_MANY_REQUESTS
     );
     assert_eq!(
-        join_from("203.0.113.2", session.game_code.clone()).await,
+        join_from("203.0.113.1, 203.0.113.2".into(), session.game_code.clone()).await,
         StatusCode::OK
     );
     server.stop().await;
@@ -287,5 +296,129 @@ async fn private_data_stays_out_of_the_other_views() {
             .unwrap()
             .contains(&display.token)
     );
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn one_address_cannot_create_sessions_without_limit() {
+    let dir = TempDir::new();
+    let server = TestServer::start_with(config(
+        &dir.database(),
+        &[
+            ("MAX_SESSIONS_PER_ADDRESS_HOUR", "2"),
+            ("TRUST_PROXY_HEADERS", "true"),
+        ],
+    ))
+    .await;
+    let create_from = |address: &'static str| {
+        let request = server
+            .http
+            .post(server.url("/api/sessions"))
+            .header("X-Forwarded-For", address)
+            .json(&json!({ "priceCents": 100, "linePercentage": 30, "bingoPercentage": 70, "series": 1 }));
+        async move { request.send().await.unwrap().status() }
+    };
+    assert_eq!(create_from("203.0.113.1").await, StatusCode::OK);
+    assert_eq!(create_from("203.0.113.1").await, StatusCode::OK);
+    assert_eq!(
+        create_from("203.0.113.1").await,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(create_from("203.0.113.2").await, StatusCode::OK);
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn too_many_series_are_refused() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let (status, body) = server
+        .post(
+            "/api/sessions",
+            json!({ "priceCents": 100, "linePercentage": 30, "bingoPercentage": 70, "series": u32::MAX }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(code_of(&body), "invalid_series_count");
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn taken_nicknames_do_not_lock_out_the_party() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    let join = json!({ "code": session.game_code, "role": "player", "nickname": "Ana" });
+    server.join_ok(join.clone()).await;
+    for _ in 0..12 {
+        let (status, _) = server.join(join.clone()).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+    }
+    server
+        .join_ok(json!({ "code": session.game_code, "role": "player", "nickname": "Leo" }))
+        .await;
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn an_eleventh_connection_replaces_the_oldest() {
+    let dir = TempDir::new();
+    let server = TestServer::start(&dir.database()).await;
+    let session = server.create().await;
+    let mut devices = Vec::new();
+    for _ in 0..11 {
+        devices.push(server.device(&session.token).await.0);
+    }
+    assert!(devices[0].socket.is_closed().await);
+    for device in &mut devices[1..] {
+        device.command(Command::AddSeries { count: 1 }).await;
+    }
+    server.stop().await;
+}
+
+fn impatient(config: Config) -> Config {
+    Config {
+        keepalive: Keepalive {
+            heartbeat: Duration::from_millis(100),
+            max_silence: Duration::from_millis(500),
+            ..config.keepalive
+        },
+        ..config
+    }
+}
+
+#[tokio::test]
+async fn a_device_that_stops_answering_is_shown_as_disconnected() {
+    let dir = TempDir::new();
+    let server = TestServer::start_with(impatient(config(&dir.database(), &[]))).await;
+    let session = server.create().await;
+    let diego = server
+        .join_ok(json!({ "code": session.game_code, "role": "player", "nickname": "Diego" }))
+        .await;
+    let (mut host, _) = server.device(&session.token).await;
+    let _frozen = server.device(&diego.token).await;
+    for expected in [true, false] {
+        let connected = host
+            .expect_event(|event| match event {
+                Event::PlayerConnection { connected, .. } => Some(connected),
+                _ => None,
+            })
+            .await;
+        assert_eq!(connected, expected);
+    }
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn a_quiet_device_gets_heartbeats_and_stays_connected() {
+    let dir = TempDir::new();
+    let server = TestServer::start_with(impatient(config(&dir.database(), &[]))).await;
+    let session = server.create().await;
+    let (mut host, _) = server.device(&session.token).await;
+    for _ in 0..15 {
+        host.expect(|message| matches!(message, ServerMessage::Heartbeat).then_some(()))
+            .await;
+    }
+    host.command(Command::AddSeries { count: 1 }).await;
     server.stop().await;
 }

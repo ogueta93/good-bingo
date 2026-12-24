@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{State, WebSocketUpgrade};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -10,15 +11,36 @@ use bingo_protocol::{ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc;
+use tokio::time::{Instant, MissedTickBehavior};
 
 use crate::actor::{self, ConnectionId, Outgoing, SessionHandle, protocol_rejection, rejection};
+use crate::config::Keepalive;
 use crate::state::AppState;
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 
-type Sink = SplitSink<WebSocket, Message>;
 type Stream = SplitStream<WebSocket>;
+
+struct Sink {
+    socket: SplitSink<WebSocket, Message>,
+    timeout: Duration,
+}
+
+impl Sink {
+    async fn send(&mut self, message: Message) -> bool {
+        matches!(
+            tokio::time::timeout(self.timeout, self.socket.send(message)).await,
+            Ok(Ok(()))
+        )
+    }
+}
+
+enum Incoming {
+    Text(String),
+    Alive,
+    Closed,
+}
 
 pub async fn upgrade(
     State(state): State<Arc<AppState>>,
@@ -35,15 +57,28 @@ pub async fn upgrade(
 }
 
 async fn serve(state: Arc<AppState>, socket: WebSocket) {
-    let (mut sink, mut stream) = socket.split();
+    let keepalive = state.config.keepalive;
+    let (sender, mut stream) = socket.split();
+    let mut sink = Sink {
+        socket: sender,
+        timeout: keepalive.send_timeout,
+    };
     let Some((handle, connection, outbox)) = authenticate(&state, &mut sink, &mut stream).await
     else {
-        let _ = sink.send(Message::Close(None)).await;
+        sink.send(Message::Close(None)).await;
         return;
     };
-    relay(&handle, connection, outbox, &mut sink, &mut stream).await;
+    relay(
+        &handle,
+        connection,
+        outbox,
+        &mut sink,
+        &mut stream,
+        keepalive,
+    )
+    .await;
     handle.disconnect(connection).await;
-    let _ = sink.send(Message::Close(None)).await;
+    sink.send(Message::Close(None)).await;
 }
 
 async fn authenticate(
@@ -139,9 +174,21 @@ async fn relay(
     mut outbox: mpsc::Receiver<Outgoing>,
     sink: &mut Sink,
     stream: &mut Stream,
+    keepalive: Keepalive,
 ) {
+    let mut heartbeat = tokio::time::interval(keepalive.heartbeat);
+    heartbeat.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut silent_until = Instant::now() + keepalive.max_silence;
     loop {
         tokio::select! {
+            _ = tokio::time::sleep_until(silent_until) => return,
+            _ = heartbeat.tick() => {
+                if !sink.send(Message::Ping(Bytes::new())).await
+                    || !reply(sink, &ServerMessage::Heartbeat).await
+                {
+                    return;
+                }
+            }
             outgoing = outbox.recv() => match outgoing {
                 Some(Outgoing::Message(message)) => {
                     if !reply(sink, &message).await {
@@ -150,8 +197,14 @@ async fn relay(
                 }
                 Some(Outgoing::Close) | None => return,
             },
-            incoming = next_text(stream) => match incoming {
-                Some(text) => match serde_json::from_str::<ClientMessage>(&text) {
+            incoming = next_incoming(stream) => {
+                silent_until = Instant::now() + keepalive.max_silence;
+                let text = match incoming {
+                    Incoming::Text(text) => text,
+                    Incoming::Alive => continue,
+                    Incoming::Closed => return,
+                };
+                match serde_json::from_str::<ClientMessage>(&text) {
                     Ok(ClientMessage::Command { request_id, command }) => {
                         handle.command(connection, request_id, command).await;
                     }
@@ -161,28 +214,36 @@ async fn relay(
                             return;
                         }
                     }
-                },
-                None => return,
-            },
+                }
+            }
         }
     }
 }
 
 async fn next_text(stream: &mut Stream) -> Option<String> {
-    while let Some(message) = stream.next().await {
-        match message.ok()? {
-            Message::Text(text) => return Some(text.as_str().to_owned()),
-            Message::Binary(bytes) => return Some(String::from_utf8_lossy(&bytes).into_owned()),
-            Message::Close(_) => return None,
-            Message::Ping(_) | Message::Pong(_) => {}
+    loop {
+        match next_incoming(stream).await {
+            Incoming::Text(text) => return Some(text),
+            Incoming::Alive => {}
+            Incoming::Closed => return None,
         }
     }
-    None
+}
+
+async fn next_incoming(stream: &mut Stream) -> Incoming {
+    match stream.next().await {
+        Some(Ok(Message::Text(text))) => Incoming::Text(text.as_str().to_owned()),
+        Some(Ok(Message::Binary(bytes))) => {
+            Incoming::Text(String::from_utf8_lossy(&bytes).into_owned())
+        }
+        Some(Ok(Message::Ping(_) | Message::Pong(_))) => Incoming::Alive,
+        Some(Ok(Message::Close(_)) | Err(_)) | None => Incoming::Closed,
+    }
 }
 
 async fn reply(sink: &mut Sink, message: &ServerMessage) -> bool {
     match serde_json::to_string(message) {
-        Ok(json) => sink.send(Message::Text(json.into())).await.is_ok(),
+        Ok(json) => sink.send(Message::Text(json.into())).await,
         Err(error) => {
             tracing::error!(%error, "could not serialize a server message");
             false

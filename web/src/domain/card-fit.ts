@@ -4,17 +4,6 @@ export interface Room {
   readonly gap: number;
 }
 
-export function bestCardWidth(count: number, room: Room, ratio: number, maxWidth: number): number {
-  let best = 0;
-  for (let columns = 1; columns <= Math.max(1, count); columns += 1) {
-    const rows = Math.ceil(count / columns);
-    const byWidth = (room.width - room.gap * (columns - 1)) / columns;
-    const byHeight = (room.height - room.gap * (rows - 1)) / rows / ratio;
-    best = Math.max(best, Math.min(byWidth, byHeight, maxWidth));
-  }
-  return Math.max(0, Math.floor(best));
-}
-
 export function balancedColumns(count: number, room: Room, width: number): number {
   const fitting = Math.max(1, Math.floor((room.width + room.gap + 1) / (width + room.gap)));
   const rows = Math.ceil(count / Math.min(count, fitting));

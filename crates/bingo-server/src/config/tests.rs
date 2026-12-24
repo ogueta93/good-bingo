@@ -21,6 +21,7 @@ fn defaults_apply_without_variables() {
     assert_eq!(config.max_active_sessions, 100);
     assert_eq!(config.max_devices_per_session, 200);
     assert!(!config.trust_proxy_headers);
+    assert_eq!(config.max_sessions_per_address_hour, 20);
 }
 
 #[test]

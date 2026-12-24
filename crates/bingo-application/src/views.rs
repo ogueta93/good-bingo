@@ -27,18 +27,18 @@ impl SessionService {
         Ok(SessionView {
             role: view_role,
             me: me.map(PlayerId::value),
-            public: self.public_view(),
+            public: self.public_view(role),
             own_cards: me.map(|player| self.own_cards(player)).unwrap_or_default(),
             host: (role == Role::Host).then(|| self.host_view()),
         })
     }
 
-    pub fn public_view(&self) -> PublicView {
+    pub fn public_view(&self, role: Role) -> PublicView {
         PublicView {
             game_code: self.game_code.to_string(),
             closed: self.session.is_closed(),
             config: self.config_view(),
-            game: self.game_view(),
+            game: self.game_view(role),
             auto_draw: self.auto_draw.view(),
             players: self
                 .session
@@ -54,7 +54,9 @@ impl SessionService {
             } else {
                 Vec::new()
             },
-            probabilities: self.probabilities.clone(),
+            probabilities: (role == Role::Display)
+                .then(|| self.probabilities.clone())
+                .flatten(),
             stats: self.stats_view(),
             gala: self.gala_view(),
         }
@@ -71,7 +73,11 @@ impl SessionService {
         }
     }
 
-    pub(crate) fn game_view(&self) -> GameView {
+    pub(crate) fn game_view(&self, role: Role) -> GameView {
+        let view_claim = match role {
+            Role::Host => judged_claim_view,
+            Role::Display | Role::Player(_) => claim_view,
+        };
         GameView {
             number: self.session.game_number().value(),
             phase: phase(self.session.game_phase()),
@@ -86,7 +92,7 @@ impl SessionService {
                 .collect(),
             line_open: self.session.is_figure_open(DomainFigure::Line),
             bingo_open: self.session.is_figure_open(DomainFigure::Bingo),
-            claims: self.session.claims().iter().map(claim_view).collect(),
+            claims: self.session.claims().iter().map(view_claim).collect(),
             settlement: self.session.settlement().map(settlement_view),
             winning_cards: self.winning_cards(),
         }
@@ -235,6 +241,7 @@ impl SessionService {
 
     pub(crate) fn stats_view(&self) -> StatsView {
         let totals = self.session.totals();
+        let ranking = self.session.player_ranking_by_amount();
         let highlights = self.session.game_highlights();
         let leaders = self.session.figure_leaders();
         StatsView {
@@ -248,11 +255,9 @@ impl SessionService {
                 .iter()
                 .map(card_stats_view)
                 .collect(),
-            player_ranking: self
-                .session
-                .player_ranking_by_amount()
+            player_ranking: ranking
                 .iter()
-                .map(|stats| self.player_stats_view(stats))
+                .map(|stats| self.player_stats_view(stats, &ranking))
                 .collect(),
             biggest_pool_cents: cents(highlights.biggest_pool),
             average_pool_cents: cents(highlights.average_pool),
@@ -294,9 +299,9 @@ impl SessionService {
         }
     }
 
-    fn player_stats_view(&self, stats: &PlayerStats) -> PlayerStatsView {
+    fn player_stats_view(&self, stats: &PlayerStats, everyone: &[PlayerStats]) -> PlayerStatsView {
         let known = self.session.player(stats.player);
-        let highlights = self.session.player_highlights(stats.player);
+        let highlights = self.session.player_highlights(stats, everyone);
         PlayerStatsView {
             player: stats.player.value(),
             nickname: known
@@ -402,6 +407,14 @@ pub(crate) fn domain_figure(figure: Figure) -> DomainFigure {
     }
 }
 
+/// The claim as host controllers see it, with its verdict from the start.
+pub(crate) fn judged_claim_view(claim: &Claim) -> ClaimView {
+    ClaimView {
+        correct: Some(claim.correct),
+        ..claim_view(claim)
+    }
+}
+
 pub(crate) fn claim_view(claim: &Claim) -> ClaimView {
     ClaimView {
         id: claim.id.value(),
@@ -409,7 +422,7 @@ pub(crate) fn claim_view(claim: &Claim) -> ClaimView {
         player: claim.player.value(),
         figure: figure(claim.figure),
         position: claim.position.value(),
-        correct: claim.correct,
+        correct: (claim.status != DomainClaimStatus::Pending).then_some(claim.correct),
         status: match claim.status {
             DomainClaimStatus::Pending => ClaimStatus::Pending,
             DomainClaimStatus::Rejected => ClaimStatus::Rejected,
