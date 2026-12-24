@@ -42,6 +42,7 @@ fn host_commands() -> Vec<Command> {
         Command::AbortGame,
         Command::OpenNextGame,
         Command::CloseSession,
+        Command::CloseSessionWithGala,
         Command::RegenerateHostCode,
     ]
 }

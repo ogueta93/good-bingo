@@ -1,7 +1,7 @@
 <script lang="ts">
   import { m } from '../../paraglide/messages';
   import { Submission } from '../submission.svelte';
-  import Button from './Button.svelte';
+  import Button, { type ButtonVariant } from './Button.svelte';
   import Dialog from './Dialog.svelte';
   import ErrorMessage from './ErrorMessage.svelte';
 
@@ -10,10 +10,11 @@
     title: string;
     text: string;
     confirmLabel: string;
+    confirmVariant?: ButtonVariant;
     onconfirm: () => Promise<void>;
   }
 
-  let { open = $bindable(), title, text, confirmLabel, onconfirm }: Props = $props();
+  let { open = $bindable(), title, text, confirmLabel, confirmVariant = 'danger', onconfirm }: Props = $props();
 
   const submission = new Submission();
 
@@ -30,6 +31,6 @@
   <ErrorMessage failure={submission.failure} />
   {#snippet actions()}
     <Button variant="secondary" onclick={() => (open = false)}>{m.cancel_button()}</Button>
-    <Button variant="danger" busy={submission.busy} onclick={confirm}>{confirmLabel}</Button>
+    <Button variant={confirmVariant} busy={submission.busy} onclick={confirm}>{confirmLabel}</Button>
   {/snippet}
 </Dialog>

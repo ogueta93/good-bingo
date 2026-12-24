@@ -79,7 +79,7 @@ fn a_session_of_several_games() {
         games += 1;
     }
 
-    session.close(&mut random).unwrap();
+    session.close().unwrap();
 
     let totals = session.totals();
     assert_eq!(totals.games_played, games);

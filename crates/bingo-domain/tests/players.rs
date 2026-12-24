@@ -22,7 +22,7 @@ fn the_host_adds_a_player_by_name() {
 #[test]
 fn players_cannot_be_added_to_a_closed_session() {
     let (mut session, _) = selection_session(2);
-    session.close(&mut SeededRandom::new(1)).unwrap();
+    session.close().unwrap();
     assert_eq!(session.join("Carmen"), Err(SessionError::SessionClosed));
 }
 
@@ -244,7 +244,7 @@ fn card_style_changes_only_between_games() {
     session.resume().unwrap();
     win(&mut session, &mut random, Figure::Bingo);
     session.set_card_style(diego, CardStyle::Arcade).unwrap();
-    session.close(&mut random).unwrap();
+    session.close().unwrap();
     assert_eq!(
         session.set_card_style(diego, CardStyle::Marquee),
         Err(SessionError::SessionClosed)

@@ -526,17 +526,26 @@ impl Session {
     }
 
     /// Closes the session and draws its awards gala.
-    pub fn close<R: RandomSource + ?Sized>(
-        &mut self,
-        random: &mut R,
-    ) -> Result<CommandOutcome<()>, SessionError> {
+    pub fn close(&mut self) -> Result<CommandOutcome<()>, SessionError> {
         self.ensure_open()?;
         if self.game.is_in_play() {
             return Err(SessionError::InvalidSessionState);
         }
         self.closed = true;
-        self.gala = self.ledger.gala(random);
         Ok(CommandOutcome::event(SessionEvent::SessionClosed))
+    }
+
+    pub fn close_with_gala<R: RandomSource + ?Sized>(
+        &mut self,
+        random: &mut R,
+    ) -> Result<CommandOutcome<()>, SessionError> {
+        if self.ledger.records().is_empty() {
+            self.ensure_open()?;
+            return Err(SessionError::InvalidSessionState);
+        }
+        let outcome = self.close()?;
+        self.gala = self.ledger.gala(random);
+        Ok(outcome)
     }
 
     pub fn gala(&self) -> Option<&Gala> {

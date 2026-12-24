@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { allowedHostActions, type HostAction } from '../../src/domain/host-controls';
 import type { ClaimView } from '../../src/lib/protocol/ClaimView';
 import { hostView } from '../support/host-view';
+import { sessionStats } from '../support/stats';
 
 const ALL_BALLS = Array.from({ length: 90 }, (_, index) => index + 1);
 const AUTO_DRAW = { autoDraw: { intervalSeconds: 8, nextDrawAt: null } };
@@ -99,6 +100,17 @@ describe('allowed host actions', () => {
 
   it.each(['cardSelection', 'finished'] as const)('does not offer aborting the game during %s', (phase) => {
     expect(allowed({ game: { phase } })).not.toContain('abortGame');
+  });
+
+  it.each(['cardSelection', 'finished'] as const)('offers the gala during %s only once a game has finished', (phase) => {
+    expect(allowed({ game: { phase } })).not.toContain('closeSessionWithGala');
+    expect(allowed({ game: { phase }, public: { stats: sessionStats({ gamesPlayed: 1 }) } })).toContain('closeSessionWithGala');
+  });
+
+  it.each(['drawing', 'paused'] as const)('does not offer closing in any way while %s', (phase) => {
+    const actions = allowed({ game: { phase, drawn: [5] }, public: { stats: sessionStats({ gamesPlayed: 1 }) } });
+    expect(actions).not.toContain('closeSession');
+    expect(actions).not.toContain('closeSessionWithGala');
   });
 
   it('does not offer drawing with an empty drum', () => {

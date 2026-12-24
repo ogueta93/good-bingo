@@ -511,6 +511,49 @@ describe('aborting the game', () => {
   });
 });
 
+describe('closing the session', () => {
+  const AFTER_A_GAME = hostView({ game: { phase: 'finished' }, public: { stats: sessionStats({ gamesPlayed: 1 }) } });
+
+  it('offers only the plain close before a game has finished', async () => {
+    await hostApp(hostView());
+    expect(button(m.close_session_button())).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.close_with_gala_button() })).not.toBeInTheDocument();
+  });
+
+  it('starts the gala only after confirming it', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(AFTER_A_GAME);
+
+    await user.click(button(m.close_with_gala_button()));
+    const dialog = screen.getByRole('dialog', { name: m.close_with_gala_confirm_title() });
+    expect(within(dialog).getByText(m.close_with_gala_confirm_text())).toBeInTheDocument();
+    expect(sentCommands(app)).toEqual([]);
+
+    await user.click(within(dialog).getByRole('button', { name: m.close_with_gala_confirm_button() }));
+    expect(lastCommand(app).command).toEqual({ type: 'closeSessionWithGala' });
+  });
+
+  it('closes without the gala from the plain close', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(AFTER_A_GAME);
+
+    await user.click(button(m.close_session_button()));
+    const dialog = screen.getByRole('dialog', { name: m.close_session_confirm_title() });
+    await user.click(within(dialog).getByRole('button', { name: m.close_session_button() }));
+    expect(lastCommand(app).command).toEqual({ type: 'closeSession' });
+  });
+
+  it('sends nothing when the host cancels the gala', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(AFTER_A_GAME);
+
+    await user.click(button(m.close_with_gala_button()));
+    const dialog = screen.getByRole('dialog', { name: m.close_with_gala_confirm_title() });
+    await user.click(within(dialog).getByRole('button', { name: m.cancel_button() }));
+    expect(sentCommands(app)).toEqual([]);
+  });
+});
+
 describe('unclaimed complete cards', () => {
   const PAID = [{ ...DIEGO, paid: true }, { ...CARMEN, paid: true }];
   const FIRST_PAPER_ROW = [3, 25, 41, 60, 88];

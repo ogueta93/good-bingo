@@ -240,21 +240,47 @@ fn an_aborted_game_discards_its_behaviour_facts() {
 }
 
 #[test]
-fn closing_before_any_finished_game_draws_no_gala() {
-    let mut t = table(58);
-    t.session.close(&mut t.random).unwrap();
+fn a_plain_close_draws_no_gala_even_after_a_finished_game() {
+    let mut t = drawing_table(58);
+    finish(&mut t);
+
+    t.session.close().unwrap();
 
     assert!(t.session.is_closed());
     assert_eq!(t.session.gala(), None);
 }
 
 #[test]
-fn closing_after_a_finished_game_draws_the_gala() {
+fn closing_with_the_gala_needs_a_finished_game() {
+    let mut t = table(58);
+
+    assert_eq!(
+        t.session.close_with_gala(&mut t.random),
+        Err(SessionError::InvalidSessionState)
+    );
+    assert!(!t.session.is_closed());
+}
+
+#[test]
+fn a_closed_session_cannot_start_the_gala() {
+    let mut t = drawing_table(58);
+    finish(&mut t);
+    t.session.close().unwrap();
+
+    assert_eq!(
+        t.session.close_with_gala(&mut t.random),
+        Err(SessionError::SessionClosed)
+    );
+    assert_eq!(t.session.gala(), None);
+}
+
+#[test]
+fn closing_with_the_gala_draws_it() {
     let mut t = drawing_table(59);
     wrong_line_claim(&mut t);
     finish(&mut t);
 
-    t.session.close(&mut t.random).unwrap();
+    t.session.close_with_gala(&mut t.random).unwrap();
 
     let gala = t.session.gala().unwrap();
     let awards = t.session.awards();

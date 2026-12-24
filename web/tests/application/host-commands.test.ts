@@ -38,6 +38,7 @@ describe('host commands', () => {
     await commands.abortGame();
     await commands.openNextGame();
     await commands.closeSession();
+    await commands.closeSessionWithGala();
     await commands.setResting(2, true);
     await commands.removePlayer(2);
     await commands.releaseRestingCards(2);
@@ -70,6 +71,7 @@ describe('host commands', () => {
       { type: 'abortGame' },
       { type: 'openNextGame' },
       { type: 'closeSession' },
+      { type: 'closeSessionWithGala' },
       { type: 'setResting', player: 2, resting: true },
       { type: 'removePlayer', player: 2 },
       { type: 'releaseRestingCards', player: 2 },

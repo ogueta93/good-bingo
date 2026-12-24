@@ -390,7 +390,7 @@ fn record_session() -> Vec<Transcript> {
         .connect(&diego_token, recorder.table.now)
         .unwrap();
     recorder.deliver(&diego_back, false);
-    recorder.host(Command::CloseSession);
+    recorder.host(Command::CloseSessionWithGala);
 
     recorder.transcripts()
 }
