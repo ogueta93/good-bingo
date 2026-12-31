@@ -32,6 +32,7 @@ describe('host commands', () => {
     await commands.resume();
     await commands.setAutoDraw(8);
     await commands.setAutoDraw(null);
+    await commands.setPlayerStage(false);
     await commands.claim(61, 'bingo');
     await commands.resolve('line', [4, 5]);
     await commands.correctWinners([], [11]);
@@ -65,6 +66,7 @@ describe('host commands', () => {
       { type: 'resume' },
       { type: 'setAutoDraw', intervalSeconds: 8 },
       { type: 'setAutoDraw', intervalSeconds: null },
+      { type: 'setPlayerStage', visible: false },
       { type: 'claim', card: 61, figure: 'bingo' },
       { type: 'resolve', figure: 'line', claims: [4, 5] },
       { type: 'correctWinners', line: [], bingo: [11] },

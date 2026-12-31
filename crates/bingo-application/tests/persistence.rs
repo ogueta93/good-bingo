@@ -142,6 +142,9 @@ impl Chaos {
                         amount_cents: self.below(300) as u32,
                     },
                     Command::RegenerateHostCode,
+                    Command::SetPlayerStage {
+                        visible: self.below(2) == 0,
+                    },
                 ];
                 let command = self.pick(&command).unwrap();
                 self.host(table, command);

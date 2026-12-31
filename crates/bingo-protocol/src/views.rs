@@ -29,6 +29,7 @@ pub struct PublicView {
     pub config: ConfigView,
     pub game: GameView,
     pub auto_draw: AutoDrawView,
+    pub player_stage_visible: bool,
     pub players: Vec<PlayerSummary>,
     pub available_cards: Vec<CardView>,
     pub probabilities: Option<ProbabilitiesView>,

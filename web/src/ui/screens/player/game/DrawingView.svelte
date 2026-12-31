@@ -32,6 +32,7 @@
   const view = $derived(context.view);
   const game = $derived(view.public.game);
   const takingPart = $derived(isTakingPart(view));
+  const stageVisible = $derived(view.public.playerStageVisible);
   const autoDraw = $derived(view.public.autoDraw);
   const id = $props.id();
   const offers = $derived(context.can('claimLine') || context.can('claimBingo') ? claimOffers(view) : []);
@@ -83,51 +84,52 @@
 
 </script>
 
-<PlayLayout slim pinned collapsed={stageSize.current === 'hidden'} --side-width={stageView.current === 'board' ? '21rem' : '16.5rem'}>
-  {#snippet side()}
-    <div class={['box', stageSize.current, stageView.current]}>
-      <Panel title={phaseName(game.phase)} tone="green" open={stageSize.current !== 'hidden'}>
-        {#snippet aside()}
-          <div class="controls">
-            {#if game.phase === 'drawing' && autoDraw.intervalSeconds !== null && autoDraw.nextDrawAt !== null}
-              <Countdown intervalSeconds={autoDraw.intervalSeconds} nextDrawAt={autoDraw.nextDrawAt} drawnCount={game.drawn.length} />
-            {/if}
-            {#if stageSize.current === 'hidden'}
-              <LastBallRoll drawn={game.drawn} />
-            {:else}
-              <StageViewToggle />
-            {/if}
-            <div class="group">
-              <Button
-                size="small"
-                variant="secondary"
-                icon="minus"
-                disabled={stageSize.current === 'hidden'}
-                iconOnly
-                onclick={() => resizeStage(-1)}
-              >
-                {m.stage_smaller()}
-              </Button>
-              <Button
-                size="small"
-                variant="secondary"
-                icon="plus"
-                disabled={stageSize.current === 'large'}
-                iconOnly
-                onclick={() => resizeStage(1)}
-              >
-                {m.stage_larger()}
-              </Button>
-            </div>
+{#snippet stage()}
+  <div class={['box', stageSize.current, stageView.current]}>
+    <Panel title={phaseName(game.phase)} tone="green" open={stageSize.current !== 'hidden'}>
+      {#snippet aside()}
+        <div class="controls">
+          {#if game.phase === 'drawing' && autoDraw.intervalSeconds !== null && autoDraw.nextDrawAt !== null}
+            <Countdown intervalSeconds={autoDraw.intervalSeconds} nextDrawAt={autoDraw.nextDrawAt} drawnCount={game.drawn.length} />
+          {/if}
+          {#if stageSize.current === 'hidden'}
+            <LastBallRoll drawn={game.drawn} />
+          {:else}
+            <StageViewToggle />
+          {/if}
+          <div class="group">
+            <Button
+              size="small"
+              variant="secondary"
+              icon="minus"
+              disabled={stageSize.current === 'hidden'}
+              iconOnly
+              onclick={() => resizeStage(-1)}
+            >
+              {m.stage_smaller()}
+            </Button>
+            <Button
+              size="small"
+              variant="secondary"
+              icon="plus"
+              disabled={stageSize.current === 'large'}
+              iconOnly
+              onclick={() => resizeStage(1)}
+            >
+              {m.stage_larger()}
+            </Button>
           </div>
-        {/snippet}
-        <GameStage drawn={game.drawn} />
-      </Panel>
-      {#if floatingNotice}
-        <p class="floating"><StatusBadge tone={floatingNotice.tone} label={floatingNotice.label} /></p>
-      {/if}
-    </div>
-  {/snippet}
+        </div>
+      {/snippet}
+      <GameStage drawn={game.drawn} />
+    </Panel>
+    {#if floatingNotice}
+      <p class="floating"><StatusBadge tone={floatingNotice.tone} label={floatingNotice.label} /></p>
+    {/if}
+  </div>
+{/snippet}
+
+<PlayLayout side={stageVisible ? stage : undefined} slim pinned collapsed={stageVisible && stageSize.current === 'hidden'} --side-width={stageView.current === 'board' ? '21rem' : '16.5rem'}>
   {#snippet cards()}
     {#if takingPart}
       <MyCards items={shown} key={(card) => card.id} focus={context.cardFocus} sortable={live}>
@@ -160,6 +162,8 @@
           </OwnCard>
         {/snippet}
       </MyCards>
+    {:else if !stageVisible && game.phase !== 'finished'}
+      <p class="watching"><StatusBadge tone="neutral" label={m.not_playing_tv_notice()} /></p>
     {/if}
   {/snippet}
 </PlayLayout>
@@ -264,6 +268,12 @@
     text-align: center;
   }
 
+  .watching {
+    margin: 0;
+    text-align: center;
+  }
+
+  .watching :global(.badge),
   .floating :global(.badge) {
     white-space: normal;
   }

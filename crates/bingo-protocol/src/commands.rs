@@ -78,6 +78,9 @@ pub enum Command {
     SetAutoDraw {
         interval_seconds: Option<u32>,
     },
+    SetPlayerStage {
+        visible: bool,
+    },
     Pause,
     Resume,
     Claim {

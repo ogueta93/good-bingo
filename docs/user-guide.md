@@ -41,6 +41,7 @@ By default every share is rounded down to the cent. With **Rounding** on, each p
 ## Game Master
 
 - **Game:** settings, draw, claims, next game and closing the session. A game can be aborted, which returns to card selection and keeps cards and payments.
+- **What players see:** the phone button in the title of the game box shows or hides the drum and the board on every player's phone, at any moment. Hidden, their cards take the space and the draw is followed on the TV.
 - **Players:** add, rename, rest or remove people, give them random cards, mark payments and register paper cards.
 - **Results:** prizes, session totals and correcting the winners of the finished game.
 - **Access:** QR codes to invite players and the display, and the private code to run the session from another device. Changing that code disconnects the other Game Master devices.

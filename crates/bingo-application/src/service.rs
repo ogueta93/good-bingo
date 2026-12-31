@@ -62,6 +62,7 @@ pub struct SessionService {
     pub(crate) host_code: HostCode,
     pub(crate) session: Session,
     pub(crate) auto_draw: AutoDraw,
+    pub(crate) player_stage_visible: bool,
     pub(crate) probabilities: Option<ProbabilitiesView>,
     devices: HashMap<TokenHash, Role>,
     link_codes: HashMap<PlayerId, LinkCode>,
@@ -390,6 +391,7 @@ impl SessionService {
             host_code: host_code.clone(),
             session,
             auto_draw: AutoDraw::default(),
+            player_stage_visible: true,
             probabilities: None,
             devices: HashMap::from([(host_token.clone(), Role::Host)]),
             link_codes: HashMap::new(),
@@ -644,6 +646,9 @@ impl SessionService {
                     Vec::new()
                 }
             }
+            (Role::Host, Command::SetPlayerStage { visible }) => {
+                return self.set_player_stage(*visible);
+            }
             (Role::Host, Command::Pause) => {
                 if !self.auto_draw.is_on() {
                     return Err(SessionError::InvalidSessionState.into());
@@ -757,6 +762,21 @@ impl SessionService {
             }),
             revoked: Vec::new(),
         }
+    }
+
+    fn set_player_stage(&mut self, visible: bool) -> Result<Effect, AppError> {
+        if self.session.is_closed() {
+            return Err(SessionError::SessionClosed.into());
+        }
+        let changed = self.player_stage_visible != visible;
+        self.player_stage_visible = visible;
+        Ok(Effect {
+            notices: changed
+                .then(|| Notice::all(Event::PlayerStageChanged { visible }))
+                .into_iter()
+                .collect(),
+            ..Effect::default()
+        })
     }
 
     fn refresh_auto_draw(&mut self, before: AutoDraw, effect: &mut Effect, now: Timestamp) {

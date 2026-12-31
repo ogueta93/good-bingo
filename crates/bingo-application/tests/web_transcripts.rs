@@ -306,6 +306,7 @@ fn record_session() -> Vec<Transcript> {
         rounding: true,
     });
     recorder.host(Command::AddSeries { count: 1 });
+    recorder.host(Command::SetPlayerStage { visible: false });
     recorder.run(
         &diego_token,
         Command::SetResting {

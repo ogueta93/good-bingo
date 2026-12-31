@@ -79,6 +79,38 @@ describe('host screen', () => {
     expect(screen.queryByRole('button', { name: m.start_drawing_button() })).not.toBeInTheDocument();
   });
 
+  it.each(['cardSelection', 'drawing', 'finished'] as const)('hides the players\' game box while %s', async (phase) => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView({ game: { phase } }));
+    expect(button(m.player_stage_switch())).toHaveAttribute('aria-pressed', 'true');
+    await user.click(button(m.player_stage_switch()));
+    expect(lastCommand(app).command).toEqual({ type: 'setPlayerStage', visible: false });
+    expect(button(m.player_stage_switch())).toBeDisabled();
+    await accept(app);
+    expect(await screen.findByText(m.player_stage_hidden())).toBeInTheDocument();
+  });
+
+  it('follows the switch moved from another host controller', async () => {
+    const app = await hostApp(hostView({ game: { phase: 'drawing', drawn: [42] } }));
+    await act(() => app.transport.latest.receive({ type: 'event', event: { type: 'playerStageChanged', visible: false } }));
+    expect(button(m.player_stage_switch())).toHaveAttribute('aria-pressed', 'false');
+    expect(button(m.stage_view_drum())).toBeInTheDocument();
+  });
+
+  it('says why the switch was refused', async () => {
+    const user = userEvent.setup();
+    const app = await hostApp(hostView());
+    await user.click(button(m.player_stage_switch()));
+    await reject(app, 'no_cards_sold');
+    expect(await screen.findByText(m.error_no_cards_sold())).toBeInTheDocument();
+    expect(button(m.player_stage_switch())).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('offers no switch once the session is closed', async () => {
+    await hostApp(hostView({ public: { closed: true } }));
+    expect(screen.queryByRole('button', { name: m.player_stage_switch() })).not.toBeInTheDocument();
+  });
+
   it('offers pausing while automatic drawing is on', async () => {
     await hostApp(
       hostView({
