@@ -23,7 +23,7 @@ An error is answered with `{ "code": "nickname_taken", "message": "…" }` and a
 Open a WebSocket to `/api/ws` and identify the device within 10 seconds:
 
 ```json
-{ "type": "hello", "protocolVersion": 12, "token": "…" }
+{ "type": "hello", "protocolVersion": 13, "token": "…" }
 ```
 
 The server answers with a `snapshot`, or with a `rejected` message without request id and closes the connection.
@@ -70,6 +70,7 @@ Hosts can also send `quickPick`, `releaseCard`, `claim` and the last row above f
 | `addPlayer`, `setPaid`, `releaseRestingCards`, `generateLinkCode` | Manage players |
 | `registerPhysicalCard`, `releasePaperCard` | Paper cards, as 3 rows of 9 cells |
 | `startDrawing`, `drawBall`, `setAutoDraw`, `pause`, `resume` | Run the draw |
+| `setPlayerStage` | Shows or hides the drum and the board on every player's screen, at any moment |
 | `resolve`, `rejectClaim` | Decide the claims of a figure |
 | `openNextGame`, `abortGame`, `correctWinners` | Move between games |
 | `closeSession`, `closeSessionWithGala` | End the session |
@@ -81,7 +82,7 @@ Hosts can also send `quickPick`, `releaseCard`, `claim` and the last row above f
 | --- | --- |
 | Players | `playerJoined`, `playerLeft`, `playerExpelled`, `playerRenamed`, `playerConnection`, `playerLinked`, `playerPaidChanged`, `playerRestingChanged`, `playerCardCount`, `cardStyleChanged` |
 | Cards | `cardsAvailable`, `cardsUnavailable` |
-| Draw | `drawingStarted`, `ballDrawn`, `gamePaused`, `gameResumed`, `autoDrawChanged` |
+| Draw | `drawingStarted`, `ballDrawn`, `gamePaused`, `gameResumed`, `autoDrawChanged`, `playerStageChanged` |
 | Claims | `claimSubmitted`, `claimRejected`, `figureResolved` |
 | Games and session | `configurationChanged`, `extraPotChanged`, `gameFinished`, `gameCorrected`, `gameAborted`, `nextGameOpened`, `sessionClosed` |
 | Only the player concerned | `ownCardAdded`, `ownCardRemoved`, `changedByHost` |

@@ -72,6 +72,7 @@ export function hostView(changes: ViewChanges = {}): SessionView {
       gala: null,
       config: { priceCents: 100, linePercentage: 20, bingoPercentage: 70, currency: 'eur', rounding: false },
       autoDraw: { intervalSeconds: null, nextDrawAt: null },
+      playerStageVisible: true,
       players: [DIEGO, CARMEN],
       availableCards: [],
       probabilities: null,

@@ -50,6 +50,10 @@ export class HostCommands {
     return this.checked(valid, { type: 'setAutoDraw', intervalSeconds });
   }
 
+  setPlayerStage(visible: boolean): Promise<void> {
+    return this.sender.send({ type: 'setPlayerStage', visible });
+  }
+
   claim(card: number, figure: Figure): Promise<void> {
     return this.sender.send({ type: 'claim', card, figure });
   }

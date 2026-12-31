@@ -39,10 +39,19 @@ describe('allowed host actions', () => {
         'renamePlayer',
         'setExtraPot',
         'setPaid',
+        'setPlayerStage',
         'setResting',
         'startDrawing',
       ].sort(),
     );
+  });
+
+  it.each(['cardSelection', 'drawing', 'paused', 'finished'] as const)('offers the switch of the players\' game box while %s', (phase) => {
+    expect(allowed({ game: { phase } })).toContain('setPlayerStage');
+  });
+
+  it('does not offer the switch once the session is closed', () => {
+    expect(allowed({ public: { closed: true } })).not.toContain('setPlayerStage');
   });
 
   it.each(['drawing', 'paused', 'finished'] as const)('does not offer changing the extra pot while %s', (phase) => {

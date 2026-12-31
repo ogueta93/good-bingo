@@ -40,6 +40,7 @@ impl SessionService {
             config: self.config_view(),
             game: self.game_view(role),
             auto_draw: self.auto_draw.view(),
+            player_stage_visible: self.player_stage_visible,
             players: self
                 .session
                 .players()

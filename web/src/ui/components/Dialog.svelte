@@ -52,6 +52,16 @@
     width: min(44rem, calc(100% - 2 * var(--space-4)));
   }
 
+  /* Blocks, not grids: browsers lay out cards, which are size containers, again for every grid around them. */
+  dialog:not(.fullscreen) > :global(.panel),
+  dialog:not(.fullscreen) > :global(.panel) > :global(.content) {
+    display: block;
+  }
+
+  dialog:not(.fullscreen) .actions {
+    margin-top: var(--space-4);
+  }
+
   dialog.fullscreen {
     width: 100%;
     height: 100%;
@@ -114,9 +124,10 @@
       flex: 1;
       min-width: 0;
       overflow-y: auto;
-      display: grid;
-      align-content: start;
-      gap: var(--space-3);
+    }
+
+    dialog:not(.fullscreen) .body > :global(* + *) {
+      margin-top: var(--space-3);
     }
 
     dialog:not(.fullscreen) .actions {

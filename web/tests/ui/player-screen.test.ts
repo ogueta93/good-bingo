@@ -410,6 +410,43 @@ describe('player screen during the drawing', () => {
     expect(within(card(22)).getByText(m.claim_state_discarded({ figure: m.figure_line() }))).toBeInTheDocument();
   });
 
+  describe('with the game box turned off by the host', () => {
+    const stageChanged = (app: App, visible: boolean) =>
+      act(() => app.transport.latest.receive({ type: 'event', event: { type: 'playerStageChanged', visible } }));
+    const stageControls = () => screen.queryByRole('group', { name: m.stage_view_label() });
+
+    it('leaves only the cards, with their marks, and the figures at the top', async () => {
+      const app = await playerApp(drawing({ ownCards: [ownCard(21, CARD_A_ROWS, { marks: [23] })] }));
+      expect(stageControls()).toBeInTheDocument();
+      await stageChanged(app, false);
+      expect(stageControls()).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: m.stage_larger() })).not.toBeInTheDocument();
+      expect(screen.queryByText(m.phase_drawing())).not.toBeInTheDocument();
+      expect(cell(21, 23)).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByText('3/90')).toBeInTheDocument();
+    });
+
+    it('comes back with the view and size chosen on the device', async () => {
+      stageView.current = 'board';
+      stageSize.current = 'small';
+      const app = await playerApp(drawing({ public: { playerStageVisible: false } }));
+      await stageChanged(app, true);
+      expect(button(m.stage_view_board())).toHaveAttribute('aria-pressed', 'true');
+      expect(button(m.stage_larger())).toBeEnabled();
+    });
+
+    it('still says that the game is paused', async () => {
+      await playerApp(drawing({ game: { phase: 'paused' }, public: { playerStageVisible: false } }));
+      expect(screen.getByText(m.paused_plain_notice())).toBeInTheDocument();
+    });
+
+    it('sends whoever is not taking part to the TV', async () => {
+      await playerApp(drawing({ ownCards: [], public: { playerStageVisible: false } }));
+      expect(screen.getByText(m.not_playing_tv_notice())).toBeInTheDocument();
+      expect(screen.queryByText(m.not_playing_notice())).not.toBeInTheDocument();
+    });
+  });
+
   it('says when the player is not taking part', async () => {
     await playerApp(drawing({ ownCards: [] }));
     expect(screen.getByText(m.not_playing_notice())).toBeInTheDocument();

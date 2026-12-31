@@ -26,9 +26,8 @@
 {/if}
 
 <style>
-  .figures {
-    display: grid;
-    gap: var(--space-5);
+  .figures > :global(* + *) {
+    margin-top: var(--space-5);
   }
 
   .hint {

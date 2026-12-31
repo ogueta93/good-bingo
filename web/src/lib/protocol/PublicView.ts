@@ -8,4 +8,4 @@ import type { PlayerSummary } from "./PlayerSummary";
 import type { ProbabilitiesView } from "./ProbabilitiesView";
 import type { StatsView } from "./StatsView";
 
-export type PublicView = { gameCode: string, closed: boolean, config: ConfigView, game: GameView, autoDraw: AutoDrawView, players: Array<PlayerSummary>, availableCards: Array<CardView>, probabilities: ProbabilitiesView | null, stats: StatsView, gala: GalaView | null, };
+export type PublicView = { gameCode: string, closed: boolean, config: ConfigView, game: GameView, autoDraw: AutoDrawView, playerStageVisible: boolean, players: Array<PlayerSummary>, availableCards: Array<CardView>, probabilities: ProbabilitiesView | null, stats: StatsView, gala: GalaView | null, };

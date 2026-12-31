@@ -96,6 +96,9 @@ pub enum Event {
     AutoDrawChanged {
         auto_draw: AutoDrawView,
     },
+    PlayerStageChanged {
+        visible: bool,
+    },
     HostCodeChanged {
         host_code: String,
     },
