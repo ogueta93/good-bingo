@@ -4,7 +4,7 @@ import { PixelRaster, type PixelLayer } from './pixel-raster';
 
 export const ICON_SIZE = 12;
 
-export type IconName = 'coin' | 'bag' | 'ticket' | 'winner' | 'ball' | 'board' | 'scratch' | 'mark' | 'star' | 'rest' | 'exit' | 'person' | 'back' | 'next' | 'filter' | 'sort' | 'check' | 'cross' | 'minus' | 'plus' | 'pause' | 'speaker' | 'muted' | 'music' | 'settings' | 'line' | 'camera' | 'fullscreen' | 'fullscreenExit' | 'viewCarousel' | 'viewList' | 'viewCompact';
+export type IconName = 'coin' | 'bag' | 'ticket' | 'winner' | 'ball' | 'board' | 'scratch' | 'mark' | 'star' | 'rest' | 'exit' | 'person' | 'back' | 'next' | 'filter' | 'sort' | 'check' | 'cross' | 'minus' | 'plus' | 'pause' | 'speaker' | 'muted' | 'music' | 'settings' | 'line' | 'camera' | 'fullscreen' | 'fullscreenExit' | 'viewCarousel' | 'viewList' | 'viewCompact' | 'phone' | 'phoneOff';
 
 type Paint = (x: number, y: number) => string;
 type Mask = (x: number, y: number) => boolean;
@@ -55,6 +55,12 @@ function lit(base: string, x: number, y: number): string {
   if (slope < -5) return 'l';
   if (slope > 4) return 'f';
   return base;
+}
+
+function paintPhone(raster: PixelRaster): void {
+  shape(raster, box(2, 0, 9, 11), (x, y) => lit('t', x, y));
+  raster.rect(4, 2, 4, 6, 'd');
+  raster.rect(5, 9, 2, 1, 'w');
 }
 
 function shape(raster: PixelRaster, mask: Mask, paint: Paint, outline = true): void {
@@ -172,6 +178,13 @@ const DRAW: Record<Exclude<IconName, DetailedIconName>, (raster: PixelRaster) =>
   viewCompact(raster) {
     shape(raster, (x, y) => box(0, 0, 11, 2)(x, y) || box(0, 4, 11, 6)(x, y) || box(0, 9, 11, 11)(x, y), (x, y) => lit('t', x, y));
   },
+  phone(raster) {
+    paintPhone(raster);
+  },
+  phoneOff(raster) {
+    paintPhone(raster);
+    raster.line(1, 10, 10, 1, 'w');
+  },
   check(raster) {
     shape(raster, (x, y) => segment(1.5, 6, 4.5, 9, 1.2)(x, y) || segment(4.5, 9, 10, 2.5, 1.2)(x, y), (x, y) => lit('t', x, y), false);
   },
@@ -233,6 +246,8 @@ export const ICON_TONES: Record<IconName, NeonTone> = {
   viewCarousel: 'cyan',
   viewList: 'cyan',
   viewCompact: 'cyan',
+  phone: 'cyan',
+  phoneOff: 'steel',
 };
 
 const SPEAKER = [

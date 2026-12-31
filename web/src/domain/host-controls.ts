@@ -29,9 +29,10 @@ export type HostAction =
   | 'registerPaperCard'
   | 'releaseCard'
   | 'correctWinners'
-  | 'regenerateHostCode';
+  | 'regenerateHostCode'
+  | 'setPlayerStage';
 
-const ALWAYS: readonly HostAction[] = ['addPlayer', 'generateLinkCode', 'regenerateHostCode'];
+const ALWAYS: readonly HostAction[] = ['addPlayer', 'generateLinkCode', 'regenerateHostCode', 'setPlayerStage'];
 
 const BY_PHASE: Record<SessionView['public']['game']['phase'], readonly HostAction[]> = {
   cardSelection: [

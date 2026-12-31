@@ -2,7 +2,8 @@
   import type { Snippet } from 'svelte';
 
   interface Props {
-    side: Snippet;
+    /** Left out, the cards take the whole width. */
+    side?: Snippet;
     cards: Snippet;
     /** Keeps the side as a narrow column on short landscape screens, leaving the cards most of the width. */
     slim?: boolean;
@@ -18,11 +19,13 @@
 </script>
 
 <div
-  class={['play', { slim, collapsed, pinned }]}
+  class={['play', { slim, collapsed, pinned, full: !side }]}
   style:--collapsed-side-width="{sideWidth}px"
   style:--collapsed-side-height="{sideHeight}px"
 >
-  <div class="side" bind:clientWidth={sideWidth} bind:clientHeight={sideHeight}>{@render side()}</div>
+  {#if side}
+    <div class="side" bind:clientWidth={sideWidth} bind:clientHeight={sideHeight}>{@render side()}</div>
+  {/if}
   {@render cards()}
 </div>
 
@@ -62,6 +65,10 @@
       align-items: start;
     }
 
+    .play.full {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     .side {
       view-transition-name: play-side;
       position: sticky;
@@ -70,6 +77,11 @@
 
     .play > :global(.my-cards.carousel) {
       align-self: stretch;
+    }
+
+    .play.full > :global(.my-cards.carousel) {
+      width: min(100%, 58rem);
+      margin-inline: auto;
     }
 
     .play > :global(:not(.side)) {
@@ -91,6 +103,10 @@
 
     .play.slim {
       grid-template-columns: minmax(0, var(--side-width, 16.5rem)) minmax(0, 1fr);
+    }
+
+    .play.full {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .play.collapsed {

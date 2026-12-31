@@ -17,6 +17,7 @@
   import StageViewToggle from '../../shared/StageViewToggle.svelte';
   import { host } from '../host-context';
   import AutoDrawControls from './AutoDrawControls.svelte';
+  import PlayerStageSwitch from './PlayerStageSwitch.svelte';
   import PaymentList from './PaymentList.svelte';
   import SettingsForm from './SettingsForm.svelte';
 
@@ -43,6 +44,7 @@
   const playing = $derived(game.phase !== 'cardSelection' && !view.public.closed);
 </script>
 
+<div class="game-box">
 <Panel title={playing ? phaseName(game.phase) : m.game_title({ number: game.number })} tone="green">
   {#snippet aside()}
     {#if playing}
@@ -51,8 +53,9 @@
           <LastBallRoll drawn={game.drawn} />
         {/if}
         <StageViewToggle withStandings />
+        <span class="divider" aria-hidden="true"></span>
+        <PlayerStageSwitch />
         {#if context.can('abortGame')}
-          <span class="divider" aria-hidden="true"></span>
           <Button
             size="small"
             variant="danger"
@@ -68,6 +71,9 @@
       </div>
     {:else}
       <span class="phase">{view.public.closed ? m.session_closed() : phaseName(game.phase)}</span>
+      {#if context.can('setPlayerStage')}
+        <PlayerStageSwitch />
+      {/if}
     {/if}
   {/snippet}
   {#if game.phase === 'cardSelection'}
@@ -140,6 +146,7 @@
     </div>
   {/if}
 </Panel>
+</div>
 
 {#if context.can('changeSettings')}
   <SettingsForm bind:open={configuring} />
@@ -186,6 +193,15 @@
     font-size: var(--text-s);
     font-weight: 700;
     text-transform: uppercase;
+  }
+
+  .game-box {
+    min-width: 0;
+  }
+
+  .game-box :global(.band.with-aside) {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
   }
 
   .stage-controls {
@@ -343,10 +359,25 @@
     background: var(--neon-violet-deep);
   }
 
-  .stage-controls :global(.abort) {
+  .stage-controls :global(:is(.abort, .player-stage-switch)) {
     min-width: 2rem;
     min-height: 2rem;
     padding: var(--space-1);
+  }
+
+  @media (max-width: 23rem) {
+    .game-box :global(.band.with-aside) {
+      justify-content: center;
+      padding-inline: var(--space-2);
+    }
+
+    .stage-controls {
+      gap: var(--space-1);
+    }
+
+    .stage-controls .divider {
+      display: none;
+    }
   }
 
   .hint {

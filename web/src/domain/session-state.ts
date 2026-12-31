@@ -152,6 +152,8 @@ function projectEvent(view: SessionView, event: Exclude<Event, { type: 'changedB
       return withPublic(view, { closed: true, gala: event.gala });
     case 'autoDrawChanged':
       return withPublic(view, { autoDraw: event.autoDraw });
+    case 'playerStageChanged':
+      return withPublic(view, { playerStageVisible: event.visible });
     case 'hostCodeChanged':
       return withHost(view, () => ({ hostCode: event.hostCode }));
     case 'playerRenamed':

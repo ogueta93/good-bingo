@@ -115,9 +115,8 @@
 </section>
 
 <style>
-  .figure {
-    display: grid;
-    gap: var(--space-3);
+  .figure > * + * {
+    margin-top: var(--space-3);
   }
 
   .title {
@@ -131,14 +130,13 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
     gap: var(--space-4);
-    margin: 0;
+    margin-bottom: 0;
     padding: 0;
     list-style: none;
   }
 
-  li {
-    display: grid;
-    gap: var(--space-2);
+  li > :global(* + *) {
+    margin-top: var(--space-2);
   }
 
   .head {
@@ -149,7 +147,7 @@
   }
 
   .unclaimed {
-    margin: var(--space-2) 0 0;
+    margin-bottom: 0;
     color: var(--text-muted);
     font-family: var(--font-pixel);
     font-size: var(--text-s);
@@ -157,7 +155,6 @@
   }
 
   .marks-legend {
-    margin: 0;
     color: var(--text-muted);
     font-size: var(--text-s);
   }

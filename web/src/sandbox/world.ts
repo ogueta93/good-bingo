@@ -38,6 +38,7 @@ export interface World {
   readonly extraPotCents?: number;
   readonly carryOverCents?: number;
   readonly autoDrawSeconds: number | null;
+  readonly playerStageVisible?: boolean;
   readonly me: number;
   readonly stats?: StatsView;
   readonly gala?: GalaView;
@@ -166,6 +167,7 @@ export function viewFor(world: World, role: ViewRole): SessionView {
         intervalSeconds: world.autoDrawSeconds,
         nextDrawAt: world.autoDrawSeconds === null ? null : Date.now() + world.autoDrawSeconds * 1000,
       },
+      playerStageVisible: world.playerStageVisible ?? true,
       players: world.players.map((player) => ({
         id: player.id,
         nickname: player.nickname,
